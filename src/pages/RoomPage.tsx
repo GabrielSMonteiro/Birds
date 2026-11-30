@@ -1,0 +1,595 @@
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { useNavigate, useParams } from 'react-router-dom';
+import { motion } from 'framer-motion';
+import {
+  AlertCircle,
+  ArrowLeft,
+  Feather,
+  Loader2,
+  Users,
+  Sparkles,
+  RotateCcw,
+} from 'lucide-react';
+import { TactileButton } from '../components/ui/TactileButton';
+import { TactileCard } from '../components/ui/TactileCard';
+import { BirdAvatar, BIRD_LIST, type BirdId } from '../components/birds/BirdAvatar';
+import { LobbyView } from '../components/lobby/LobbyView';
+import { useRoomRealtime } from '../hooks/useRoomRealtime';
+import { supabase } from '../lib/supabase';
+import {
+  getOrCreatePlayerToken,
+  getSavedBird,
+  getSavedNickname,
+  savePlayerBird,
+  savePlayerNickname,
+} from '../utils/session';
+import type { Player } from '../types/game';
+
+export const RoomPage: React.FC = () => {
+  const { code = '' } = useParams<{ code: string }>();
+  const navigate = useNavigate();
+
+  const playerToken = useMemo(() => getOrCreatePlayerToken(), []);
+
+  // Estado do formulário de entrada rápida (para quem chega por link compartilhado)
+  const [nickname, setNickname] = useState<string>(() => getSavedNickname());
+  const [selectedBird, setSelectedBird] = useState<BirdId>(() => getSavedBird());
+  const [joinError, setJoinError] = useState<string | null>(null);
+  const [isSubmittingJoin, setIsSubmittingJoin] = useState(false);
+  const [isReturningLobby, setIsReturningLobby] = useState(false);
+
+  // Controle para diferenciar saída voluntária de expulsão pelo Host
+  const wasMemberRef = useRef(false);
+  const isLeavingVoluntarilyRef = useRef(false);
+  const [wasKicked, setWasKicked] = useState(false);
+
+  // Descobre se o jogador já está na sala (via realtime)
+  const [isMemberFlag, setIsMemberFlag] = useState(false);
+
+  const {
+    room,
+    players,
+    onlineTokens,
+    loading,
+    notFound,
+    error,
+    setRoomOptimistic,
+    setPlayersOptimistic,
+  } = useRoomRealtime({
+    roomCode: code,
+    playerToken,
+    trackPresence: isMemberFlag,
+  });
+
+  const currentPlayer = useMemo(
+    () => players.find((p) => p.player_token === playerToken) ?? null,
+    [players, playerToken]
+  );
+
+  // Sincroniza flag de presença e detecta expulsão
+  useEffect(() => {
+    if (currentPlayer) {
+      wasMemberRef.current = true;
+      setIsMemberFlag(true);
+      setWasKicked(false);
+    } else {
+      setIsMemberFlag(false);
+      if (wasMemberRef.current && !isLeavingVoluntarilyRef.current && !loading && room) {
+        setWasKicked(true);
+      }
+    }
+  }, [currentPlayer, loading, room]);
+
+  // Mapa de pássaros já escolhidos na sala
+  const takenBirdMap = useMemo(() => {
+    const map = new Map<BirdId, Player>();
+    players.forEach((p) => map.set(p.avatar_bird, p));
+    return map;
+  }, [players]);
+
+  // Se o pássaro selecionado no modal rápido já foi pego, sugere automaticamente o próximo livre
+  useEffect(() => {
+    if (currentPlayer) return;
+    if (takenBirdMap.has(selectedBird)) {
+      const nextFree = BIRD_LIST.find((b) => !takenBirdMap.has(b.id));
+      if (nextFree) {
+        setSelectedBird(nextFree.id);
+      }
+    }
+  }, [takenBirdMap, selectedBird, currentPlayer]);
+
+  const handleQuickJoin = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!room || !supabase || isSubmittingJoin) return;
+
+    setJoinError(null);
+    const trimmedName = nickname.trim();
+    if (trimmedName.length < 2) {
+      setJoinError('Digite um apelido com pelo menos 2 letras.');
+      return;
+    }
+    if (trimmedName.length > 16) {
+      setJoinError('O apelido pode ter no máximo 16 caracteres.');
+      return;
+    }
+
+    setIsSubmittingJoin(true);
+    try {
+      // Consulta estado fresco do banco para tratar condições de corrida
+      const { data: freshRoom, error: roomErr } = await supabase
+        .from('rooms')
+        .select('*')
+        .eq('id', room.id)
+        .maybeSingle();
+
+      if (roomErr) throw roomErr;
+      if (!freshRoom) {
+        setJoinError('Essa sala não existe mais.');
+        return;
+      }
+      if (freshRoom.status !== 'LOBBY') {
+        setJoinError('A partida já começou.');
+        return;
+      }
+
+      const { data: freshPlayersData, error: playersErr } = await supabase
+        .from('players')
+        .select('*')
+        .eq('room_id', room.id)
+        .order('joined_at', { ascending: true });
+
+      if (playersErr) throw playersErr;
+
+      const freshPlayers = (freshPlayersData ?? []) as Player[];
+
+      // Já entrou antes (ex.: clique duplo ou outra aba com mesmo token)
+      const alreadyIn = freshPlayers.find((p) => p.player_token === playerToken);
+      if (alreadyIn) {
+        setPlayersOptimistic(freshPlayers);
+        return;
+      }
+
+      if (freshPlayers.length >= room.max_players) {
+        setPlayersOptimistic(freshPlayers);
+        setJoinError(`Essa sala já está lotada (${freshPlayers.length}/${room.max_players}).`);
+        return;
+      }
+
+      // Verifica colisão de pássaro em tempo real
+      const birdOwner = freshPlayers.find((p) => p.avatar_bird === selectedBird);
+      if (birdOwner) {
+        setPlayersOptimistic(freshPlayers);
+        const freeBird = BIRD_LIST.find(
+          (b) => !freshPlayers.some((p) => p.avatar_bird === b.id)
+        );
+        if (freeBird) {
+          setSelectedBird(freeBird.id);
+          setJoinError(
+            `${birdOwner.name} acabou de pegar esse pássaro! Sugerimos ${freeBird.name} — confirme para entrar.`
+          );
+        } else {
+          setJoinError('Todos os pássaros já foram escolhidos nessa sala.');
+        }
+        return;
+      }
+
+      const birdDef = BIRD_LIST.find((b) => b.id === selectedBird) ?? BIRD_LIST[0];
+
+      const { data: insertedPlayer, error: insertErr } = await supabase
+        .from('players')
+        .insert({
+          room_id: room.id,
+          player_token: playerToken,
+          name: trimmedName,
+          avatar_bird: selectedBird,
+          color: birdDef.bgColor,
+          birds_count: 0,
+          is_connected: true,
+        })
+        .select('*')
+        .single();
+
+      if (insertErr) {
+        // Se deu conflito de unique(room_id, player_token), apenas recarrega
+        if (insertErr.code === '23505') {
+          const { data: reloaded } = await supabase
+            .from('players')
+            .select('*')
+            .eq('room_id', room.id)
+            .order('joined_at', { ascending: true });
+          if (reloaded) setPlayersOptimistic(reloaded as Player[]);
+          return;
+        }
+        throw insertErr;
+      }
+
+      savePlayerNickname(trimmedName);
+      savePlayerBird(selectedBird);
+
+      if (insertedPlayer) {
+        setPlayersOptimistic((prev) => {
+          const typed = insertedPlayer as Player;
+          return prev.some((p) => p.id === typed.id) ? prev : [...prev, typed];
+        });
+      }
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Erro inesperado ao entrar.';
+      setJoinError(`Não foi possível entrar na sala: ${msg}`);
+    } finally {
+      setIsSubmittingJoin(false);
+    }
+  };
+
+  const handleBackToLobbyFromPlaceholder = async () => {
+    if (!room || !supabase || isReturningLobby) return;
+    setIsReturningLobby(true);
+    try {
+      await supabase.from('rooms').update({ status: 'LOBBY' }).eq('id', room.id);
+      setRoomOptimistic((curr) => (curr ? { ...curr, status: 'LOBBY' } : curr));
+    } finally {
+      setIsReturningLobby(false);
+    }
+  };
+
+  // --- 1. Carregando ---
+  if (loading) {
+    return (
+      <div className="min-h-[100dvh] flex flex-col items-center justify-center px-4 gap-3">
+        <TactileCard className="p-6 flex flex-col items-center gap-3 max-w-xs w-full text-center">
+          <Loader2 size={28} className="animate-spin text-nest" />
+          <p className="font-display font-bold text-base text-ink">
+            Encontrando o bando {code.toUpperCase()}...
+          </p>
+        </TactileCard>
+      </div>
+    );
+  }
+
+  // --- 2. Erro de configuração / rede ---
+  if (error) {
+    return (
+      <div className="min-h-[100dvh] flex items-center justify-center px-4">
+        <TactileCard className="p-6 max-w-sm w-full text-center space-y-4">
+          <div className="w-12 h-12 rounded-full bg-rebel-coral-soft border-2 border-ink mx-auto flex items-center justify-center">
+            <AlertCircle size={24} className="text-rebel-coral" />
+          </div>
+          <div className="space-y-1">
+            <h2 className="font-display font-extrabold text-xl text-ink">Ops! Algo deu errado</h2>
+            <p className="text-xs font-sans text-ink-muted leading-relaxed">{error}</p>
+          </div>
+          <TactileButton variant="primary" fullWidth onClick={() => navigate('/')}>
+            <ArrowLeft size={16} />
+            Voltar à Tela Inicial
+          </TactileButton>
+        </TactileCard>
+      </div>
+    );
+  }
+
+  // --- 3. Sala não encontrada ou encerrada ---
+  if (notFound || !room) {
+    return (
+      <div className="min-h-[100dvh] flex items-center justify-center px-4">
+        <TactileCard className="p-6 max-w-sm w-full text-center space-y-4">
+          <div className="mx-auto">
+            <BirdAvatar birdId="coruja" size="lg" />
+          </div>
+          <div className="space-y-1">
+            <h2 className="font-display font-extrabold text-2xl text-ink">Sala não encontrada</h2>
+            <p className="text-sm font-sans text-ink-muted">
+              O código <strong className="text-ink">{code.toUpperCase()}</strong> não existe ou o bando já se desfez.
+            </p>
+          </div>
+          <TactileButton variant="primary" fullWidth onClick={() => navigate('/')}>
+            <ArrowLeft size={16} />
+            Voltar para a Home
+          </TactileButton>
+        </TactileCard>
+      </div>
+    );
+  }
+
+  // --- 4. Expulso pelo Host ---
+  if (wasKicked && !currentPlayer) {
+    return (
+      <div className="min-h-[100dvh] flex items-center justify-center px-4">
+        <TactileCard className="p-6 max-w-sm w-full text-center space-y-4">
+          <div className="mx-auto">
+            <BirdAvatar birdId="pombo" size="lg" />
+          </div>
+          <div className="space-y-1">
+            <h2 className="font-display font-extrabold text-2xl text-ink">
+              Você saiu do galho
+            </h2>
+            <p className="text-sm font-sans text-ink-muted">
+              O líder da sala <strong>{room.code}</strong> removeu você do lobby.
+            </p>
+          </div>
+          <TactileButton variant="primary" fullWidth onClick={() => navigate('/')}>
+            <ArrowLeft size={16} />
+            Voltar para a Home
+          </TactileButton>
+        </TactileCard>
+      </div>
+    );
+  }
+
+  // --- 5. Jogador JÁ ESTÁ na sala (reconexão F5 ou entrou agora) ---
+  if (currentPlayer) {
+    if (room.status === 'LOBBY') {
+      return (
+        <LobbyView
+          room={room}
+          players={players}
+          currentPlayer={currentPlayer}
+          onlineTokens={onlineTokens}
+          onStartLeave={() => {
+            isLeavingVoluntarilyRef.current = true;
+          }}
+          onLeaveSuccess={() => navigate('/', { replace: true })}
+          setRoomOptimistic={setRoomOptimistic}
+          setPlayersOptimistic={setPlayersOptimistic}
+        />
+      );
+    }
+
+    // Placeholder da Etapa 3 enquanto status !== 'LOBBY'
+    const isHost = room.host_token === currentPlayer.player_token;
+    return (
+      <div className="min-h-[100dvh] flex items-center justify-center px-4 py-8">
+        <TactileCard className="p-6 max-w-md w-full text-center space-y-5" size="lg">
+          <div className="inline-flex items-center gap-1.5 px-3 py-1 bg-flow-green-soft border-2 border-flow-green rounded-full text-xs font-display font-bold text-flow-green">
+            <Sparkles size={13} />
+            Partida Iniciada • Sala {room.code}
+          </div>
+
+          <div className="space-y-2">
+            <h2 className="font-display font-extrabold text-2xl sm:text-3xl text-ink">
+              Etapa 3: Rodada em construção
+            </h2>
+            <p className="text-sm font-sans text-ink-muted leading-relaxed">
+              O bando de <strong>{players.length} jogadores</strong> decolou no modo{' '}
+              <strong>
+                {room.mode === 'POOL'
+                  ? `Bando de Pássaros (${room.birds_pool} no ninho)`
+                  : `Rodadas Fixas (${room.total_rounds} rodadas)`}
+              </strong>{' '}
+              com <strong>{room.timer_seconds}s</strong> por pergunta!
+            </p>
+          </div>
+
+          <div className="flex flex-wrap justify-center gap-2 py-2">
+            {players.map((p) => (
+              <div
+                key={p.id}
+                className="flex items-center gap-1.5 px-2.5 py-1 bg-sand border border-ink rounded-full text-xs font-display font-bold text-ink"
+              >
+                <BirdAvatar birdId={p.avatar_bird} size="xs" />
+                <span>{p.name}</span>
+              </div>
+            ))}
+          </div>
+
+          {isHost ? (
+            <TactileButton
+              variant="primary"
+              fullWidth
+              onClick={handleBackToLobbyFromPlaceholder}
+              disabled={isReturningLobby}
+            >
+              {isReturningLobby ? (
+                <Loader2 size={16} className="animate-spin" />
+              ) : (
+                <RotateCcw size={16} />
+              )}
+              Voltar ao Lobby
+            </TactileButton>
+          ) : (
+            <p className="text-xs font-display font-bold text-ink-muted">
+              Aguardando o líder retornar ao Lobby...
+            </p>
+          )}
+        </TactileCard>
+      </div>
+    );
+  }
+
+  // --- 6. Novo jogador via link direto — sala fechada ou lotada ---
+  if (room.status !== 'LOBBY') {
+    return (
+      <div className="min-h-[100dvh] flex items-center justify-center px-4">
+        <TactileCard className="p-6 max-w-sm w-full text-center space-y-4">
+          <div className="mx-auto">
+            <BirdAvatar birdId="arara" size="lg" />
+          </div>
+          <div className="space-y-1">
+            <h2 className="font-display font-extrabold text-2xl text-ink">
+              A partida já começou
+            </h2>
+            <p className="text-sm font-sans text-ink-muted">
+              A sala <strong>{room.code}</strong> já levantou voo. Crie uma nova sala ou aguarde a próxima rodada!
+            </p>
+          </div>
+          <TactileButton variant="primary" fullWidth onClick={() => navigate('/')}>
+            <ArrowLeft size={16} />
+            Voltar para a Home
+          </TactileButton>
+        </TactileCard>
+      </div>
+    );
+  }
+
+  if (players.length >= room.max_players) {
+    return (
+      <div className="min-h-[100dvh] flex items-center justify-center px-4">
+        <TactileCard className="p-6 max-w-sm w-full text-center space-y-4">
+          <div className="mx-auto">
+            <BirdAvatar birdId="flamingo" size="lg" />
+          </div>
+          <div className="space-y-1">
+            <h2 className="font-display font-extrabold text-2xl text-ink">
+              Sala lotada ({players.length}/{room.max_players})
+            </h2>
+            <p className="text-sm font-sans text-ink-muted">
+              Todos os 12 galhos da sala <strong>{room.code}</strong> já estão ocupados.
+            </p>
+          </div>
+          <TactileButton variant="primary" fullWidth onClick={() => navigate('/')}>
+            <ArrowLeft size={16} />
+            Voltar para a Home
+          </TactileButton>
+        </TactileCard>
+      </div>
+    );
+  }
+
+  // --- 7. Card de Entrada Rápida via link compartilhado ---
+  const selectedDef = BIRD_LIST.find((b) => b.id === selectedBird);
+
+  return (
+    <div className="min-h-[100dvh] flex flex-col items-center justify-center px-4 py-8">
+      <motion.div
+        initial={{ opacity: 0, y: 12 }}
+        animate={{ opacity: 1, y: 0 }}
+        className="w-full max-w-md space-y-4"
+      >
+        <div className="flex items-center justify-between">
+          <button
+            type="button"
+            onClick={() => navigate('/')}
+            className="inline-flex items-center gap-1.5 text-xs font-display font-bold text-ink-muted hover:text-ink transition-colors cursor-pointer"
+          >
+            <ArrowLeft size={14} />
+            Voltar à Home
+          </button>
+
+          <span className="inline-flex items-center gap-1.5 px-3 py-1 bg-surface border-2 border-ink rounded-full shadow-hard-xs text-xs font-display font-bold text-ink">
+            <Users size={13} />
+            {players.length} / {room.max_players} no bando
+          </span>
+        </div>
+
+        <TactileCard className="p-5 sm:p-6 space-y-4" size="lg">
+          <div className="text-center space-y-1">
+            <div className="inline-flex items-center gap-1.5 px-3 py-0.5 bg-nest border-2 border-ink rounded-full text-xs font-display font-extrabold tracking-widest text-ink">
+              <Feather size={12} />
+              SALA {room.code}
+            </div>
+            <h1 className="font-display font-extrabold text-2xl text-ink pt-1">
+              Entrar no Bando
+            </h1>
+            <p className="text-xs font-sans text-ink-muted">
+              Escolha seu apelido e um pássaro livre para pousar na mesa.
+            </p>
+          </div>
+
+          <form onSubmit={handleQuickJoin} className="space-y-4">
+            {/* Apelido */}
+            <div className="space-y-1">
+              <div className="flex items-center justify-between">
+                <label
+                  htmlFor="quick-join-nickname"
+                  className="text-xs font-display font-bold uppercase tracking-wide text-ink"
+                >
+                  Seu Apelido
+                </label>
+                <span className="text-[11px] font-sans text-ink-muted tabular-nums">
+                  {nickname.trim().length}/16
+                </span>
+              </div>
+              <input
+                id="quick-join-nickname"
+                type="text"
+                autoFocus
+                value={nickname}
+                maxLength={16}
+                onChange={(e) => {
+                  setNickname(e.target.value);
+                  if (joinError) setJoinError(null);
+                }}
+                placeholder="Ex.: Bia, Rafa, Duda..."
+                className="w-full px-4 py-3 font-hand text-xl text-ink bg-sand border-2 border-ink rounded-btn outline-none placeholder:font-sans placeholder:text-base placeholder:text-ink-muted focus:ring-2 focus:ring-nest focus:ring-offset-1"
+              />
+            </div>
+
+            {/* Grade de 12 pássaros com indisponíveis marcados */}
+            <div className="space-y-2">
+              <div className="flex items-center justify-between">
+                <label className="text-xs font-display font-bold uppercase tracking-wide text-ink">
+                  Escolha seu Pássaro
+                </label>
+                {selectedDef && !takenBirdMap.has(selectedBird) && (
+                  <span className="text-xs font-display font-bold text-sky">
+                    {selectedDef.name}
+                  </span>
+                )}
+              </div>
+
+              <div className="grid grid-cols-4 gap-2">
+                {BIRD_LIST.map((bird) => {
+                  const owner = takenBirdMap.get(bird.id);
+                  const isTaken = Boolean(owner);
+                  const isSelected = !isTaken && selectedBird === bird.id;
+
+                  return (
+                    <button
+                      key={bird.id}
+                      type="button"
+                      disabled={isTaken}
+                      onClick={() => {
+                        setSelectedBird(bird.id);
+                        if (joinError) setJoinError(null);
+                      }}
+                      className={[
+                        'relative flex flex-col items-center gap-0.5 p-1.5 rounded-btn border-2 transition-all',
+                        isTaken
+                          ? 'bg-sand/50 border-ink/20 opacity-45 cursor-not-allowed'
+                          : isSelected
+                          ? 'bg-nest/25 border-ink shadow-hard-xs cursor-pointer'
+                          : 'bg-surface border-ink/25 hover:border-ink cursor-pointer active:scale-95',
+                      ].join(' ')}
+                    >
+                      <BirdAvatar birdId={bird.id} size="sm" />
+                      <span className="text-[9px] font-display font-bold text-ink truncate max-w-full">
+                        {bird.name}
+                      </span>
+                      {owner && (
+                        <span className="px-1.5 py-0.5 bg-ink text-surface rounded text-[8px] font-sans font-bold truncate max-w-full">
+                          {owner.name}
+                        </span>
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {joinError && (
+              <div className="flex items-start gap-2 p-3 bg-rebel-coral-soft border-2 border-rebel-coral rounded-btn text-xs font-sans font-semibold text-ink">
+                <AlertCircle size={15} className="text-rebel-coral shrink-0 mt-0.5" />
+                <span>{joinError}</span>
+              </div>
+            )}
+
+            <TactileButton
+              type="submit"
+              variant="success"
+              size="lg"
+              fullWidth
+              disabled={isSubmittingJoin || takenBirdMap.has(selectedBird)}
+            >
+              {isSubmittingJoin ? (
+                <>
+                  <Loader2 size={18} className="animate-spin" />
+                  Entrando no bando...
+                </>
+              ) : (
+                'Entrar no Lobby'
+              )}
+            </TactileButton>
+          </form>
+        </TactileCard>
+      </motion.div>
+    </div>
+  );
+};

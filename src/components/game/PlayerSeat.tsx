@@ -1,5 +1,6 @@
 import React, { forwardRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
+import { X, Pencil } from 'lucide-react';
 import { BirdAvatar } from '../birds/BirdAvatar';
 import type { BirdId } from '../birds/BirdAvatar';
 
@@ -16,13 +17,30 @@ export interface PlayerSeatData {
 interface PlayerSeatProps {
   player: PlayerSeatData;
   isShaking?: boolean;
-  compact?: boolean;    // modo compacto para mobile (3-4 cols)
+  compact?: boolean;          // modo compacto para mobile (3-4 cols)
   isCurrentPlayer?: boolean;
+  /** Bolinha discreta de presença em tempo real (verde = online, cinza = offline) */
+  isOnline?: boolean;
+  /** Permite clicar no avatar do próprio jogador para trocar de pássaro no lobby */
+  onAvatarClick?: () => void;
+  /** Botão discreto × visível apenas para o Host remover outro jogador */
+  onKick?: () => void;
 }
 
-/** Card de um jogador na mesa — aceita ref para medir posição do voo */
+/** Card de um jogador na mesa ou lobby — aceita ref para medir posição do voo */
 export const PlayerSeat = forwardRef<HTMLDivElement, PlayerSeatProps>(
-  ({ player, isShaking = false, compact = false, isCurrentPlayer = false }, ref) => {
+  (
+    {
+      player,
+      isShaking = false,
+      compact = false,
+      isCurrentPlayer = false,
+      isOnline,
+      onAvatarClick,
+      onKick,
+    },
+    ref
+  ) => {
     const { name, birdId, birdCount, isHost, isReady, isConnected = true } = player;
 
     return (
@@ -40,28 +58,83 @@ export const PlayerSeat = forwardRef<HTMLDivElement, PlayerSeatProps>(
           'transition-shadow duration-150',
           compact ? 'p-1.5' : 'p-2.5',
           isCurrentPlayer ? 'ring-2 ring-nest ring-offset-1' : '',
-          !isConnected ? 'opacity-50' : '',
+          !isConnected ? 'opacity-60' : '',
         ].join(' ')}
       >
-        {/* Avatar do pássaro com badges */}
-        <BirdAvatar
-          birdId={birdId}
-          size={compact ? 'sm' : 'md'}
-          birdCount={birdCount}
-          isHost={isHost}
-        />
+        {/* Indicador discreto de presença (online / offline) */}
+        {isOnline !== undefined && (
+          <span
+            title={isOnline ? 'Online agora' : 'Reconectando / ausente'}
+            className={[
+              'absolute top-1.5 left-1.5 w-2.5 h-2.5 rounded-full border border-ink z-10 transition-colors',
+              isOnline ? 'bg-flow-green' : 'bg-ink-muted/40',
+            ].join(' ')}
+          />
+        )}
+
+        {/* Botão discreto de expulsar (apenas Host em outros jogadores) */}
+        {onKick && (
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              onKick();
+            }}
+            title={`Remover ${name} da sala`}
+            aria-label={`Remover ${name} da sala`}
+            className="absolute top-1 right-1 z-20 w-5 h-5 rounded-full bg-surface hover:bg-rebel-coral hover:text-white text-ink-muted border border-ink/50 hover:border-ink flex items-center justify-center transition-colors"
+          >
+            <X size={11} strokeWidth={2.5} />
+          </button>
+        )}
+
+        {/* Avatar do pássaro (clicável para o próprio jogador trocar no lobby) */}
+        {onAvatarClick ? (
+          <button
+            type="button"
+            onClick={onAvatarClick}
+            title="Clique para trocar de pássaro"
+            className="group relative rounded-full focus:outline-none focus:ring-2 focus:ring-sky cursor-pointer"
+          >
+            <BirdAvatar
+              birdId={birdId}
+              size={compact ? 'sm' : 'md'}
+              birdCount={birdCount}
+              isHost={isHost}
+            />
+            <span
+              className="absolute -bottom-0.5 -right-0.5 w-5 h-5 rounded-full bg-surface group-hover:bg-nest text-ink border border-ink shadow-hard-xs flex items-center justify-center transition-colors"
+            >
+              <Pencil size={10} strokeWidth={2.5} />
+            </span>
+          </button>
+        ) : (
+          <BirdAvatar
+            birdId={birdId}
+            size={compact ? 'sm' : 'md'}
+            birdCount={birdCount}
+            isHost={isHost}
+          />
+        )}
 
         {/* Nome do jogador */}
-        <span
-          className={[
-            'font-display font-bold text-ink text-center leading-none truncate w-full',
-            compact ? 'text-[10px]' : 'text-xs',
-          ].join(' ')}
-        >
-          {name}
-        </span>
+        <div className="w-full text-center leading-tight">
+          <span
+            className={[
+              'font-display font-bold text-ink block truncate',
+              compact ? 'text-[10px]' : 'text-xs',
+            ].join(' ')}
+          >
+            {name}
+          </span>
+          {isCurrentPlayer && isReady === undefined && (
+            <span className="font-sans text-[9px] font-semibold text-sky block leading-none mt-0.5">
+              você
+            </span>
+          )}
+        </div>
 
-        {/* Selo de status */}
+        {/* Selo de status (usado na fase de respostas) */}
         <AnimatePresence>
           {isReady !== undefined && (
             <motion.div
@@ -123,7 +196,6 @@ export const PlayerSeat = forwardRef<HTMLDivElement, PlayerSeatProps>(
                   transition={{ duration: 0.6, ease: 'easeOut', delay: i * 0.08 }}
                   className="absolute top-0 pointer-events-none z-20"
                 >
-                  {/* Peninha SVG */}
                   <svg width="10" height="20" viewBox="0 0 10 20" fill="none">
                     <path
                       d="M 5 2 Q 8 8 7 14 Q 5 18 5 20 Q 5 18 3 14 Q 2 8 5 2 Z"

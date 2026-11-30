@@ -1,21 +1,32 @@
-import { createClient, SupabaseClient } from '@supabase/supabase-js';
+import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 
-const envUrl = import.meta.env.VITE_SUPABASE_URL;
-const envKey = import.meta.env.VITE_SUPABASE_ANON_KEY;
+/**
+ * Normaliza a URL do Supabase removendo sufixos acidentais como `/rest/v1/` ou barras finais.
+ */
+function normalizeSupabaseUrl(raw?: string): string {
+  if (!raw) return '';
+  return raw
+    .trim()
+    .replace(/\/rest\/v1\/?$/i, '')
+    .replace(/\/+$/, '');
+}
 
-// Suporte para configuração em tempo de execução via localStorage
-const localUrl = typeof window !== 'undefined' ? localStorage.getItem('flock_supabase_url') : null;
-const localKey = typeof window !== 'undefined' ? localStorage.getItem('flock_supabase_key') : null;
+const rawUrl = import.meta.env.VITE_SUPABASE_URL as string | undefined;
+const rawKey = import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined;
 
-export const supabaseUrl = localUrl || envUrl || '';
-export const supabaseAnonKey = localKey || envKey || '';
+export const supabaseUrl = normalizeSupabaseUrl(rawUrl);
+export const supabaseAnonKey = (rawKey ?? '').trim();
 
 export const isSupabaseConfigured = Boolean(
-  supabaseUrl && 
-  supabaseAnonKey && 
-  supabaseUrl.startsWith('http') &&
+  supabaseUrl &&
+  supabaseAnonKey &&
+  /^https?:\/\//i.test(supabaseUrl) &&
   !supabaseUrl.includes('your-project-id')
 );
+
+export const supabaseConfigError: string | null = isSupabaseConfigured
+  ? null
+  : 'Configure VITE_SUPABASE_URL e VITE_SUPABASE_ANON_KEY no arquivo .env.local (ou nas variáveis de ambiente da Vercel) para conectar às salas online.';
 
 export const supabase: SupabaseClient | null = isSupabaseConfigured
   ? createClient(supabaseUrl, supabaseAnonKey, {
@@ -27,16 +38,9 @@ export const supabase: SupabaseClient | null = isSupabaseConfigured
     })
   : null;
 
-export function updateSupabaseConfig(url: string, key: string) {
-  if (url && key) {
-    localStorage.setItem('flock_supabase_url', url.trim());
-    localStorage.setItem('flock_supabase_key', key.trim());
-    window.location.reload();
+export function getSupabaseClient(): SupabaseClient {
+  if (!supabase) {
+    throw new Error(supabaseConfigError ?? 'Cliente Supabase não configurado.');
   }
-}
-
-export function clearSupabaseConfig() {
-  localStorage.removeItem('flock_supabase_url');
-  localStorage.removeItem('flock_supabase_key');
-  window.location.reload();
+  return supabase;
 }

@@ -1,3 +1,5 @@
+import type { BirdId } from '../components/birds/BirdAvatar';
+
 export type RoomStatus = 'LOBBY' | 'ANSWERING' | 'GROUPING' | 'BIRDS_FLYING' | 'FINISHED';
 export type GameMode = 'POOL' | 'ROUNDS';
 
@@ -21,7 +23,7 @@ export interface Player {
   room_id: string;
   player_token: string;
   name: string;
-  avatar_bird: BirdType;
+  avatar_bird: BirdId;
   color: string;
   birds_count: number;
   is_connected: boolean;
@@ -48,48 +50,4 @@ export interface Answer {
   group_id: string;
   birds_received: number;
   submitted_at: string;
-}
-
-export interface Question {
-  id: number;
-  categoria: string;
-  texto: string;
-}
-
-export type BirdType = 
-  | 'tucano'
-  | 'arara'
-  | 'bemtevi'
-  | 'pombo'
-  | 'coruja'
-  | 'flamingo'
-  | 'pinguim'
-  | 'beijaflor'
-  | 'calopsita'
-  | 'galo'
-  | 'patinho'
-  | 'pardal';
-
-export interface BirdDef {
-  id: BirdType;
-  name: string;
-  species: string;
-  color: string;
-  secondaryColor: string;
-  description: string;
-  personality: string;
-}
-
-export interface AnswerGroup {
-  id: string;
-  displayTitle: string;
-  answers: {
-    answerId: string;
-    playerId: string;
-    playerName: string;
-    playerAvatar: BirdType;
-    playerColor: string;
-    text: string;
-  }[];
-  isMajority?: boolean;
 }
