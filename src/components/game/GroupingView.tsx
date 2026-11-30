@@ -14,18 +14,22 @@ import {
 } from 'lucide-react';
 import { TactileButton } from '../ui/TactileButton';
 import { TactileCard } from '../ui/TactileCard';
+import { SoundToggle } from '../ui/SoundToggle';
 import { BirdAvatar } from '../birds/BirdAvatar';
+import { ReactionBar } from './ReactionBar';
 import {
   calculateRoundScores,
   isValidAnswer,
   type ScoreCategory,
 } from '../../utils/grouping';
+import { playPop } from '../../utils/sound';
 import {
   confirmGroupingAndScore,
   mergeAnswerGroups,
   reapplyAutoGrouping,
   splitAnswerFromGroup,
 } from '../../services/gameActions';
+import type { ReactionKey } from '../../hooks/useRoomReactions';
 import type { Answer, Player, Room, Round } from '../../types/game';
 
 interface GroupingViewProps {
@@ -34,6 +38,8 @@ interface GroupingViewProps {
   currentPlayer: Player;
   currentRound: Round | null;
   answers: Answer[];
+  onSendReaction: (key: ReactionKey) => void;
+  isReactionThrottled: boolean;
   onAnswersOptimisticUpdate: React.Dispatch<React.SetStateAction<Answer[]>>;
   onRoomOptimisticUpdate: (patch: Partial<Room>) => void;
 }
@@ -54,6 +60,8 @@ export const GroupingView: React.FC<GroupingViewProps> = ({
   currentPlayer,
   currentRound,
   answers,
+  onSendReaction,
+  isReactionThrottled,
   onAnswersOptimisticUpdate,
   onRoomOptimisticUpdate,
 }) => {
@@ -128,6 +136,7 @@ export const GroupingView: React.FC<GroupingViewProps> = ({
 
     if (!selectedGroupId) {
       if (branches.length < 2) return;
+      playPop();
       setSelectedGroupId(clickedGroupId);
       return;
     }
@@ -141,6 +150,7 @@ export const GroupingView: React.FC<GroupingViewProps> = ({
     const targetId = clickedGroupId;
     setSelectedGroupId(null);
     setIsMutatingGroup(true);
+    playPop();
 
     // Atualização otimista imediata
     onAnswersOptimisticUpdate((prev) =>
@@ -169,6 +179,7 @@ export const GroupingView: React.FC<GroupingViewProps> = ({
 
     try {
       const newGroupId = await splitAnswerFromGroup(answerId);
+      playPop();
       onAnswersOptimisticUpdate((prev) =>
         prev.map((a) => (a.id === answerId ? { ...a, group_id: newGroupId } : a))
       );
@@ -271,17 +282,21 @@ export const GroupingView: React.FC<GroupingViewProps> = ({
             </span>
           </div>
 
-          {isHost && branches.length > 0 && (
-            <button
-              type="button"
-              onClick={handleReapplyAuto}
-              disabled={isMutatingGroup || isConfirming}
-              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-btn bg-sand hover:bg-nest/30 text-ink border-2 border-ink shadow-hard-xs active:translate-y-[2px] active:shadow-none font-display font-bold text-[11px] transition-all cursor-pointer disabled:opacity-50"
-            >
-              <RotateCcw size={12} />
-              <span>Reagrupar automático</span>
-            </button>
-          )}
+          <div className="flex items-center gap-1.5 shrink-0">
+            {isHost && branches.length > 0 && (
+              <button
+                type="button"
+                onClick={handleReapplyAuto}
+                disabled={isMutatingGroup || isConfirming}
+                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-btn bg-sand hover:bg-nest/30 text-ink border-2 border-ink shadow-hard-xs active:translate-y-[2px] active:shadow-none font-display font-bold text-[11px] transition-all cursor-pointer disabled:opacity-50"
+              >
+                <RotateCcw size={12} />
+                <span className="hidden sm:inline">Reagrupar automático</span>
+                <span className="sm:hidden">Auto</span>
+              </button>
+            )}
+            <SoundToggle />
+          </div>
         </div>
       </header>
 
@@ -518,6 +533,14 @@ export const GroupingView: React.FC<GroupingViewProps> = ({
             </div>
           </div>
         )}
+
+        {/* Reações Rápidas ao Vivo */}
+        <div className="pt-1">
+          <ReactionBar
+            onSendReaction={onSendReaction}
+            isThrottled={isReactionThrottled}
+          />
+        </div>
       </main>
 
       {/* Rodapé fixo e acessível */}

@@ -1,0 +1,584 @@
+import React, { useEffect, useMemo, useState } from 'react';
+import { motion } from 'framer-motion';
+import confetti from 'canvas-confetti';
+import {
+  Crown,
+  Feather,
+  Compass,
+  Sparkles,
+  RotateCcw,
+  LogOut,
+  Play,
+  Trophy,
+  AlertCircle,
+  Loader2,
+  Users,
+} from 'lucide-react';
+import { TactileButton } from '../ui/TactileButton';
+import { TactileCard } from '../ui/TactileCard';
+import { SoundToggle } from '../ui/SoundToggle';
+import { BirdAvatar } from '../birds/BirdAvatar';
+import { ReactionBar } from './ReactionBar';
+import { calculateMatchAwards, type AwardIconName } from '../../utils/awards';
+import { playVictoryFanfare } from '../../utils/sound';
+import {
+  fetchMatchHistory,
+  returnToLobby,
+  startGame,
+} from '../../services/gameActions';
+import { supabase } from '../../lib/supabase';
+import type { ReactionKey } from '../../hooks/useRoomReactions';
+import type { Answer, Player, Room, Round } from '../../types/game';
+
+interface FinishedViewProps {
+  room: Room;
+  players: Player[];
+  currentPlayer: Player;
+  onSendReaction: (key: ReactionKey) => void;
+  isReactionThrottled: boolean;
+  onStartLeave: () => void;
+  onLeaveSuccess: () => void;
+  onRoomOptimisticUpdate: (patch: Partial<Room>) => void;
+  onPlayersOptimisticUpdate: React.Dispatch<React.SetStateAction<Player[]>>;
+}
+
+const CONFETTI_COLORS = ['#2E8B57', '#EAB308', '#E05A47', '#4A8FE7'];
+
+/** Coroa SVG dourada tátil para o 1º lugar do pódio */
+const GoldenCrownSVG: React.FC<{ className?: string }> = ({ className = '' }) => (
+  <svg
+    viewBox="0 0 36 24"
+    width={34}
+    height={22}
+    fill="none"
+    className={className}
+    aria-hidden
+  >
+    <path
+      d="M 3 20 L 6 6 L 12 14 L 18 3 L 24 14 L 30 6 L 33 20 Z"
+      fill="#EAB308"
+      stroke="#262322"
+      strokeWidth="2.4"
+      strokeLinejoin="round"
+    />
+    <rect
+      x="3"
+      y="18.5"
+      width="30"
+      height="4"
+      rx="1.5"
+      fill="#EAB308"
+      stroke="#262322"
+      strokeWidth="2"
+    />
+  </svg>
+);
+
+function AwardIcon({ name, color }: { name: AwardIconName; color: string }) {
+  switch (name) {
+    case 'Crown':
+      return <Crown size={18} style={{ color }} strokeWidth={2.5} />;
+    case 'Feather':
+      return <Feather size={18} style={{ color }} strokeWidth={2.5} />;
+    case 'Compass':
+      return <Compass size={18} style={{ color }} strokeWidth={2.5} />;
+    case 'Sparkles':
+    default:
+      return <Sparkles size={18} style={{ color }} strokeWidth={2.5} />;
+  }
+}
+
+export const FinishedView: React.FC<FinishedViewProps> = ({
+  room,
+  players,
+  currentPlayer,
+  onSendReaction,
+  isReactionThrottled,
+  onStartLeave,
+  onLeaveSuccess,
+  onRoomOptimisticUpdate,
+  onPlayersOptimisticUpdate,
+}) => {
+  const isHost = room.host_token === currentPlayer.player_token;
+
+  const [historyRounds, setHistoryRounds] = useState<Round[]>([]);
+  const [historyAnswers, setHistoryAnswers] = useState<Answer[]>([]);
+  const [loadingHistory, setLoadingHistory] = useState(true);
+
+  const [isRematchLoading, setIsRematchLoading] = useState(false);
+  const [isLobbyLoading, setIsLobbyLoading] = useState(false);
+  const [isLeaving, setIsLeaving] = useState(false);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+
+  // Carrega histórico completo da partida para os 4 prêmios
+  useEffect(() => {
+    let active = true;
+    setLoadingHistory(true);
+    fetchMatchHistory(room.id)
+      .then(({ rounds, answers }) => {
+        if (!active) return;
+        setHistoryRounds(rounds);
+        setHistoryAnswers(answers);
+      })
+      .catch((err) => {
+        console.error('Erro ao carregar histórico da partida:', err);
+      })
+      .finally(() => {
+        if (active) setLoadingHistory(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [room.id]);
+
+  // Confete com a paleta do DESIGN.md + fanfarra ao abrir o Pódio Final
+  useEffect(() => {
+    playVictoryFanfare();
+
+    try {
+      confetti({
+        particleCount: 70,
+        spread: 75,
+        origin: { y: 0.6 },
+        colors: CONFETTI_COLORS,
+      });
+
+      const secondWave = window.setTimeout(() => {
+        confetti({
+          particleCount: 45,
+          angle: 60,
+          spread: 55,
+          origin: { x: 0.1, y: 0.65 },
+          colors: CONFETTI_COLORS,
+        });
+        confetti({
+          particleCount: 45,
+          angle: 120,
+          spread: 55,
+          origin: { x: 0.9, y: 0.65 },
+          colors: CONFETTI_COLORS,
+        });
+      }, 380);
+
+      return () => window.clearTimeout(secondWave);
+    } catch {
+      // fallback seguro em ambientes sem canvas
+    }
+  }, []);
+
+  const result = useMemo(
+    () => calculateMatchAwards(players, historyRounds, historyAnswers),
+    [players, historyRounds, historyAnswers]
+  );
+
+  const top1 = result.ranking[0];
+  const top2 = result.ranking[1];
+  const top3 = result.ranking[2];
+
+  const handlePlayAgain = async () => {
+    if (!isHost || isRematchLoading || isLobbyLoading) return;
+    setIsRematchLoading(true);
+    setErrorMsg(null);
+    try {
+      const { room: updatedRoom } = await startGame(room, players);
+      onPlayersOptimisticUpdate((prev) => prev.map((p) => ({ ...p, birds_count: 0 })));
+      onRoomOptimisticUpdate(updatedRoom);
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : 'Erro ao iniciar revanche.');
+      setIsRematchLoading(false);
+    }
+  };
+
+  const handleBackToLobby = async () => {
+    if (!isHost || isLobbyLoading || isRematchLoading) return;
+    setIsLobbyLoading(true);
+    setErrorMsg(null);
+    try {
+      await returnToLobby(room.id);
+      onRoomOptimisticUpdate({ status: 'LOBBY', current_round: 0 });
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : 'Erro ao voltar para o Lobby.');
+      setIsLobbyLoading(false);
+    }
+  };
+
+  const handleGuestLeave = async () => {
+    if (!supabase || isLeaving) return;
+    setIsLeaving(true);
+    onStartLeave();
+    try {
+      await supabase.from('players').delete().eq('id', currentPlayer.id);
+    } finally {
+      onLeaveSuccess();
+    }
+  };
+
+  return (
+    <div className="min-h-[100dvh] bg-paper flex flex-col">
+      {/* Cabeçalho */}
+      <header className="w-full bg-surface border-b-2 border-ink shadow-hard-xs sticky top-0 z-30">
+        <div className="max-w-4xl mx-auto px-3 sm:px-4 py-2 flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2 min-w-0">
+            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 bg-nest text-ink border-2 border-ink rounded-full shadow-hard-xs font-display font-extrabold text-xs">
+              <Trophy size={13} />
+              <span>Pódio Final • Sala {room.code}</span>
+            </span>
+          </div>
+          <SoundToggle />
+        </div>
+      </header>
+
+      <main className="flex-1 w-full max-w-4xl mx-auto px-3 sm:px-4 py-5 space-y-5 pb-28">
+        {/* Banner de Título */}
+        <motion.div
+          initial={{ opacity: 0, y: -12 }}
+          animate={{ opacity: 1, y: 0 }}
+          className="text-center space-y-2"
+        >
+          {result.hasFirstPlaceTie && (
+            <div className="inline-flex items-center gap-1.5 px-3 py-1 bg-nest border-2 border-ink rounded-full shadow-hard-xs text-xs font-display font-extrabold text-ink">
+              <Sparkles size={13} />
+              <span>
+                Empate no Topo! ({result.firstPlaceWinners.map((w) => w.name).join(' & ')})
+              </span>
+            </div>
+          )}
+
+          <h1 className="font-display font-extrabold text-3xl sm:text-4xl text-ink tracking-tight leading-none">
+            Fim de Voo!
+          </h1>
+          <p className="text-xs sm:text-sm font-sans text-ink-muted">
+            Vence quem terminou com menos pássaros de penalidade no galho.
+          </p>
+        </motion.div>
+
+        {/* Pódio Visual (Top 3 ou Top 2 se só houver 2 jogadores) */}
+        {result.ranking.length >= 2 && (
+          <div
+            className={[
+              'grid items-end gap-2 sm:gap-4 max-w-lg mx-auto pt-4',
+              top3 ? 'grid-cols-3' : 'grid-cols-2 max-w-sm',
+            ].join(' ')}
+          >
+            {/* 2º Lugar (à esquerda no Top 3) */}
+            {top3 && top2 && (
+              <motion.div
+                initial={{ opacity: 0, y: 20 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ delay: 0.15 }}
+                className="flex flex-col items-center gap-1.5 min-w-0"
+              >
+                <BirdAvatar
+                  birdId={top2.player.avatar_bird}
+                  size="md"
+                  birdCount={top2.player.birds_count}
+                />
+                <span className="font-display font-bold text-xs sm:text-sm text-ink truncate max-w-full">
+                  {top2.player.name}
+                </span>
+                <div className="w-full h-24 bg-surface border-2 border-ink rounded-t-card shadow-hard flex flex-col items-center justify-center p-2">
+                  <span className="font-display font-extrabold text-xl text-ink">2º</span>
+                  <span className="text-[10px] font-sans font-bold text-ink-muted">
+                    {top2.player.birds_count} páss.
+                  </span>
+                </div>
+              </motion.div>
+            )}
+
+            {/* 1º Lugar (Centro — mais alto, com coroa dourada SVG) */}
+            {top1 && (
+              <motion.div
+                initial={{ opacity: 0, y: 24, scale: 0.94 }}
+                animate={{ opacity: 1, y: 0, scale: 1 }}
+                transition={{ delay: 0.05, type: 'spring', stiffness: 240, damping: 20 }}
+                className="flex flex-col items-center gap-1.5 min-w-0"
+              >
+                <GoldenCrownSVG className="-mb-1 drop-shadow-sm" />
+                <BirdAvatar
+                  birdId={top1.player.avatar_bird}
+                  size="lg"
+                  birdCount={top1.player.birds_count}
+                />
+                <span className="font-display font-extrabold text-sm sm:text-base text-ink truncate max-w-full">
+                  {result.hasFirstPlaceTie
+                    ? result.firstPlaceWinners.map((w) => w.name).join(' & ')
+                    : top1.player.name}
+                </span>
+                <div className="w-full h-32 bg-nest border-2 border-ink rounded-t-card shadow-hard-lg flex flex-col items-center justify-center p-2">
+                  <span className="font-display font-extrabold text-2xl sm:text-3xl text-ink leading-none">
+                    1º
+                  </span>
+                  <span className="text-[10px] font-display font-extrabold uppercase tracking-wider text-ink/80 mt-1">
+                    {result.hasFirstPlaceTie ? 'Campeões' : 'Líder'}
+                  </span>
+                  <span className="text-[11px] font-sans font-bold text-ink mt-0.5">
+                    {top1.player.birds_count}{' '}
+                    {top1.player.birds_count === 1 ? 'pássaro' : 'pássaros'}
+                  </span>
+                </div>
+              </motion.div>
+            )}
+
+            {/* 2º Lugar quando só há 2 jogadores */}
+            {!top3 && top2 && (
+              <motion.div
+                initial={{ opacity: 0, y: 20 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ delay: 0.15 }}
+                className="flex flex-col items-center gap-1.5 min-w-0"
+              >
+                <BirdAvatar
+                  birdId={top2.player.avatar_bird}
+                  size="md"
+                  birdCount={top2.player.birds_count}
+                />
+                <span className="font-display font-bold text-xs sm:text-sm text-ink truncate max-w-full">
+                  {top2.player.name}
+                </span>
+                <div className="w-full h-24 bg-surface border-2 border-ink rounded-t-card shadow-hard flex flex-col items-center justify-center p-2">
+                  <span className="font-display font-extrabold text-xl text-ink">2º</span>
+                  <span className="text-[10px] font-sans font-bold text-ink-muted">
+                    {top2.player.birds_count} páss.
+                  </span>
+                </div>
+              </motion.div>
+            )}
+
+            {/* 3º Lugar (à direita no Top 3) */}
+            {top3 && (
+              <motion.div
+                initial={{ opacity: 0, y: 20 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ delay: 0.22 }}
+                className="flex flex-col items-center gap-1.5 min-w-0"
+              >
+                <BirdAvatar
+                  birdId={top3.player.avatar_bird}
+                  size="md"
+                  birdCount={top3.player.birds_count}
+                />
+                <span className="font-display font-bold text-xs sm:text-sm text-ink truncate max-w-full">
+                  {top3.player.name}
+                </span>
+                <div className="w-full h-16 bg-sand border-2 border-ink rounded-t-card shadow-hard flex flex-col items-center justify-center p-2">
+                  <span className="font-display font-extrabold text-lg text-ink">3º</span>
+                  <span className="text-[10px] font-sans font-bold text-ink-muted">
+                    {top3.player.birds_count} páss.
+                  </span>
+                </div>
+              </motion.div>
+            )}
+          </div>
+        )}
+
+        {/* Grade dos 4 Prêmios Divertidos (2x2 desktop, 1x4 mobile) */}
+        <section className="space-y-2.5">
+          <div className="flex items-center justify-between">
+            <h2 className="font-display font-extrabold text-lg text-ink flex items-center gap-2">
+              <Sparkles size={18} className="text-nest" />
+              <span>Prêmios do Bando</span>
+            </h2>
+            {loadingHistory && (
+              <span className="inline-flex items-center gap-1 text-xs font-sans text-ink-muted">
+                <Loader2 size={12} className="animate-spin" />
+                Calculando...
+              </span>
+            )}
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            {result.awards.map((award, idx) => (
+              <motion.div
+                key={award.id}
+                initial={{ opacity: 0, y: 10 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ delay: 0.1 + idx * 0.06 }}
+              >
+                <TactileCard className="p-4 h-full flex flex-col justify-between gap-3" size="sm">
+                  <div className="flex items-start justify-between gap-2">
+                    <div>
+                      <div className="flex items-center gap-1.5">
+                        <AwardIcon name={award.iconName} color={award.accentColor} />
+                        <h3 className="font-display font-extrabold text-base text-ink">
+                          {award.title}
+                        </h3>
+                      </div>
+                      <p className="text-[11px] font-sans text-ink-muted mt-0.5">
+                        {award.subtitle}
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="flex items-center justify-between gap-2 pt-2 border-t border-ink/15">
+                    {award.winners.length > 0 ? (
+                      <div className="flex items-center gap-2 min-w-0">
+                        <div className="flex -space-x-2 shrink-0">
+                          {award.winners.slice(0, 3).map((w) => (
+                            <BirdAvatar key={w.id} birdId={w.avatar_bird} size="xs" />
+                          ))}
+                        </div>
+                        <span className="font-display font-bold text-xs text-ink truncate">
+                          {award.winners.map((w) => w.name).join(', ')}
+                        </span>
+                      </div>
+                    ) : (
+                      <span className="text-xs font-sans text-ink-muted italic">
+                        Sem vencedor
+                      </span>
+                    )}
+
+                    <span
+                      style={{
+                        borderColor: '#262322',
+                        backgroundColor: `${award.accentColor}26`,
+                      }}
+                      className="px-2 py-0.5 rounded-full border font-display font-bold text-[10px] text-ink shrink-0"
+                    >
+                      {award.statLabel}
+                    </span>
+                  </div>
+                </TactileCard>
+              </motion.div>
+            ))}
+          </div>
+        </section>
+
+        {/* Barra de Reações ao Vivo */}
+        <div className="py-1">
+          <ReactionBar
+            onSendReaction={onSendReaction}
+            isThrottled={isReactionThrottled}
+          />
+        </div>
+
+        {/* Classificação Completa */}
+        <TactileCard className="p-4 sm:p-5 space-y-3" size="md">
+          <div className="flex items-center justify-between">
+            <h2 className="font-display font-extrabold text-lg text-ink flex items-center gap-2">
+              <Users size={18} />
+              <span>Classificação Completa</span>
+            </h2>
+            <span className="text-xs font-sans font-semibold text-ink-muted">
+              {historyRounds.length > 0
+                ? `${historyRounds.length} ${historyRounds.length === 1 ? 'rodada' : 'rodadas'}`
+                : `${players.length} jogadores`}
+            </span>
+          </div>
+
+          <div className="space-y-2">
+            {result.ranking.map((entry) => {
+              const isChamp = entry.player.birds_count === top1?.player.birds_count;
+              return (
+                <div
+                  key={entry.player.id}
+                  className={[
+                    'flex items-center gap-2.5 px-3 py-2 rounded-btn border-2 border-ink shadow-hard-xs',
+                    isChamp ? 'bg-[#FEF5C3]' : 'bg-surface',
+                  ].join(' ')}
+                >
+                  <span className="w-6 text-center font-display font-extrabold text-sm text-ink shrink-0">
+                    {entry.rank}º
+                  </span>
+                  <BirdAvatar
+                    birdId={entry.player.avatar_bird}
+                    size="xs"
+                    isHost={entry.player.player_token === room.host_token}
+                  />
+                  <div className="flex-1 min-w-0">
+                    <span className="font-display font-bold text-sm text-ink block truncate">
+                      {entry.player.name}
+                      {entry.player.id === currentPlayer.id ? ' (você)' : ''}
+                    </span>
+                    <span className="text-[10px] font-sans font-semibold text-flow-green">
+                      {entry.majorityRounds}{' '}
+                      {entry.majorityRounds === 1 ? 'rodada no bando' : 'rodadas no bando'}
+                    </span>
+                  </div>
+                  <div className="text-right shrink-0">
+                    <span className="font-display font-extrabold text-base text-ink tabular-nums">
+                      {entry.player.birds_count}
+                    </span>
+                    <span className="text-[10px] font-sans text-ink-muted ml-1">
+                      {entry.player.birds_count === 1 ? 'pássaro' : 'pássaros'}
+                    </span>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </TactileCard>
+
+        {errorMsg && (
+          <div className="flex items-center gap-2 p-3 bg-rebel-coral-soft border-2 border-rebel-coral rounded-btn text-xs font-sans font-semibold text-ink">
+            <AlertCircle size={15} className="text-rebel-coral shrink-0" />
+            <span>{errorMsg}</span>
+          </div>
+        )}
+      </main>
+
+      {/* Rodapé de Ações */}
+      <footer className="fixed bottom-0 inset-x-0 z-30 bg-paper border-t-2 border-ink px-3 sm:px-4 py-3">
+        <div className="max-w-3xl mx-auto">
+          {isHost ? (
+            <div className="flex flex-col sm:flex-row gap-2">
+              <TactileButton
+                variant="success"
+                size="lg"
+                fullWidth
+                onClick={handlePlayAgain}
+                disabled={isRematchLoading || isLobbyLoading}
+              >
+                {isRematchLoading ? (
+                  <>
+                    <Loader2 size={18} className="animate-spin" />
+                    Preparando revanche...
+                  </>
+                ) : (
+                  <>
+                    <Play size={18} />
+                    Jogar Novamente
+                  </>
+                )}
+              </TactileButton>
+
+              <TactileButton
+                variant="secondary"
+                size="lg"
+                onClick={handleBackToLobby}
+                disabled={isRematchLoading || isLobbyLoading}
+                className="sm:w-52 shrink-0"
+              >
+                {isLobbyLoading ? (
+                  <Loader2 size={18} className="animate-spin" />
+                ) : (
+                  <RotateCcw size={18} />
+                )}
+                Voltar ao Lobby
+              </TactileButton>
+            </div>
+          ) : (
+            <div className="flex items-center justify-between gap-2 bg-surface border-2 border-ink rounded-card shadow-hard px-4 py-3">
+              <div className="flex items-center gap-2 min-w-0">
+                <span className="w-2.5 h-2.5 rounded-full bg-nest border border-ink animate-pulse shrink-0" />
+                <span className="font-display font-bold text-xs sm:text-sm text-ink truncate">
+                  Aguardando o líder iniciar a revanche...
+                </span>
+              </div>
+
+              <button
+                type="button"
+                onClick={handleGuestLeave}
+                disabled={isLeaving}
+                className="inline-flex items-center gap-1 px-3 py-1.5 rounded-btn bg-sand hover:bg-rebel-coral-soft text-ink-muted hover:text-rebel-coral border-2 border-ink font-display font-bold text-xs shrink-0 cursor-pointer transition-colors"
+              >
+                {isLeaving ? <Loader2 size={13} className="animate-spin" /> : <LogOut size={13} />}
+                <span>Sair da Sala</span>
+              </button>
+            </div>
+          )}
+        </div>
+      </footer>
+    </div>
+  );
+};

@@ -13,7 +13,9 @@ import { QuestionCard } from './QuestionCard';
 import { AnswerSlate } from './AnswerSlate';
 import { PlayerSeat } from './PlayerSeat';
 import { TactileCard } from '../ui/TactileCard';
+import { SoundToggle } from '../ui/SoundToggle';
 import { useRoundTimer } from '../../hooks/useRoundTimer';
+import { playCardFlip, playPop, playTick } from '../../utils/sound';
 import {
   advanceToGrouping,
   returnToLobby,
@@ -68,6 +70,8 @@ export const AnsweringView: React.FC<AnsweringViewProps> = ({
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   const advancingRoundIdRef = useRef<string | null>(null);
+  const flippedRoundIdRef = useRef<string | null>(null);
+  const lastTickSecondRef = useRef<number | null>(null);
 
   // Privacidade: durante ANSWERING, lemos apenas a própria resposta e um Set booleano de quem já respondeu
   const myAnswer = useMemo(
@@ -91,12 +95,32 @@ export const AnsweringView: React.FC<AnsweringViewProps> = ({
 
   const timer = useRoundTimer(currentRound?.ends_at ?? null, room.timer_seconds);
 
-  // Reseta estado de edição ao iniciar nova rodada
+  // Reseta estado de edição ao iniciar nova rodada e toca som de virar carta
   useEffect(() => {
     setIsEditing(false);
     setErrorMsg(null);
     setConfirmLobby(false);
+    lastTickSecondRef.current = null;
+
+    if (currentRound?.id && flippedRoundIdRef.current !== currentRound.id) {
+      flippedRoundIdRef.current = currentRound.id;
+      playCardFlip();
+    }
   }, [currentRound?.id]);
+
+  // Tic-tac nos últimos 5 segundos do cronômetro
+  useEffect(() => {
+    if (
+      currentRound &&
+      !allAnswered &&
+      timer.secondsLeft > 0 &&
+      timer.secondsLeft <= 5 &&
+      lastTickSecondRef.current !== timer.secondsLeft
+    ) {
+      lastTickSecondRef.current = timer.secondsLeft;
+      playTick();
+    }
+  }, [currentRound, allAnswered, timer.secondsLeft]);
 
   // Avanço automático controlado exclusivamente pelo Host
   useEffect(() => {
@@ -144,6 +168,7 @@ export const AnsweringView: React.FC<AnsweringViewProps> = ({
     setIsSubmitting(true);
     try {
       const saved = await submitAnswer(currentRound.id, currentPlayer.id, text);
+      playPop();
       onAnswerSaved(saved);
       setIsEditing(false);
     } catch (err) {
@@ -233,56 +258,60 @@ export const AnsweringView: React.FC<AnsweringViewProps> = ({
             )}
           </div>
 
-          {/* Controles discretos do Host */}
-          {isHost && (
-            <div className="flex items-center gap-1.5 shrink-0">
-              <button
-                type="button"
-                onClick={handleEndTimeEarly}
-                disabled={isEndingEarly || allAnswered}
-                title="Encerrar tempo e revelar respostas agora"
-                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-btn bg-surface hover:bg-nest/30 text-ink border-2 border-ink shadow-hard-xs active:translate-y-[2px] active:shadow-none font-display font-bold text-[11px] transition-all cursor-pointer disabled:opacity-45 disabled:pointer-events-none"
-              >
-                {isEndingEarly ? (
-                  <Loader2 size={12} className="animate-spin" />
-                ) : (
-                  <FastForward size={12} />
-                )}
-                <span>Encerrar tempo</span>
-              </button>
-
-              {confirmLobby ? (
-                <div className="inline-flex items-center gap-1 px-2 py-1 rounded-btn bg-rebel-coral-soft border-2 border-rebel-coral text-[11px] font-display font-bold text-ink">
-                  <span>Lobby?</span>
-                  <button
-                    type="button"
-                    onClick={handleReturnToLobby}
-                    disabled={isReturningLobby}
-                    className="px-1.5 py-0.5 bg-rebel-coral text-white rounded border border-ink cursor-pointer"
-                  >
-                    {isReturningLobby ? '...' : 'Sim'}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setConfirmLobby(false)}
-                    className="px-1.5 py-0.5 bg-surface text-ink rounded border border-ink cursor-pointer"
-                  >
-                    Não
-                  </button>
-                </div>
-              ) : (
+          {/* Controles discretos do Host + Toggle de Som */}
+          <div className="flex items-center gap-1.5 shrink-0">
+            {isHost && (
+              <>
                 <button
                   type="button"
-                  onClick={() => setConfirmLobby(true)}
-                  title="Voltar para o Lobby"
-                  className="inline-flex items-center gap-1 px-2 py-1.5 rounded-btn bg-surface hover:bg-rebel-coral-soft text-ink-muted hover:text-rebel-coral border-2 border-ink shadow-hard-xs active:translate-y-[2px] active:shadow-none font-display font-bold text-[11px] transition-all cursor-pointer"
+                  onClick={handleEndTimeEarly}
+                  disabled={isEndingEarly || allAnswered}
+                  title="Encerrar tempo e revelar respostas agora"
+                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-btn bg-surface hover:bg-nest/30 text-ink border-2 border-ink shadow-hard-xs active:translate-y-[2px] active:shadow-none font-display font-bold text-[11px] transition-all cursor-pointer disabled:opacity-45 disabled:pointer-events-none"
                 >
-                  <LogOut size={12} />
-                  <span className="hidden sm:inline">Lobby</span>
+                  {isEndingEarly ? (
+                    <Loader2 size={12} className="animate-spin" />
+                  ) : (
+                    <FastForward size={12} />
+                  )}
+                  <span>Encerrar tempo</span>
                 </button>
-              )}
-            </div>
-          )}
+
+                {confirmLobby ? (
+                  <div className="inline-flex items-center gap-1 px-2 py-1 rounded-btn bg-rebel-coral-soft border-2 border-rebel-coral text-[11px] font-display font-bold text-ink">
+                    <span>Lobby?</span>
+                    <button
+                      type="button"
+                      onClick={handleReturnToLobby}
+                      disabled={isReturningLobby}
+                      className="px-1.5 py-0.5 bg-rebel-coral text-white rounded border border-ink cursor-pointer"
+                    >
+                      {isReturningLobby ? '...' : 'Sim'}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setConfirmLobby(false)}
+                      className="px-1.5 py-0.5 bg-surface text-ink rounded border border-ink cursor-pointer"
+                    >
+                      Não
+                    </button>
+                  </div>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => setConfirmLobby(true)}
+                    title="Voltar para o Lobby"
+                    className="inline-flex items-center gap-1 px-2 py-1.5 rounded-btn bg-surface hover:bg-rebel-coral-soft text-ink-muted hover:text-rebel-coral border-2 border-ink shadow-hard-xs active:translate-y-[2px] active:shadow-none font-display font-bold text-[11px] transition-all cursor-pointer"
+                  >
+                    <LogOut size={12} />
+                    <span className="hidden sm:inline">Lobby</span>
+                  </button>
+                )}
+              </>
+            )}
+
+            <SoundToggle />
+          </div>
         </div>
       </header>
 

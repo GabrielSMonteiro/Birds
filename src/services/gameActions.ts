@@ -9,11 +9,33 @@ import {
 } from '../utils/grouping';
 import type { Answer, Player, Room, Round } from '../types/game';
 
+function getRememberedPool(roomId: string): number | null {
+  try {
+    const raw = localStorage.getItem(`segue_o_bando_pool_${roomId}`);
+    if (!raw) return null;
+    const parsed = Number(raw);
+    return Number.isFinite(parsed) && parsed > 0 ? parsed : null;
+  } catch {
+    return null;
+  }
+}
+
+function saveRememberedPool(roomId: string, pool: number): void {
+  try {
+    if (Number.isFinite(pool) && pool > 0) {
+      localStorage.setItem(`segue_o_bando_pool_${roomId}`, String(pool));
+    }
+  } catch {
+    // ignore storage errors
+  }
+}
+
 /**
- * Inicia a partida a partir do Lobby:
- * 1) Garante estoque inicial válido de pássaros no modo POOL
- * 2) Zera birds_count de todos os jogadores da sala
- * 3) Inicia a Rodada 1 via startNextRound
+ * Inicia (ou reinicia em revanche) a partida:
+ * 1) Limpa rodadas antigas da sala (cascade limpa answers) para evitar colisão e manter estatísticas limpas
+ * 2) Garante estoque inicial válido de pássaros no modo POOL
+ * 3) Zera birds_count de todos os jogadores da sala
+ * 4) Inicia a Rodada 1 via startNextRound mantendo used_question_ids para não repetir perguntas na mesma noite
  */
 export async function startGame(
   room: Room,
@@ -21,12 +43,25 @@ export async function startGame(
 ): Promise<{ round: Round; room: Room }> {
   const supabase = getSupabaseClient();
 
-  const initialPool =
-    room.mode === 'POOL'
-      ? Number.isFinite(room.birds_pool) && room.birds_pool > 0
-        ? room.birds_pool
-        : Math.max(30, players.length * 6)
-      : room.birds_pool;
+  let initialPool = room.birds_pool;
+  if (room.mode === 'POOL') {
+    if (Number.isFinite(room.birds_pool) && room.birds_pool > 0) {
+      initialPool = room.birds_pool;
+      saveRememberedPool(room.id, initialPool);
+    } else {
+      initialPool = getRememberedPool(room.id) ?? Math.max(30, players.length * 6);
+    }
+  }
+
+  // Remove rodadas antigas (on delete cascade limpa answers automaticamente)
+  const { error: cleanRoundsError } = await supabase
+    .from('rounds')
+    .delete()
+    .eq('room_id', room.id);
+
+  if (cleanRoundsError) {
+    throw new Error(`Erro ao limpar rodadas anteriores: ${cleanRoundsError.message}`);
+  }
 
   const { error: resetPlayersError } = await supabase
     .from('players')
@@ -412,6 +447,71 @@ export async function confirmGroupingAndScore(
     scoreSummary,
     nextBirdsPool,
     applied: true,
+  };
+}
+
+/**
+ * Encerra a partida e abre o Pódio Final de forma idempotente.
+ */
+export async function finishGame(roomId: string): Promise<void> {
+  const supabase = getSupabaseClient();
+
+  const { error } = await supabase
+    .from('rooms')
+    .update({ status: 'FINISHED' })
+    .eq('id', roomId)
+    .eq('status', 'BIRDS_FLYING');
+
+  if (error) {
+    throw new Error(`Erro ao finalizar partida: ${error.message}`);
+  }
+}
+
+/**
+ * Dispara uma rodada extra de Morte Súbita para desempatar o 1º lugar.
+ */
+export async function startSuddenDeathRound(
+  room: Room
+): Promise<{ round: Round; room: Room }> {
+  return startNextRound(room);
+}
+
+/**
+ * Busca todas as rodadas e respostas da partida atual para cálculo dos prêmios no Pódio Final.
+ */
+export async function fetchMatchHistory(
+  roomId: string
+): Promise<{ rounds: Round[]; answers: Answer[] }> {
+  const supabase = getSupabaseClient();
+
+  const { data: roundsData, error: roundsError } = await supabase
+    .from('rounds')
+    .select('*')
+    .eq('room_id', roomId)
+    .order('round_number', { ascending: true });
+
+  if (roundsError) {
+    throw new Error(`Erro ao buscar histórico de rodadas: ${roundsError.message}`);
+  }
+
+  const rounds = (roundsData ?? []) as Round[];
+  if (rounds.length === 0) {
+    return { rounds: [], answers: [] };
+  }
+
+  const roundIds = rounds.map((r) => r.id);
+  const { data: answersData, error: answersError } = await supabase
+    .from('answers')
+    .select('*')
+    .in('round_id', roundIds);
+
+  if (answersError) {
+    throw new Error(`Erro ao buscar histórico de respostas: ${answersError.message}`);
+  }
+
+  return {
+    rounds,
+    answers: (answersData ?? []) as Answer[],
   };
 }
 

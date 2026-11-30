@@ -7,8 +7,6 @@ import {
   Feather,
   Loader2,
   Users,
-  Sparkles,
-  RotateCcw,
 } from 'lucide-react';
 import { TactileButton } from '../components/ui/TactileButton';
 import { TactileCard } from '../components/ui/TactileCard';
@@ -16,10 +14,12 @@ import { BirdAvatar, BIRD_LIST, type BirdId } from '../components/birds/BirdAvat
 import { LobbyView } from '../components/lobby/LobbyView';
 import { AnsweringView } from '../components/game/AnsweringView';
 import { GroupingView } from '../components/game/GroupingView';
-import { BirdsFlyingPlaceholderView } from '../components/game/BirdsFlyingPlaceholderView';
+import { BirdsFlyingView } from '../components/game/BirdsFlyingView';
+import { FinishedView } from '../components/game/FinishedView';
+import { FloatingReactions } from '../components/game/ReactionBar';
 import { useRoomRealtime } from '../hooks/useRoomRealtime';
 import { useRoundRealtime } from '../hooks/useRoundRealtime';
-import { returnToLobby } from '../services/gameActions';
+import { useRoomReactions } from '../hooks/useRoomReactions';
 import { supabase } from '../lib/supabase';
 import {
   getOrCreatePlayerToken,
@@ -41,7 +41,6 @@ export const RoomPage: React.FC = () => {
   const [selectedBird, setSelectedBird] = useState<BirdId>(() => getSavedBird());
   const [joinError, setJoinError] = useState<string | null>(null);
   const [isSubmittingJoin, setIsSubmittingJoin] = useState(false);
-  const [isReturningLobby, setIsReturningLobby] = useState(false);
 
   // Controle para diferenciar saída voluntária de expulsão pelo Host
   const wasMemberRef = useRef(false);
@@ -91,6 +90,25 @@ export const RoomPage: React.FC = () => {
     () => players.find((p) => p.player_token === playerToken) ?? null,
     [players, playerToken]
   );
+
+  const reactionsEnabled = Boolean(
+    currentPlayer &&
+      room &&
+      (room.status === 'GROUPING' ||
+        room.status === 'BIRDS_FLYING' ||
+        room.status === 'FINISHED')
+  );
+
+  const {
+    floatingReactions,
+    sendReaction,
+    isThrottled: isReactionThrottled,
+  } = useRoomReactions({
+    roomCode: room?.code ?? null,
+    enabled: reactionsEnabled,
+    playerName: currentPlayer?.name,
+    avatarBird: currentPlayer?.avatar_bird,
+  });
 
   // Sincroniza flag de presença e detecta expulsão
   useEffect(() => {
@@ -246,17 +264,6 @@ export const RoomPage: React.FC = () => {
     }
   };
 
-  const handleBackToLobbyFromPlaceholder = async () => {
-    if (!room || isReturningLobby) return;
-    setIsReturningLobby(true);
-    try {
-      await returnToLobby(room.id);
-      setRoomOptimistic((curr) => (curr ? { ...curr, status: 'LOBBY', current_round: 0 } : curr));
-    } finally {
-      setIsReturningLobby(false);
-    }
-  };
-
   // --- 1. Carregando ---
   if (loading) {
     return (
@@ -376,71 +383,59 @@ export const RoomPage: React.FC = () => {
 
     if (room.status === 'GROUPING') {
       return (
-        <GroupingView
-          room={room}
-          players={players}
-          currentPlayer={currentPlayer}
-          currentRound={currentRound}
-          answers={answers}
-          onAnswersOptimisticUpdate={setAnswersOptimistic}
-          onRoomOptimisticUpdate={handleRoomOptimisticUpdate}
-        />
+        <>
+          <GroupingView
+            room={room}
+            players={players}
+            currentPlayer={currentPlayer}
+            currentRound={currentRound}
+            answers={answers}
+            onSendReaction={sendReaction}
+            isReactionThrottled={isReactionThrottled}
+            onAnswersOptimisticUpdate={setAnswersOptimistic}
+            onRoomOptimisticUpdate={handleRoomOptimisticUpdate}
+          />
+          <FloatingReactions reactions={floatingReactions} />
+        </>
       );
     }
 
     if (room.status === 'BIRDS_FLYING') {
       return (
-        <BirdsFlyingPlaceholderView
-          room={room}
-          players={players}
-          currentPlayer={currentPlayer}
-          currentRound={currentRound}
-          answers={answers}
-          onRoomOptimisticUpdate={handleRoomOptimisticUpdate}
-        />
+        <>
+          <BirdsFlyingView
+            room={room}
+            players={players}
+            currentPlayer={currentPlayer}
+            currentRound={currentRound}
+            answers={answers}
+            onlineTokens={onlineTokens}
+            onSendReaction={sendReaction}
+            isReactionThrottled={isReactionThrottled}
+            onRoomOptimisticUpdate={handleRoomOptimisticUpdate}
+          />
+          <FloatingReactions reactions={floatingReactions} />
+        </>
       );
     }
 
-    // Placeholder para etapa futura (FINISHED)
-    const isHost = room.host_token === currentPlayer.player_token;
     return (
-      <div className="min-h-[100dvh] flex items-center justify-center px-4 py-8">
-        <TactileCard className="p-6 max-w-md w-full text-center space-y-5" size="lg">
-          <div className="inline-flex items-center gap-1.5 px-3 py-1 bg-flow-green-soft border-2 border-flow-green rounded-full text-xs font-display font-bold text-flow-green">
-            <Sparkles size={13} />
-            Fase {room.status} • Sala {room.code}
-          </div>
-
-          <div className="space-y-2">
-            <h2 className="font-display font-extrabold text-2xl sm:text-3xl text-ink">
-              Próxima etapa em construção
-            </h2>
-            <p className="text-sm font-sans text-ink-muted leading-relaxed">
-              Esta fase da partida será construída nas Etapas 4 e 5.
-            </p>
-          </div>
-
-          {isHost ? (
-            <TactileButton
-              variant="primary"
-              fullWidth
-              onClick={handleBackToLobbyFromPlaceholder}
-              disabled={isReturningLobby}
-            >
-              {isReturningLobby ? (
-                <Loader2 size={16} className="animate-spin" />
-              ) : (
-                <RotateCcw size={16} />
-              )}
-              Voltar ao Lobby
-            </TactileButton>
-          ) : (
-            <p className="text-xs font-display font-bold text-ink-muted">
-              Aguardando o líder retornar ao Lobby...
-            </p>
-          )}
-        </TactileCard>
-      </div>
+      <>
+        <FinishedView
+          room={room}
+          players={players}
+          currentPlayer={currentPlayer}
+          onSendReaction={sendReaction}
+          isReactionThrottled={isReactionThrottled}
+          onStartLeave={() => {
+            isLeavingVoluntarilyRef.current = true;
+          }}
+          onLeaveSuccess={() => navigate('/', { replace: true })}
+          onRoomOptimisticUpdate={handleRoomOptimisticUpdate}
+          onPlayersOptimisticUpdate={setPlayersOptimistic}
+        />
+        <FloatingReactions reactions={floatingReactions} />
+      </>
     );
   }
 

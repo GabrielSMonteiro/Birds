@@ -16,6 +16,7 @@ import {
 } from 'lucide-react';
 import { TactileButton } from '../ui/TactileButton';
 import { TactileCard } from '../ui/TactileCard';
+import { SoundToggle } from '../ui/SoundToggle';
 import { BirdAvatar, BIRD_LIST, type BirdId } from '../birds/BirdAvatar';
 import { PlayerSeat } from '../game/PlayerSeat';
 import { supabase } from '../../lib/supabase';
@@ -245,8 +246,8 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
             </div>
           </div>
 
-          {/* Copiar Link + Sair */}
-          <div className="flex items-center gap-2 shrink-0">
+          {/* Copiar Link + Som + Sair */}
+          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
             <TactileButton
               variant={copiedLink ? 'success' : 'primary'}
               size="sm"
@@ -265,6 +266,8 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
                 </>
               )}
             </TactileButton>
+
+            <SoundToggle />
 
             <button
               type="button"
