@@ -438,9 +438,9 @@ export const BirdsFlyingView: React.FC<BirdsFlyingViewProps> = ({
                     {majorityGroups.map((g) => (
                       <span
                         key={g.groupId}
-                        className="font-hand text-lg text-ink font-bold bg-surface px-2 py-0.5 rounded border border-ink"
+                        className="font-hand text-lg text-ink font-bold bg-surface px-2.5 py-0.5 rounded border border-ink"
                       >
-                        &ldquo;{g.label}&rdquo; ({g.count})
+                        {g.label} ({g.count})
                       </span>
                     ))}
                   </div>
@@ -515,7 +515,7 @@ export const BirdsFlyingView: React.FC<BirdsFlyingViewProps> = ({
           <div className="flex items-center gap-2 min-w-0">
             <span className="inline-flex items-center gap-1.5 px-2.5 py-1 bg-rebel-coral text-white border-2 border-ink rounded-full shadow-hard-xs font-display font-extrabold text-xs shrink-0">
               <Feather size={12} />
-              <span>Revoada • R{room.current_round}</span>
+              <span>Rodada {room.current_round}</span>
             </span>
 
             {!flightComplete && (

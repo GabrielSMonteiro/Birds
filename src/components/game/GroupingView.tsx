@@ -313,7 +313,7 @@ export const GroupingView: React.FC<GroupingViewProps> = ({
           <div className="px-3 py-2 bg-sand/80 border border-ink/25 rounded-btn text-xs font-sans font-semibold text-ink-muted text-center">
             {isHost ? (
               <span>
-                Revise os galhos! Clique em dois grupos para juntar respostas iguais ou sinônimos, depois solte os pássaros.
+                Clique em dois galhos para juntar respostas parecidas e depois solte os pássaros.
               </span>
             ) : (
               <span>O líder do bando está conferindo os galhos...</span>

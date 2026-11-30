@@ -78,7 +78,7 @@ export const HowToPlayModal: React.FC<HowToPlayModalProps> = ({ isOpen, onClose 
                     1. Pense como o bando
                   </h3>
                   <p className="text-xs font-sans text-ink-muted leading-relaxed">
-                    Escreva o que você acha que a <strong className="text-ink">maioria da sala</strong> vai responder — não existe resposta &ldquo;certa&rdquo;.
+                    Escreva o que você acha que a <strong className="text-ink">maioria da sala</strong> vai responder. Não existe resposta certa.
                   </p>
                 </div>
               </div>

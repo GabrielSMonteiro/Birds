@@ -306,7 +306,7 @@ export const RoomPage: React.FC = () => {
         if (freeBird) {
           setSelectedBird(freeBird.id);
           setJoinError(
-            `${birdOwner.name} acabou de pegar esse pássaro! Sugerimos ${freeBird.name} — confirme para entrar.`
+            `${birdOwner.name} acabou de pegar esse pássaro. Selecionamos ${freeBird.name}, é só confirmar!`
           );
         } else {
           setJoinError('Todos os pássaros já foram escolhidos nessa sala.');
@@ -662,7 +662,7 @@ export const RoomPage: React.FC = () => {
                   setNickname(e.target.value);
                   if (joinError) setJoinError(null);
                 }}
-                placeholder="Ex.: Bia, Rafa, Duda..."
+                placeholder="Seu nome na mesa"
                 className="w-full px-4 py-3 font-hand text-xl text-ink bg-sand border-2 border-ink rounded-btn outline-none placeholder:font-sans placeholder:text-base placeholder:text-ink-muted focus:ring-2 focus:ring-nest focus:ring-offset-1"
               />
             </div>

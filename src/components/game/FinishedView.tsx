@@ -223,7 +223,10 @@ export const FinishedView: React.FC<FinishedViewProps> = ({
           <div className="flex items-center gap-2 min-w-0">
             <span className="inline-flex items-center gap-1.5 px-2.5 py-1 bg-nest text-ink border-2 border-ink rounded-full shadow-hard-xs font-display font-extrabold text-xs">
               <Trophy size={13} />
-              <span>Pódio Final • Sala {room.code}</span>
+              <span>Pódio Final</span>
+            </span>
+            <span className="px-2.5 py-1 bg-sand border-2 border-ink rounded-full font-display font-bold text-xs tracking-wider text-ink">
+              {room.code}
             </span>
           </div>
           <div className="flex items-center gap-1.5 shrink-0">

@@ -72,11 +72,8 @@ export const CentralNest = forwardRef<HTMLDivElement, CentralNestProps>(
         </motion.div>
 
         {/* Label inferior */}
-        <div className="mt-1 px-3 py-0.5 bg-nest text-ink border-2 border-ink rounded-full shadow-hard-xs text-[11px] font-display font-bold flex items-center gap-1.5">
-          <span>Ninho Central</span>
-          {totalPlayers !== undefined && (
-            <span className="text-[10px] opacity-75">• {totalPlayers} aves</span>
-          )}
+        <div className="mt-1 px-3 py-0.5 bg-nest text-ink border-2 border-ink rounded-full shadow-hard-xs text-[11px] font-display font-bold">
+          Ninho Central
         </div>
       </div>
     );

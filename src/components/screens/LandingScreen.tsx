@@ -49,8 +49,8 @@ export const LandingScreen: React.FC<LandingScreenProps> = ({ onEnterGame }) => 
           </h1>
         </div>
         <p className="text-ink-muted font-sans text-sm max-w-xs text-center leading-snug">
-          Pense igual à maioria — quem voa contra o bando
-          junta <strong className="text-rebel-coral">pássaros de penalidade</strong>!
+          Pense igual à maioria. Quem foge do bando leva{' '}
+          <strong className="text-rebel-coral">pássaros pra casa</strong>.
         </p>
       </motion.div>
 
@@ -67,7 +67,7 @@ export const LandingScreen: React.FC<LandingScreenProps> = ({ onEnterGame }) => 
             value={name}
             maxLength={16}
             onChange={(e) => { setName(e.target.value); setNameError(''); }}
-            placeholder="Ex.: Gabriel, Bia, Rafa..."
+            placeholder="Como a galera te chama?"
             className={[
               'w-full px-4 py-3 font-hand text-xl text-ink',
               'bg-sand border-2 rounded-btn outline-none',

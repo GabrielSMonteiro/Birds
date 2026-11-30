@@ -242,8 +242,8 @@ export const HomePage: React.FC = () => {
           </h1>
         </div>
         <p className="text-ink-muted font-sans text-sm max-w-xs text-center leading-snug">
-          Pense igual à maioria — quem voa contra o bando junta{' '}
-          <strong className="text-rebel-coral">pássaros de penalidade</strong>!
+          Pense igual à maioria. Quem foge do bando leva{' '}
+          <strong className="text-rebel-coral">pássaros pra casa</strong>.
         </p>
       </motion.div>
 
@@ -279,7 +279,7 @@ export const HomePage: React.FC = () => {
               setNickname(e.target.value);
               if (errorMsg) setErrorMsg(null);
             }}
-            placeholder="Ex.: Gabriel, Bia, Rafa..."
+            placeholder="Como a galera te chama?"
             className="w-full px-4 py-3 font-hand text-xl text-ink bg-sand border-2 border-ink rounded-btn outline-none placeholder:font-sans placeholder:text-base placeholder:text-ink-muted focus:ring-2 focus:ring-nest focus:ring-offset-1 transition-all"
           />
         </div>

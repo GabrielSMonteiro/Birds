@@ -37,7 +37,7 @@ export const OfflineBanner: React.FC = () => {
           className="fixed top-0 inset-x-0 z-[95] bg-rebel-coral text-white border-b-2 border-ink shadow-hard-xs px-4 py-2 flex items-center justify-center gap-2 text-xs sm:text-sm font-display font-bold"
         >
           <WifiOff size={15} className="shrink-0" />
-          <span>Sem internet — tentando reconectar ao bando...</span>
+          <span>Sem internet. Tentando reconectar ao bando...</span>
         </motion.div>
       )}
     </AnimatePresence>

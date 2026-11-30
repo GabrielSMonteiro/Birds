@@ -551,7 +551,7 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
                 <div className="flex items-center justify-center gap-2 px-3 py-2 bg-sand border-2 border-ink/30 rounded-btn text-xs font-sans font-semibold text-ink-muted text-center">
                   <AlertCircle size={14} className="text-nest shrink-0" />
                   <span>
-                    Recomendado: 3 a 12 jogadores para a maioria funcionar melhor.
+                    Com 3 ou mais jogadores a disputa da maioria fica bem mais divertida.
                   </span>
                 </div>
               )}
