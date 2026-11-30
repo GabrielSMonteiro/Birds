@@ -7,7 +7,6 @@ import {
   Compass,
   Sparkles,
   RotateCcw,
-  LogOut,
   Play,
   Trophy,
   AlertCircle,
@@ -18,6 +17,7 @@ import { TactileButton } from '../ui/TactileButton';
 import { TactileCard } from '../ui/TactileCard';
 import { SoundToggle } from '../ui/SoundToggle';
 import { HowToPlayButton } from '../ui/HowToPlayModal';
+import { LeaveRoomButton } from '../ui/LeaveRoomButton';
 import { BirdAvatar } from '../birds/BirdAvatar';
 import { ReactionBar } from './ReactionBar';
 import { calculateMatchAwards, type AwardIconName } from '../../utils/awards';
@@ -27,7 +27,6 @@ import {
   returnToLobby,
   startGame,
 } from '../../services/gameActions';
-import { supabase } from '../../lib/supabase';
 import type { ReactionKey } from '../../hooks/useRoomReactions';
 import type { Answer, Player, Room, Round } from '../../types/game';
 
@@ -37,8 +36,7 @@ interface FinishedViewProps {
   currentPlayer: Player;
   onSendReaction: (key: ReactionKey) => void;
   isReactionThrottled: boolean;
-  onStartLeave: () => void;
-  onLeaveSuccess: () => void;
+  onLeaveRoom: () => Promise<void>;
   onRoomOptimisticUpdate: (patch: Partial<Room>) => void;
   onPlayersOptimisticUpdate: React.Dispatch<React.SetStateAction<Player[]>>;
 }
@@ -95,8 +93,7 @@ export const FinishedView: React.FC<FinishedViewProps> = ({
   currentPlayer,
   onSendReaction,
   isReactionThrottled,
-  onStartLeave,
-  onLeaveSuccess,
+  onLeaveRoom,
   onRoomOptimisticUpdate,
   onPlayersOptimisticUpdate,
 }) => {
@@ -108,7 +105,6 @@ export const FinishedView: React.FC<FinishedViewProps> = ({
 
   const [isRematchLoading, setIsRematchLoading] = useState(false);
   const [isLobbyLoading, setIsLobbyLoading] = useState(false);
-  const [isLeaving, setIsLeaving] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   // Carrega histórico completo da partida para os 4 prêmios
@@ -204,17 +200,6 @@ export const FinishedView: React.FC<FinishedViewProps> = ({
     }
   };
 
-  const handleGuestLeave = async () => {
-    if (!supabase || isLeaving) return;
-    setIsLeaving(true);
-    onStartLeave();
-    try {
-      await supabase.from('players').delete().eq('id', currentPlayer.id);
-    } finally {
-      onLeaveSuccess();
-    }
-  };
-
   return (
     <div className="min-h-[100dvh] bg-paper flex flex-col">
       {/* Cabeçalho */}
@@ -232,6 +217,7 @@ export const FinishedView: React.FC<FinishedViewProps> = ({
           <div className="flex items-center gap-1.5 shrink-0">
             <HowToPlayButton />
             <SoundToggle />
+            <LeaveRoomButton onConfirmLeave={onLeaveRoom} requireConfirm />
           </div>
         </div>
       </header>
@@ -565,23 +551,11 @@ export const FinishedView: React.FC<FinishedViewProps> = ({
               </TactileButton>
             </div>
           ) : (
-            <div className="flex items-center justify-between gap-2 bg-surface border-2 border-ink rounded-card shadow-hard px-4 py-3">
-              <div className="flex items-center gap-2 min-w-0">
-                <span className="w-2.5 h-2.5 rounded-full bg-nest border border-ink animate-pulse shrink-0" />
-                <span className="font-display font-bold text-xs sm:text-sm text-ink truncate">
-                  Aguardando o líder iniciar a revanche...
-                </span>
-              </div>
-
-              <button
-                type="button"
-                onClick={handleGuestLeave}
-                disabled={isLeaving}
-                className="inline-flex items-center gap-1 px-3 py-1.5 rounded-btn bg-sand hover:bg-rebel-coral-soft text-ink-muted hover:text-rebel-coral border-2 border-ink font-display font-bold text-xs shrink-0 cursor-pointer touch-manipulation transition-colors"
-              >
-                {isLeaving ? <Loader2 size={13} className="animate-spin" /> : <LogOut size={13} />}
-                <span>Sair da Sala</span>
-              </button>
+            <div className="w-full flex items-center justify-center gap-2 bg-surface border-2 border-ink rounded-card shadow-hard px-4 py-3.5 text-center">
+              <span className="w-2.5 h-2.5 rounded-full bg-nest border border-ink animate-pulse shrink-0" />
+              <span className="font-display font-bold text-xs sm:text-sm text-ink">
+                Aguardando o líder iniciar a revanche...
+              </span>
             </div>
           )}
         </div>

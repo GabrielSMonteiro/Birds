@@ -15,12 +15,12 @@ import allQuestions from '../../data/perguntas.json';
 interface Question { id: number; categoria: string; texto: string; }
 
 const MOCK_BIRDS: BirdId[] = [
-  'tucano','arara','bem-te-vi','pombo','coruja','flamingo',
-  'pinguim','beija-flor','calopsita','galo','patinho','pardal',
+  'tucano', 'arara', 'bem-te-vi', 'pombo', 'coruja', 'flamingo',
+  'pinguim', 'beija-flor', 'calopsita', 'galo', 'patinho', 'pardal',
 ];
 const MOCK_NAMES = [
-  'Gabriel','Bia','Rafa','Carol','Duda','Lucas',
-  'Ana','João','Pedro','Lara','Thiago','Sofia',
+  'Gabriel', 'Bia', 'Rafa', 'Carol', 'Duda', 'Lucas',
+  'Ana', 'João', 'Pedro', 'Lara', 'Thiago', 'Sofia',
 ];
 
 function makeMockPlayers(): PlayerSeatData[] {
@@ -237,7 +237,7 @@ export const GameScreen: React.FC<GameScreenProps> = ({
       <header className="border-b-2 border-ink bg-surface px-4 py-2 flex items-center justify-between shadow-hard-xs">
         <div className="flex items-center gap-2">
           <Feather size={16} className="text-nest" />
-          <span className="font-display font-extrabold text-sm text-ink">Segue o Bando</span>
+          <span className="font-display font-extrabold text-sm text-ink">Voe Junto</span>
           <button
             type="button"
             onClick={handleCopyRoom}

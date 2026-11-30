@@ -1,5 +1,5 @@
 -- ==============================================================================
--- SEGUE O BANDO — ESQUEMA DE BANCO DE DADOS (SUPABASE POSTGRES + REALTIME)
+-- Voe Junto — ESQUEMA DE BANCO DE DADOS (SUPABASE POSTGRES + REALTIME)
 -- Cole este script no SQL Editor do seu projeto Supabase e clique em "Run".
 -- ==============================================================================
 

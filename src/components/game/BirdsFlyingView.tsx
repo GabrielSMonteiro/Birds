@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   ArrowRight,
@@ -11,16 +12,22 @@ import {
   Loader2,
   Zap,
   Clock,
+  UserPlus,
 } from 'lucide-react';
 import { TactileButton } from '../ui/TactileButton';
 import { TactileCard } from '../ui/TactileCard';
 import { SoundToggle } from '../ui/SoundToggle';
 import { HowToPlayButton } from '../ui/HowToPlayModal';
+import { LeaveRoomButton } from '../ui/LeaveRoomButton';
 import { CentralNest } from './CentralNest';
 import { PlayerSeat } from './PlayerSeat';
 import { BirdFlightOverlay, type FlightSpec } from './BirdFlightOverlay';
 import { ReactionBar } from './ReactionBar';
-import { isValidAnswer, TIMEOUT_GROUP_ID } from '../../utils/grouping';
+import {
+  isLateJoinAnswer,
+  isValidAnswer,
+  TIMEOUT_GROUP_ID,
+} from '../../utils/grouping';
 import {
   playBirdLand,
   playBirdTakeoff,
@@ -31,6 +38,7 @@ import {
   startNextRound,
   startSuddenDeathRound,
 } from '../../services/gameActions';
+import { supabase } from '../../lib/supabase';
 import type { ReactionKey } from '../../hooks/useRoomReactions';
 import type { Answer, Player, Room, Round } from '../../types/game';
 
@@ -43,6 +51,7 @@ interface BirdsFlyingViewProps {
   onlineTokens: Set<string>;
   onSendReaction: (key: ReactionKey) => void;
   isReactionThrottled: boolean;
+  onLeaveRoom: () => Promise<void>;
   onRoomOptimisticUpdate: (patch: Partial<Room>) => void;
 }
 
@@ -61,65 +70,163 @@ function useIsDesktop(): boolean {
   return isDesktop;
 }
 
+function getVisibleRect(elements: Set<HTMLElement> | undefined): DOMRect | null {
+  if (!elements || elements.size === 0) return null;
+  for (const el of elements) {
+    if (!el.isConnected) continue;
+    const rect = el.getBoundingClientRect();
+    if (rect.width > 0 && rect.height > 0) {
+      return rect;
+    }
+  }
+  return null;
+}
+
 export const BirdsFlyingView: React.FC<BirdsFlyingViewProps> = ({
   room,
   players,
   currentPlayer,
   currentRound,
-  answers,
+  answers: propAnswers,
   onlineTokens,
   onSendReaction,
   isReactionThrottled,
+  onLeaveRoom,
   onRoomOptimisticUpdate,
 }) => {
   const isDesktop = useIsDesktop();
   const isHost = room.host_token === currentPlayer.player_token;
 
-  const nestRef = useRef<HTMLDivElement>(null);
-  const seatRefs = useRef<Map<string, HTMLDivElement>>(new Map());
+  // Coleções de nós DOM para sempre filtrar apenas elementos visíveis (width > 0 && height > 0)
+  const nestElementsRef = useRef<Set<HTMLElement>>(new Set());
+  const seatElementsRef = useRef<Map<string, Set<HTMLElement>>>(new Map());
   const flightPlayerMapRef = useRef<Map<string, string>>(new Map());
-  const animatedRoundIdRef = useRef<string | null>(null);
+  const launchedRoundKeyRef = useRef<string | null>(null);
+  const safetyTimerRef = useRef<number | null>(null);
 
-  // Mapeia respostas e deltas desta rodada
+  // Busca fresca de answers e players no Supabase ao entrar em BIRDS_FLYING
+  // (resolve o caso do Host que troca o status otimisticamente antes do Realtime entregar birds_received)
+  const [freshAnswers, setFreshAnswers] = useState<Answer[] | null>(null);
+  const [freshPlayers, setFreshPlayers] = useState<Player[] | null>(null);
+  const [freshDataReady, setFreshDataReady] = useState(false);
+
+  const roundId = currentRound?.id ?? null;
+  const roundKey = roundId ?? `round-${room.current_round}`;
+
+  useEffect(() => {
+    let cancelled = false;
+    setFreshAnswers(null);
+    setFreshPlayers(null);
+    setFreshDataReady(false);
+
+    if (!roundId || !supabase) {
+      setFreshDataReady(true);
+      return;
+    }
+
+    const fetchFresh = async () => {
+      try {
+        const [{ data: ansData }, { data: plData }] = await Promise.all([
+          supabase!
+            .from('answers')
+            .select('*')
+            .eq('round_id', roundId)
+            .order('submitted_at', { ascending: true }),
+          supabase!
+            .from('players')
+            .select('*')
+            .eq('room_id', room.id)
+            .order('joined_at', { ascending: true }),
+        ]);
+
+        if (cancelled) return;
+        if (ansData) setFreshAnswers(ansData as Answer[]);
+        if (plData) setFreshPlayers(plData as Player[]);
+      } catch (err) {
+        console.error('Erro ao buscar dados frescos da revoada:', err);
+      } finally {
+        if (!cancelled) setFreshDataReady(true);
+      }
+    };
+
+    fetchFresh();
+    return () => {
+      cancelled = true;
+    };
+  }, [roundId, room.id]);
+
+  // Usa dados frescos assim que carregarem; combina com atualizações Realtime posteriores (ex.: novo jogador late-join)
+  const effectiveAnswers = useMemo(() => {
+    if (!freshAnswers) return propAnswers;
+    const byId = new Map<string, Answer>();
+    freshAnswers.forEach((a) => byId.set(a.id, a));
+    propAnswers.forEach((a) => {
+      const existing = byId.get(a.id);
+      if (!existing || a.birds_received >= existing.birds_received) {
+        byId.set(a.id, a);
+      }
+    });
+    return Array.from(byId.values());
+  }, [freshAnswers, propAnswers]);
+
+  const effectivePlayers = useMemo(() => {
+    if (!freshPlayers) return players;
+    const byId = new Map<string, Player>();
+    freshPlayers.forEach((p) => byId.set(p.id, p));
+    players.forEach((p) => {
+      const existing = byId.get(p.id);
+      if (!existing) {
+        byId.set(p.id, p);
+      } else {
+        byId.set(p.id, {
+          ...p,
+          birds_count: Math.max(p.birds_count, existing.birds_count),
+        });
+      }
+    });
+    return Array.from(byId.values()).sort(
+      (a, b) => new Date(a.joined_at).getTime() - new Date(b.joined_at).getTime()
+    );
+  }, [freshPlayers, players]);
+
   const answerByPlayerId = useMemo(() => {
     const map = new Map<string, Answer>();
-    answers.forEach((a) => map.set(a.player_id, a));
+    effectiveAnswers.forEach((a) => map.set(a.player_id, a));
     return map;
-  }, [answers]);
+  }, [effectiveAnswers]);
 
   const roundDeltas = useMemo(() => {
     const map: Record<string, number> = {};
-    players.forEach((p) => {
+    effectivePlayers.forEach((p) => {
       const ans = answerByPlayerId.get(p.id);
-      map[p.id] = ans?.birds_received ?? 0;
+      map[p.id] = isLateJoinAnswer(ans) ? 0 : (ans?.birds_received ?? 0);
     });
     return map;
-  }, [players, answerByPlayerId]);
+  }, [effectivePlayers, answerByPlayerId]);
 
   const totalRoundBirds = useMemo(
     () => Object.values(roundDeltas).reduce((sum, n) => sum + n, 0),
     [roundDeltas]
   );
 
-  const isTotalHarmony = totalRoundBirds === 0 && players.length > 0;
+  const isTotalHarmony = freshDataReady && totalRoundBirds === 0 && effectivePlayers.length > 0;
 
-  // Valores finais reais do banco (para snap ao pular animação ou após pouso)
   const finalPlayerBirds = useMemo(() => {
     const map: Record<string, number> = {};
-    players.forEach((p) => {
+    effectivePlayers.forEach((p) => {
       map[p.id] = p.birds_count;
     });
     return map;
-  }, [players]);
+  }, [effectivePlayers]);
 
   const initialPlayerBirds = useMemo(() => {
     const map: Record<string, number> = {};
-    players.forEach((p) => {
+    effectivePlayers.forEach((p) => {
       const delta = roundDeltas[p.id] ?? 0;
       map[p.id] = Math.max(0, p.birds_count - delta);
     });
     return map;
-  }, [players, roundDeltas]);
+  }, [effectivePlayers, roundDeltas]);
 
   const initialNestPool = useMemo(() => {
     if (room.mode === 'POOL') {
@@ -141,63 +248,119 @@ export const BirdsFlyingView: React.FC<BirdsFlyingViewProps> = ({
   const [isSuddenDeathLoading, setIsSuddenDeathLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
-  const roundKey = currentRound?.id ?? `round-${room.current_round}`;
+  const clearSafetyTimer = useCallback(() => {
+    if (safetyTimerRef.current !== null) {
+      window.clearTimeout(safetyTimerRef.current);
+      safetyTimerRef.current = null;
+    }
+  }, []);
 
-  // Dispara a sequência da revoada UMA única vez por round.id
-  useEffect(() => {
-    if (!currentRound) return;
-    if (animatedRoundIdRef.current === roundKey) return;
-
-    // Se ainda não chegaram respostas desta rodada, aguarda
-    if (answers.length === 0 && players.length > 0) return;
-
-    animatedRoundIdRef.current = roundKey;
-    setErrorMsg(null);
-
-    // Caso especial: Harmonia Total (0 pássaros nesta rodada)
-    if (totalRoundBirds === 0) {
+  const finishFlightNow = useCallback(
+    (playCheerIfSaved: boolean) => {
+      clearSafetyTimer();
+      setFlights([]);
       setDisplayedPlayerBirds(finalPlayerBirds);
       setDisplayedNestPool(room.birds_pool);
-      setFlights([]);
       setFlightComplete(true);
-      playMajorityCheer();
-      return;
-    }
 
-    setDisplayedPlayerBirds(initialPlayerBirds);
-    setDisplayedNestPool(initialNestPool);
-    setFlightComplete(false);
+      const myAns = answerByPlayerId.get(currentPlayer.id);
+      if (
+        playCheerIfSaved &&
+        !isLateJoinAnswer(myAns) &&
+        (roundDeltas[currentPlayer.id] ?? 0) === 0
+      ) {
+        playMajorityCheer();
+      }
+    },
+    [
+      clearSafetyTimer,
+      finalPlayerBirds,
+      room.birds_pool,
+      answerByPlayerId,
+      currentPlayer.id,
+      roundDeltas,
+    ]
+  );
 
-    // Aguarda layout pintar para medir rects exatos do Ninho e de cada PlayerSeat
-    const launchTimer = window.setTimeout(() => {
-      const nestEl = nestRef.current;
-      if (!nestEl) {
-        setDisplayedPlayerBirds(finalPlayerBirds);
-        setDisplayedNestPool(room.birds_pool);
+  // Mantém refs mais recentes para o agendador não ser cancelado por mudanças menores
+  const latestStateRef = useRef({
+    effectivePlayers,
+    roundDeltas,
+    totalRoundBirds,
+    initialPlayerBirds,
+    initialNestPool,
+    finalPlayerBirds,
+    roomBirdsPool: room.birds_pool,
+    finishFlightNow,
+  });
+  latestStateRef.current = {
+    effectivePlayers,
+    roundDeltas,
+    totalRoundBirds,
+    initialPlayerBirds,
+    initialNestPool,
+    finalPlayerBirds,
+    roomBirdsPool: room.birds_pool,
+    finishFlightNow,
+  };
+
+  // Agenda e dispara a revoada UMA única vez por rodada assim que os dados frescos + rects visíveis estiverem prontos
+  useEffect(() => {
+    if (!currentRound || !freshDataReady) return;
+    if (launchedRoundKeyRef.current === roundKey) return;
+
+    let cancelled = false;
+    let raf1 = 0;
+    let raf2 = 0;
+    let retryTimer = 0;
+    let attempts = 0;
+
+    const tryLaunch = () => {
+      if (cancelled) return;
+      if (launchedRoundKeyRef.current === roundKey) return;
+
+      const snap = latestStateRef.current;
+
+      // Caso especial: Harmonia Total (0 pássaros nesta rodada)
+      if (snap.totalRoundBirds === 0) {
+        launchedRoundKeyRef.current = roundKey;
+        setDisplayedPlayerBirds(snap.finalPlayerBirds);
+        setDisplayedNestPool(snap.roomBirdsPool);
+        setFlights([]);
         setFlightComplete(true);
+        playMajorityCheer();
         return;
       }
 
-      const fromRect = nestEl.getBoundingClientRect();
-      if (fromRect.width === 0) {
-        setDisplayedPlayerBirds(finalPlayerBirds);
-        setDisplayedNestPool(room.birds_pool);
-        setFlightComplete(true);
+      const fromRect = getVisibleRect(nestElementsRef.current);
+      if (!fromRect) {
+        if (attempts < 6) {
+          attempts += 1;
+          retryTimer = window.setTimeout(tryLaunch, 150);
+          return;
+        }
+        // Fallback se o ninho não estiver mensurável
+        launchedRoundKeyRef.current = roundKey;
+        snap.finishFlightNow(true);
         return;
       }
 
       const scheduledFlights: FlightSpec[] = [];
       const fMap = new Map<string, string>();
+      const STAGGER_SEC = 0.26;
+      const DURATION_SEC = 0.76;
       let globalIdx = 0;
+      let missingVisibleTarget = false;
 
-      players.forEach((player) => {
-        const penalty = roundDeltas[player.id] ?? 0;
+      snap.effectivePlayers.forEach((player) => {
+        const penalty = snap.roundDeltas[player.id] ?? 0;
         if (penalty <= 0) return;
 
-        const seatEl = seatRefs.current.get(player.id);
-        if (!seatEl) return;
-        const toRect = seatEl.getBoundingClientRect();
-        if (toRect.width === 0) return;
+        const toRect = getVisibleRect(seatElementsRef.current.get(player.id));
+        if (!toRect) {
+          missingVisibleTarget = true;
+          return;
+        }
 
         for (let i = 0; i < penalty; i++) {
           const flightId = `${roundKey}__${player.id}__${i}`;
@@ -206,39 +369,68 @@ export const BirdsFlyingView: React.FC<BirdsFlyingViewProps> = ({
             id: flightId,
             fromRect,
             toRect,
-            delay: globalIdx * 0.26,
-            duration: 0.75,
+            delay: globalIdx * STAGGER_SEC,
+            duration: DURATION_SEC,
           });
           globalIdx += 1;
         }
       });
 
-      if (scheduledFlights.length === 0) {
-        setDisplayedPlayerBirds(finalPlayerBirds);
-        setDisplayedNestPool(room.birds_pool);
-        setFlightComplete(true);
+      if (missingVisibleTarget && scheduledFlights.length === 0 && attempts < 6) {
+        attempts += 1;
+        retryTimer = window.setTimeout(tryLaunch, 150);
         return;
       }
 
+      launchedRoundKeyRef.current = roundKey;
+
+      if (scheduledFlights.length === 0) {
+        snap.finishFlightNow(true);
+        return;
+      }
+
+      setDisplayedPlayerBirds(snap.initialPlayerBirds);
+      setDisplayedNestPool(snap.initialNestPool);
+      setFlightComplete(false);
       flightPlayerMapRef.current = fMap;
       setFlights(scheduledFlights);
-    }, 280);
+
+      // Fallback anti-travamento (aba em segundo plano ou prefers-reduced-motion no Windows)
+      const maxDelayMs = (scheduledFlights.length - 1) * STAGGER_SEC * 1000;
+      const expectedTotalMs = maxDelayMs + DURATION_SEC * 1000 + 1500;
+      clearSafetyTimer();
+      safetyTimerRef.current = window.setTimeout(() => {
+        latestStateRef.current.finishFlightNow(false);
+      }, expectedTotalMs);
+    };
+
+    // Aguarda 2 frames de pintura para garantir coordenadas estáveis + fallback
+    raf1 = window.requestAnimationFrame(() => {
+      raf2 = window.requestAnimationFrame(() => {
+        retryTimer = window.setTimeout(tryLaunch, 120);
+      });
+    });
 
     return () => {
-      window.clearTimeout(launchTimer);
+      cancelled = true;
+      window.cancelAnimationFrame(raf1);
+      window.cancelAnimationFrame(raf2);
+      window.clearTimeout(retryTimer);
     };
-  }, [
-    roundKey,
-    currentRound,
-    answers.length,
-    players,
-    roundDeltas,
-    totalRoundBirds,
-    initialPlayerBirds,
-    initialNestPool,
-    finalPlayerBirds,
-    room.birds_pool,
-  ]);
+  }, [roundKey, currentRound, freshDataReady, clearSafetyTimer]);
+
+  // Limpa safety timer no unmount
+  useEffect(() => {
+    return () => clearSafetyTimer();
+  }, [clearSafetyTimer]);
+
+  // Se um novo jogador entrar em tempo real depois da animação concluída, mantém placar sincronizado
+  useEffect(() => {
+    if (flightComplete) {
+      setDisplayedPlayerBirds(finalPlayerBirds);
+      setDisplayedNestPool(room.birds_pool);
+    }
+  }, [flightComplete, finalPlayerBirds, room.birds_pool]);
 
   const handleTakeoff = useCallback(
     (_flightId: string) => {
@@ -270,9 +462,8 @@ export const BirdsFlyingView: React.FC<BirdsFlyingViewProps> = ({
       });
     }, 450);
 
-    const seatEl = seatRefs.current.get(playerId);
-    if (seatEl) {
-      const rect = seatEl.getBoundingClientRect();
+    const rect = getVisibleRect(seatElementsRef.current.get(playerId));
+    if (rect) {
       const popKey = `${flightId}-pop`;
       setScorePops((prev) => [...prev, { key: popKey, rect }]);
       window.setTimeout(() => {
@@ -282,38 +473,48 @@ export const BirdsFlyingView: React.FC<BirdsFlyingViewProps> = ({
   }, []);
 
   const handleAllLanded = useCallback(() => {
-    setFlights([]);
-    setDisplayedPlayerBirds(finalPlayerBirds);
-    setDisplayedNestPool(room.birds_pool);
-    setFlightComplete(true);
-
-    // Se o jogador local ficou salvo (0 pássaros), toca acorde alegre
-    if ((roundDeltas[currentPlayer.id] ?? 0) === 0) {
-      playMajorityCheer();
-    }
-  }, [finalPlayerBirds, room.birds_pool, roundDeltas, currentPlayer.id]);
+    finishFlightNow(true);
+  }, [finishFlightNow]);
 
   const handleSkipAnimation = () => {
-    setFlights([]);
-    setDisplayedPlayerBirds(finalPlayerBirds);
-    setDisplayedNestPool(room.birds_pool);
-    setFlightComplete(true);
+    finishFlightNow(false);
   };
 
-  const setSeatRef = useCallback((id: string) => (el: HTMLDivElement | null) => {
+  // Registra/remove nós DOM sem sobrescrever visíveis com ocultos
+  const registerNestRef = useCallback((el: HTMLDivElement | null) => {
     if (el) {
-      seatRefs.current.set(id, el);
+      nestElementsRef.current.add(el);
     } else {
-      seatRefs.current.delete(id);
+      for (const node of nestElementsRef.current) {
+        if (!node.isConnected) nestElementsRef.current.delete(node);
+      }
     }
   }, []);
+
+  const registerSeatRef = useCallback(
+    (id: string) => (el: HTMLDivElement | null) => {
+      let set = seatElementsRef.current.get(id);
+      if (el) {
+        if (!set) {
+          set = new Set();
+          seatElementsRef.current.set(id, set);
+        }
+        set.add(el);
+      } else if (set) {
+        for (const node of set) {
+          if (!node.isConnected) set.delete(node);
+        }
+      }
+    },
+    []
+  );
 
   // Grupos vencedores da rodada (Maioria)
   const majorityGroups = useMemo(() => {
     const majSet = new Set(currentRound?.majority_group_ids ?? []);
     if (majSet.size === 0) return [];
     const map = new Map<string, string[]>();
-    answers.filter(isValidAnswer).forEach((ans) => {
+    effectiveAnswers.filter(isValidAnswer).forEach((ans) => {
       if (!majSet.has(ans.group_id)) return;
       const list = map.get(ans.group_id) ?? [];
       list.push(ans.raw_text);
@@ -324,12 +525,15 @@ export const BirdsFlyingView: React.FC<BirdsFlyingViewProps> = ({
       label: texts[0],
       count: texts.length,
     }));
-  }, [answers, currentRound?.majority_group_ids]);
+  }, [effectiveAnswers, currentRound?.majority_group_ids]);
 
-  // Líder atual e condição de fim de jogo
+  const lateJoinPlayers = useMemo(() => {
+    return effectivePlayers.filter((p) => isLateJoinAnswer(answerByPlayerId.get(p.id)));
+  }, [effectivePlayers, answerByPlayerId]);
+
   const sortedLeaderboard = useMemo(() => {
-    return [...players].sort((a, b) => a.birds_count - b.birds_count);
-  }, [players]);
+    return [...effectivePlayers].sort((a, b) => a.birds_count - b.birds_count);
+  }, [effectivePlayers]);
 
   const minBirds = sortedLeaderboard[0]?.birds_count ?? 0;
   const currentLeaders = sortedLeaderboard.filter((p) => p.birds_count === minBirds);
@@ -340,10 +544,10 @@ export const BirdsFlyingView: React.FC<BirdsFlyingViewProps> = ({
     (room.mode === 'ROUNDS' && room.current_round >= room.total_rounds);
 
   const penalizedPlayers = useMemo(() => {
-    return players
+    return effectivePlayers
       .filter((p) => (roundDeltas[p.id] ?? 0) > 0)
       .sort((a, b) => (roundDeltas[b.id] ?? 0) - (roundDeltas[a.id] ?? 0));
-  }, [players, roundDeltas]);
+  }, [effectivePlayers, roundDeltas]);
 
   const handleNextRound = async () => {
     if (!isHost || isNextLoading) return;
@@ -384,18 +588,26 @@ export const BirdsFlyingView: React.FC<BirdsFlyingViewProps> = ({
     }
   };
 
-  const splitIdx = Math.ceil(players.length / 2);
-  const leftPlayers = players.slice(0, splitIdx);
-  const rightPlayers = players.slice(splitIdx);
+  const splitIdx = Math.ceil(effectivePlayers.length / 2);
+  const leftPlayers = effectivePlayers.slice(0, splitIdx);
+  const rightPlayers = effectivePlayers.slice(splitIdx);
 
   const renderCenterContent = () => (
     <div className="flex flex-col items-center gap-3.5 w-full max-w-lg mx-auto">
       {/* Ninho Central */}
       <CentralNest
-        ref={nestRef}
+        ref={registerNestRef}
         birdCount={displayedNestPool}
-        totalPlayers={players.length}
+        totalPlayers={effectivePlayers.length}
       />
+
+      {/* Aviso discreto para quem entrou com a rodada em andamento */}
+      {isLateJoinAnswer(answerByPlayerId.get(currentPlayer.id)) && (
+        <div className="inline-flex items-center gap-1.5 px-3 py-1 bg-sky/15 border-2 border-sky rounded-full text-xs font-display font-bold text-ink">
+          <UserPlus size={13} className="text-sky" />
+          <span>Entra na próxima rodada</span>
+        </div>
+      )}
 
       {/* Banner de Harmonia Total */}
       <AnimatePresence>
@@ -423,7 +635,6 @@ export const BirdsFlyingView: React.FC<BirdsFlyingViewProps> = ({
             className="w-full"
           >
             <TactileCard className="p-4 space-y-3" size="md">
-              {/* Pergunta + Maioria */}
               <div className="space-y-2">
                 <p className="font-display font-extrabold text-base sm:text-lg text-ink leading-snug text-center">
                   {currentRound?.question_text}
@@ -474,6 +685,21 @@ export const BirdsFlyingView: React.FC<BirdsFlyingViewProps> = ({
                       </span>
                     );
                   })}
+                </div>
+              )}
+
+              {/* Jogadores que entraram durante a fase */}
+              {lateJoinPlayers.length > 0 && (
+                <div className="flex flex-wrap items-center justify-center gap-1.5">
+                  {lateJoinPlayers.map((p) => (
+                    <span
+                      key={p.id}
+                      className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full border border-ink/40 bg-sand text-[10px] font-display font-bold text-ink-muted"
+                    >
+                      <UserPlus size={10} className="text-sky" />
+                      <span>{p.name}: entra na próxima rodada</span>
+                    </span>
+                  ))}
                 </div>
               )}
 
@@ -533,6 +759,7 @@ export const BirdsFlyingView: React.FC<BirdsFlyingViewProps> = ({
           <div className="flex items-center gap-1.5 shrink-0">
             <HowToPlayButton />
             <SoundToggle />
+            <LeaveRoomButton onConfirmLeave={onLeaveRoom} requireConfirm />
           </div>
         </div>
       </header>
@@ -554,7 +781,7 @@ export const BirdsFlyingView: React.FC<BirdsFlyingViewProps> = ({
               {leftPlayers.map((p) => (
                 <PlayerSeat
                   key={p.id}
-                  ref={setSeatRef(p.id)}
+                  ref={registerSeatRef(p.id)}
                   player={{
                     id: p.id,
                     name: p.name,
@@ -578,7 +805,7 @@ export const BirdsFlyingView: React.FC<BirdsFlyingViewProps> = ({
               {rightPlayers.map((p) => (
                 <PlayerSeat
                   key={p.id}
-                  ref={setSeatRef(p.id)}
+                  ref={registerSeatRef(p.id)}
                   player={{
                     id: p.id,
                     name: p.name,
@@ -599,13 +826,13 @@ export const BirdsFlyingView: React.FC<BirdsFlyingViewProps> = ({
             <div
               className={[
                 'grid gap-1.5',
-                players.length <= 6 ? 'grid-cols-3' : 'grid-cols-4',
+                effectivePlayers.length <= 6 ? 'grid-cols-3' : 'grid-cols-4',
               ].join(' ')}
             >
-              {players.map((p) => (
+              {effectivePlayers.map((p) => (
                 <PlayerSeat
                   key={p.id}
-                  ref={setSeatRef(p.id)}
+                  ref={registerSeatRef(p.id)}
                   player={{
                     id: p.id,
                     name: p.name,
@@ -713,26 +940,30 @@ export const BirdsFlyingView: React.FC<BirdsFlyingViewProps> = ({
         </div>
       </footer>
 
-      {/* Pop visual "+1" em coral acima do card quando o pássaro pousa */}
-      <AnimatePresence>
-        {scorePops.map(({ key, rect }) => (
-          <motion.div
-            key={key}
-            initial={{ opacity: 1, y: 0, scale: 0.8 }}
-            animate={{ opacity: 0, y: -28, scale: 1.25 }}
-            transition={{ duration: 0.75, ease: 'easeOut' }}
-            className="fixed pointer-events-none z-50 font-display font-extrabold text-rebel-coral text-lg drop-shadow-[0_1px_0_#262322]"
-            style={{
-              left: rect.left + rect.width / 2 - 12,
-              top: rect.top - 6,
-            }}
-          >
-            +1
-          </motion.div>
-        ))}
-      </AnimatePresence>
+      {/* Pop visual "+1" via Portal no document.body */}
+      {typeof document !== 'undefined' &&
+        createPortal(
+          <AnimatePresence>
+            {scorePops.map(({ key, rect }) => (
+              <motion.div
+                key={key}
+                initial={{ opacity: 1, y: 0, scale: 0.8 }}
+                animate={{ opacity: 0, y: -28, scale: 1.25 }}
+                transition={{ duration: 0.75, ease: 'easeOut' }}
+                className="fixed pointer-events-none z-[9999] font-display font-extrabold text-rebel-coral text-lg drop-shadow-[0_1px_0_#262322]"
+                style={{
+                  left: rect.left + rect.width / 2 - 12,
+                  top: rect.top - 6,
+                }}
+              >
+                +1
+              </motion.div>
+            ))}
+          </AnimatePresence>,
+          document.body
+        )}
 
-      {/* Camada de voo em arco parabólico */}
+      {/* Camada de voo em arco parabólico via Portal no document.body */}
       <BirdFlightOverlay
         flights={flights}
         onTakeoff={handleTakeoff}

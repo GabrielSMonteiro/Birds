@@ -1,4 +1,4 @@
-# 🎨 Design System: Segue o Bando
+# 🎨 Design System: Voe Junto
 
 Identidade visual e direção de arte para um party game indie com sensação tátil de jogo de tabuleiro físico ("Papel, Céu e Madeira").
 

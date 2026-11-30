@@ -1,4 +1,4 @@
-## 1. Regras e Adaptação Temática: "Segue o Bando" (até 12 jogadores)
+## 1. Regras e Adaptação Temática: "Voe Junto" (até 12 jogadores)
 
 No *Segue o Fluxo* original, o objetivo não é dar a "resposta certa", mas adivinhar o que a **maioria da mesa** vai escrever; quem pensa igual ao grupo fica salvo, quem foge da maioria acumula fichas de peixe (1 ficha se empatou com outra minoria, 2 fichas se deu uma resposta única) e vence quem terminar a partida com **menos fichas**. No jogo físico, a caixa base vai de 4 a 8 jogadores (50 fichas) e chega a 12 jogadores com o kit extra (74 fichas).
 

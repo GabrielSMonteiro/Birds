@@ -1,8 +1,15 @@
 import type { Answer, Player } from '../types/game';
 
 export const TIMEOUT_GROUP_ID = '__TIMEOUT__';
+export const LATE_JOIN_GROUP_ID = '__LATE_JOIN__';
 
-export type ScoreCategory = 'MAJORITY' | 'MINORITY' | 'SOLITARY' | 'CHAOS' | 'TIMEOUT';
+export type ScoreCategory =
+  | 'MAJORITY'
+  | 'MINORITY'
+  | 'SOLITARY'
+  | 'CHAOS'
+  | 'TIMEOUT'
+  | 'LATE_JOIN';
 
 export interface PlayerRoundScore {
   birdsReceived: number;
@@ -60,9 +67,9 @@ export function levenshteinDistance(a: string, b: string): number {
     for (let j = 1; j < cols; j++) {
       const cost = b.charAt(i - 1) === a.charAt(j - 1) ? 0 : 1;
       dp[i][j] = Math.min(
-        dp[i - 1][j] + 1,       // deleção
-        dp[i][j - 1] + 1,       // inserção
-        dp[i - 1][j - 1] + cost // substituição
+        dp[i - 1][j] + 1,
+        dp[i][j - 1] + 1,
+        dp[i - 1][j - 1] + cost
       );
     }
   }
@@ -77,7 +84,6 @@ export function areAnswersSimilar(normA: string, normB: string): boolean {
   if (!normA || !normB) return false;
   if (normA === normB) return true;
 
-  // Diferença simples de plural (ex: "gato" vs "gatos")
   if (
     (normA.length >= 4 && `${normA}s` === normB) ||
     (normB.length >= 4 && `${normB}s` === normA)
@@ -95,9 +101,17 @@ export function areAnswersSimilar(normA: string, normB: string): boolean {
   return false;
 }
 
+export function isLateJoinAnswer(answer: Answer | undefined | null): boolean {
+  return Boolean(
+    answer &&
+    (answer.group_id === LATE_JOIN_GROUP_ID || answer.raw_text === LATE_JOIN_GROUP_ID)
+  );
+}
+
 export function isValidAnswer(answer: Answer | undefined | null): answer is Answer {
   return Boolean(
     answer &&
+    !isLateJoinAnswer(answer) &&
     answer.raw_text.trim().length > 0 &&
     answer.group_id !== TIMEOUT_GROUP_ID
   );
@@ -105,7 +119,7 @@ export function isValidAnswer(answer: Answer | undefined | null): answer is Answ
 
 /**
  * Pré-agrupa respostas válidas por componentes conectados (se A ≈ B e B ≈ C, ficam no mesmo grupo).
- * Retorna um mapa `{ [answerId]: 'grp_1' | 'grp_2' | ... }`.
+ * Ignora respostas vazias, __TIMEOUT__ e __LATE_JOIN__.
  */
 export function autoGroupAnswers(answers: Answer[]): Record<string, string> {
   const validAnswers = answers.filter(isValidAnswer);
@@ -143,13 +157,8 @@ export function autoGroupAnswers(answers: Answer[]): Record<string, string> {
 }
 
 /**
- * Calcula a pontuação exata da rodada conforme as regras oficiais do Segue o Bando:
- * - Tempo esgotado (sem resposta válida): +2 pássaros (TIMEOUT)
- * - Apenas 1 resposta válida na sala inteira: 0 pássaros (MAJORITY)
- * - Caos Total (maxGroupSize === 1 e 2+ respostas válidas): +1 pássaro p/ quem respondeu (CHAOS)
- * - Maioria ou empate no topo (group.size === maxGroupSize >= 2): 0 pássaros (MAJORITY)
- * - Minoria (2 <= group.size < maxGroupSize): +1 pássaro (MINORITY)
- * - Pássaro Solitário (group.size === 1 com maxGroupSize >= 2): +2 pássaros (SOLITARY)
+ * Calcula a pontuação exata da rodada conforme as regras oficiais do Voe Junto.
+ * Jogadores com registro `__LATE_JOIN__` são ignorados no cálculo (recebem 0 pássaros).
  */
 export function calculateRoundScores(
   players: Player[],
@@ -159,11 +168,17 @@ export function calculateRoundScores(
   const answerByPlayerId = new Map<string, Answer>();
   answers.forEach((a) => answerByPlayerId.set(a.player_id, a));
 
-  const groups = new Map<string, string[]>(); // groupId -> playerIds[]
+  const groups = new Map<string, string[]>();
   let validCount = 0;
 
   players.forEach((player) => {
     const ans = answerByPlayerId.get(player.id);
+
+    if (isLateJoinAnswer(ans)) {
+      scoresByPlayerId[player.id] = { birdsReceived: 0, category: 'LATE_JOIN' };
+      return;
+    }
+
     if (!isValidAnswer(ans)) {
       scoresByPlayerId[player.id] = { birdsReceived: 2, category: 'TIMEOUT' };
       return;
@@ -189,7 +204,6 @@ export function calculateRoundScores(
     };
   }
 
-  // Apenas 1 jogador respondeu na sala inteira (demais deram timeout)
   if (validCount === 1) {
     const [[onlyGroupId, [onlyPlayerId]]] = Array.from(groups.entries());
     scoresByPlayerId[onlyPlayerId] = { birdsReceived: 0, category: 'MAJORITY' };
@@ -213,7 +227,6 @@ export function calculateRoundScores(
     }
   });
 
-  // Caos Total: todas as respostas válidas são únicas (2+ respostas válidas)
   if (maxGroupSize === 1) {
     groups.forEach((memberIds) => {
       memberIds.forEach((playerId) => {
@@ -233,7 +246,6 @@ export function calculateRoundScores(
     };
   }
 
-  // Caso padrão (maxGroupSize >= 2)
   const majorityGroupIds: string[] = [];
 
   groups.forEach((memberIds, groupId) => {

@@ -1,6 +1,6 @@
-# DESIGN.md — Segue o Bando
+# DESIGN.md — Voe Junto
 
-Guia visual e de experiência do usuário para o jogo multiplayer online **Segue o Bando** (party game para 3 a 12 jogadores inspirado em *Segue o Fluxo*, com temática de pássaros).
+Guia visual e de experiência do usuário para o jogo multiplayer online **Voe Junto** (party game para 3 a 12 jogadores inspirado em *Segue o Fluxo*, com temática de pássaros).
 
 > **Regra para a IA de desenvolvimento:** Leia este documento antes de criar ou alterar qualquer componente de interface. O objetivo é que o site tenha a alma tátil de um **jogo de tabuleiro indie ilustrado por humanos**, nunca de um dashboard SaaS gerado por IA.
 

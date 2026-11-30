@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   FastForward,
-  LogOut,
+  RotateCcw,
   Check,
   AlertCircle,
   Loader2,
@@ -15,6 +15,7 @@ import { PlayerSeat } from './PlayerSeat';
 import { TactileCard } from '../ui/TactileCard';
 import { SoundToggle } from '../ui/SoundToggle';
 import { HowToPlayButton } from '../ui/HowToPlayModal';
+import { LeaveRoomButton } from '../ui/LeaveRoomButton';
 import { useRoundTimer } from '../../hooks/useRoundTimer';
 import { playCardFlip, playPop, playTick } from '../../utils/sound';
 import {
@@ -32,6 +33,7 @@ interface AnsweringViewProps {
   answers: Answer[];
   onlineTokens: Set<string>;
   onAnswerSaved: (saved: Answer) => void;
+  onLeaveRoom: () => Promise<void>;
   onRoomOptimisticUpdate: (patch: Partial<Room>) => void;
 }
 
@@ -58,6 +60,7 @@ export const AnsweringView: React.FC<AnsweringViewProps> = ({
   answers,
   onlineTokens,
   onAnswerSaved,
+  onLeaveRoom,
   onRoomOptimisticUpdate,
 }) => {
   const isDesktop = useIsDesktop();
@@ -302,9 +305,9 @@ export const AnsweringView: React.FC<AnsweringViewProps> = ({
                     type="button"
                     onClick={() => setConfirmLobby(true)}
                     title="Voltar para o Lobby"
-                    className="inline-flex items-center gap-1 px-2 py-1.5 rounded-btn bg-surface hover:bg-rebel-coral-soft text-ink-muted hover:text-rebel-coral border-2 border-ink shadow-hard-xs active:translate-y-[2px] active:shadow-none font-display font-bold text-[11px] transition-all cursor-pointer"
+                    className="inline-flex items-center gap-1 px-2 py-1.5 rounded-btn bg-surface hover:bg-nest/30 text-ink-muted hover:text-ink border-2 border-ink shadow-hard-xs active:translate-y-[2px] active:shadow-none font-display font-bold text-[11px] transition-all cursor-pointer touch-manipulation"
                   >
-                    <LogOut size={12} />
+                    <RotateCcw size={12} />
                     <span className="hidden sm:inline">Lobby</span>
                   </button>
                 )}
@@ -313,6 +316,7 @@ export const AnsweringView: React.FC<AnsweringViewProps> = ({
 
             <HowToPlayButton />
             <SoundToggle />
+            <LeaveRoomButton onConfirmLeave={onLeaveRoom} requireConfirm />
           </div>
         </div>
       </header>

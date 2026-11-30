@@ -1,4 +1,4 @@
-import { TIMEOUT_GROUP_ID } from './grouping';
+import { isLateJoinAnswer, TIMEOUT_GROUP_ID } from './grouping';
 import type { Answer, Player, Round } from '../types/game';
 
 export type AwardIconName = 'Crown' | 'Feather' | 'Compass' | 'Sparkles';
@@ -59,6 +59,10 @@ export function calculateMatchAwards(
     if (orderedRounds.length > 0) {
       orderedRounds.forEach((round) => {
         const ans = answerIndex.get(`${round.id}:${player.id}`);
+        if (isLateJoinAnswer(ans)) {
+          // Jogador entrou depois dessa rodada; ignora nos prêmios e no streak
+          return;
+        }
         const isTimeout =
           !ans || ans.group_id === TIMEOUT_GROUP_ID || ans.raw_text.trim() === '';
 
@@ -77,10 +81,10 @@ export function calculateMatchAwards(
         }
       });
     } else {
-      // Fallback caso não haja rounds carregadas mas existam answers
       answers
         .filter((a) => a.player_id === player.id)
         .forEach((ans) => {
+          if (isLateJoinAnswer(ans)) return;
           const isTimeout = ans.group_id === TIMEOUT_GROUP_ID || ans.raw_text.trim() === '';
           if (!isTimeout && ans.birds_received === 0) {
             majorityRounds += 1;

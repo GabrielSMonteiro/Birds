@@ -11,11 +11,13 @@ import {
   Clock,
   Wind,
   X,
+  UserPlus,
 } from 'lucide-react';
 import { TactileButton } from '../ui/TactileButton';
 import { TactileCard } from '../ui/TactileCard';
 import { SoundToggle } from '../ui/SoundToggle';
 import { HowToPlayButton } from '../ui/HowToPlayModal';
+import { LeaveRoomButton } from '../ui/LeaveRoomButton';
 import { BirdAvatar } from '../birds/BirdAvatar';
 import { ReactionBar } from './ReactionBar';
 import {
@@ -41,6 +43,7 @@ interface GroupingViewProps {
   answers: Answer[];
   onSendReaction: (key: ReactionKey) => void;
   isReactionThrottled: boolean;
+  onLeaveRoom: () => Promise<void>;
   onAnswersOptimisticUpdate: React.Dispatch<React.SetStateAction<Answer[]>>;
   onRoomOptimisticUpdate: (patch: Partial<Room>) => void;
 }
@@ -63,6 +66,7 @@ export const GroupingView: React.FC<GroupingViewProps> = ({
   answers,
   onSendReaction,
   isReactionThrottled,
+  onLeaveRoom,
   onAnswersOptimisticUpdate,
   onRoomOptimisticUpdate,
 }) => {
@@ -117,10 +121,17 @@ export const GroupingView: React.FC<GroupingViewProps> = ({
     });
   }, [answers, playerMap, scorePreview]);
 
-  // Jogadores que não enviaram resposta válida
+  // Jogadores que não enviaram resposta válida (exclui quem entrou depois)
   const timeoutPlayers = useMemo(() => {
     return players.filter(
       (p) => scorePreview.scoresByPlayerId[p.id]?.category === 'TIMEOUT'
+    );
+  }, [players, scorePreview]);
+
+  // Jogadores que entraram no meio da rodada (não sofrem penalidade)
+  const lateJoinPlayers = useMemo(() => {
+    return players.filter(
+      (p) => scorePreview.scoresByPlayerId[p.id]?.category === 'LATE_JOIN'
     );
   }, [players, scorePreview]);
 
@@ -298,6 +309,7 @@ export const GroupingView: React.FC<GroupingViewProps> = ({
             )}
             <HowToPlayButton />
             <SoundToggle />
+            <LeaveRoomButton onConfirmLeave={onLeaveRoom} requireConfirm />
           </div>
         </div>
       </header>
@@ -530,6 +542,27 @@ export const GroupingView: React.FC<GroupingViewProps> = ({
                   <span className="font-display font-bold text-xs text-ink">
                     {p.name}
                   </span>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {/* Jogadores recém-chegados (entram na próxima rodada) */}
+        {lateJoinPlayers.length > 0 && (
+          <div className="bg-surface border-2 border-sky rounded-card p-3 flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-1.5 font-display font-bold text-xs text-ink">
+              <UserPlus size={14} className="text-sky" />
+              <span>Entra na próxima rodada</span>
+            </div>
+            <div className="flex flex-wrap gap-1.5">
+              {lateJoinPlayers.map((p) => (
+                <div
+                  key={p.id}
+                  className="inline-flex items-center gap-1.5 px-2.5 py-0.5 bg-sand border border-ink rounded-full text-xs font-display font-bold text-ink"
+                >
+                  <BirdAvatar birdId={p.avatar_bird} size="xs" />
+                  <span>{p.name}</span>
                 </div>
               ))}
             </div>

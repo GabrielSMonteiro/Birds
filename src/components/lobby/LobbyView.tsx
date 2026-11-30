@@ -3,7 +3,6 @@ import { motion, AnimatePresence } from 'framer-motion';
 import {
   Copy,
   Check,
-  LogOut,
   Users,
   Lock,
   Play,
@@ -18,6 +17,7 @@ import { TactileButton } from '../ui/TactileButton';
 import { TactileCard } from '../ui/TactileCard';
 import { SoundToggle } from '../ui/SoundToggle';
 import { HowToPlayButton } from '../ui/HowToPlayModal';
+import { LeaveRoomButton } from '../ui/LeaveRoomButton';
 import { BirdAvatar, BIRD_LIST, type BirdId } from '../birds/BirdAvatar';
 import { PlayerSeat } from '../game/PlayerSeat';
 import { supabase } from '../../lib/supabase';
@@ -30,8 +30,7 @@ interface LobbyViewProps {
   players: Player[];
   currentPlayer: Player;
   onlineTokens: Set<string>;
-  onLeaveSuccess: () => void;
-  onStartLeave: () => void;
+  onLeaveRoom: () => Promise<void>;
   setRoomOptimistic: React.Dispatch<React.SetStateAction<Room | null>>;
   setPlayersOptimistic: React.Dispatch<React.SetStateAction<Player[]>>;
 }
@@ -45,8 +44,7 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
   players,
   currentPlayer,
   onlineTokens,
-  onLeaveSuccess,
-  onStartLeave,
+  onLeaveRoom,
   setRoomOptimistic,
   setPlayersOptimistic,
 }) => {
@@ -54,7 +52,6 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
   const [showBirdModal, setShowBirdModal] = useState(false);
   const [birdModalError, setBirdModalError] = useState<string | null>(null);
   const [updatingBird, setUpdatingBird] = useState(false);
-  const [isLeaving, setIsLeaving] = useState(false);
   const [isStarting, setIsStarting] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
 
@@ -173,41 +170,6 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
     }
   };
 
-  const handleLeaveRoom = async () => {
-    if (!supabase || isLeaving) return;
-    setIsLeaving(true);
-    onStartLeave();
-
-    try {
-      // Busca lista mais recente para garantir transferência segura do Host
-      const { data: latestData } = await supabase
-        .from('players')
-        .select('*')
-        .eq('room_id', room.id)
-        .order('joined_at', { ascending: true });
-
-      const latestPlayers = (latestData ?? players) as Player[];
-      const remaining = latestPlayers.filter((p) => p.id !== currentPlayer.id);
-
-      if (remaining.length === 0) {
-        // Último jogador saindo: apaga a sala inteira (cascade apaga players)
-        await supabase.from('rooms').delete().eq('id', room.id);
-      } else {
-        if (isHost) {
-          // Transfere liderança para o jogador mais antigo restante
-          const nextHost = remaining[0];
-          await supabase
-            .from('rooms')
-            .update({ host_token: nextHost.player_token })
-            .eq('id', room.id);
-        }
-        await supabase.from('players').delete().eq('id', currentPlayer.id);
-      }
-    } finally {
-      onLeaveSuccess();
-    }
-  };
-
   const handleStartGame = async () => {
     if (!isHost || !canStart || !supabase || isStarting) return;
     setIsStarting(true);
@@ -270,17 +232,11 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
 
             <HowToPlayButton />
             <SoundToggle />
-
-            <button
-              type="button"
-              onClick={handleLeaveRoom}
-              disabled={isLeaving}
-              title="Sair da sala"
-              className="inline-flex items-center gap-1 px-2.5 py-2 rounded-btn bg-surface hover:bg-rebel-coral-soft text-ink-muted hover:text-rebel-coral border-2 border-ink shadow-hard-xs active:translate-y-[2px] active:shadow-none font-display font-bold text-xs transition-all cursor-pointer touch-manipulation disabled:opacity-50"
-            >
-              {isLeaving ? <Loader2 size={14} className="animate-spin" /> : <LogOut size={14} />}
-              <span className="hidden sm:inline">Sair</span>
-            </button>
+            <LeaveRoomButton
+              onConfirmLeave={onLeaveRoom}
+              requireConfirm={false}
+              showLabelOnDesktop
+            />
           </div>
         </div>
       </header>

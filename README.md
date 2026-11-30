@@ -1,4 +1,4 @@
-# Segue o Bando
+# Voe Junto
 
 Jogo web multiplayer inspirado em *Segue o Fluxo* para jogar online com até 12 amigos no celular ou computador.
 

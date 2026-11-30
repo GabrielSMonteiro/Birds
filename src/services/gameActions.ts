@@ -516,6 +516,57 @@ export async function fetchMatchHistory(
 }
 
 /**
+ * Remove o jogador atual da sala:
+ * 1) Se ele era o último jogador, apaga a sala inteira (cascade limpa tudo)
+ * 2) Se ele era o Host e ainda há jogadores, transfere host_token para o próximo mais antigo (joined_at)
+ * 3) Remove o registro do jogador em players
+ */
+export async function leaveRoom(
+  room: Room,
+  players: Player[],
+  currentPlayer: Player
+): Promise<void> {
+  const supabase = getSupabaseClient();
+
+  const { data: latestData } = await supabase
+    .from('players')
+    .select('*')
+    .eq('room_id', room.id)
+    .order('joined_at', { ascending: true });
+
+  const latestPlayers = (latestData ?? players) as Player[];
+  const remaining = latestPlayers.filter((p) => p.id !== currentPlayer.id);
+
+  if (remaining.length === 0) {
+    const { error } = await supabase.from('rooms').delete().eq('id', room.id);
+    if (error) {
+      throw new Error(`Erro ao encerrar sala vazia: ${error.message}`);
+    }
+    return;
+  }
+
+  if (room.host_token === currentPlayer.player_token) {
+    const nextHost = remaining[0];
+    const { error: hostErr } = await supabase
+      .from('rooms')
+      .update({ host_token: nextHost.player_token })
+      .eq('id', room.id);
+    if (hostErr) {
+      throw new Error(`Erro ao transferir liderança: ${hostErr.message}`);
+    }
+  }
+
+  const { error: delErr } = await supabase
+    .from('players')
+    .delete()
+    .eq('id', currentPlayer.id);
+
+  if (delErr) {
+    throw new Error(`Erro ao sair da sala: ${delErr.message}`);
+  }
+}
+
+/**
  * Permite a um jogador online assumir a liderança da sala caso o Host atual tenha ficado offline.
  */
 export async function claimHost(

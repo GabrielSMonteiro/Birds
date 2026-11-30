@@ -196,8 +196,8 @@ export const HomePage: React.FC = () => {
       const isAlreadyMember = existingPlayers.some((p) => p.player_token === playerToken);
 
       if (!isAlreadyMember) {
-        if (targetRoom.status !== 'LOBBY') {
-          setErrorMsg('A partida já começou.');
+        if (targetRoom.status === 'FINISHED') {
+          setErrorMsg('Essa partida já terminou.');
           return;
         }
         if (existingPlayers.length >= targetRoom.max_players) {

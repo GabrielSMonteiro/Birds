@@ -24,7 +24,8 @@ import { FloatingReactions } from '../components/game/ReactionBar';
 import { useRoomRealtime } from '../hooks/useRoomRealtime';
 import { useRoundRealtime } from '../hooks/useRoundRealtime';
 import { useRoomReactions } from '../hooks/useRoomReactions';
-import { claimHost } from '../services/gameActions';
+import { claimHost, leaveRoom } from '../services/gameActions';
+import { LATE_JOIN_GROUP_ID } from '../utils/grouping';
 import { playPop } from '../utils/sound';
 import { supabase } from '../lib/supabase';
 import {
@@ -145,6 +146,19 @@ export const RoomPage: React.FC = () => {
       window.clearTimeout(timerId);
     };
   }, [shouldWatchHostOffline, room?.host_token]);
+
+  const handleLeaveRoom = async () => {
+    if (!room || !currentPlayer) {
+      navigate('/', { replace: true });
+      return;
+    }
+    isLeavingVoluntarilyRef.current = true;
+    try {
+      await leaveRoom(room, players, currentPlayer);
+    } finally {
+      navigate('/', { replace: true });
+    }
+  };
 
   const handleClaimHost = async () => {
     if (!room || !currentPlayer || isClaimingHost) return;
@@ -268,8 +282,8 @@ export const RoomPage: React.FC = () => {
         setJoinError('Essa sala não existe mais.');
         return;
       }
-      if (freshRoom.status !== 'LOBBY') {
-        setJoinError('A partida já começou.');
+      if (freshRoom.status === 'FINISHED') {
+        setJoinError('Essa partida já terminou.');
         return;
       }
 
@@ -283,7 +297,7 @@ export const RoomPage: React.FC = () => {
 
       const freshPlayers = (freshPlayersData ?? []) as Player[];
 
-      // Já entrou antes (ex.: clique duplo ou outra aba com mesmo token)
+      // Já entrou antes (clique duplo ou outra aba com mesmo token)
       const alreadyIn = freshPlayers.find((p) => p.player_token === playerToken);
       if (alreadyIn) {
         setPlayersOptimistic(freshPlayers);
@@ -316,6 +330,14 @@ export const RoomPage: React.FC = () => {
 
       const birdDef = BIRD_LIST.find((b) => b.id === selectedBird) ?? BIRD_LIST[0];
 
+      // Pontuação inicial justa para entrada com partida em andamento
+      const isFreshRoundOneAnswering =
+        freshRoom.status === 'ANSWERING' && (freshRoom.current_round ?? 0) <= 1;
+      const initialBirdsCount =
+        freshRoom.status === 'LOBBY' || isFreshRoundOneAnswering
+          ? 0
+          : Math.max(0, ...freshPlayers.map((p) => p.birds_count));
+
       const { data: insertedPlayer, error: insertErr } = await supabase
         .from('players')
         .insert({
@@ -324,14 +346,13 @@ export const RoomPage: React.FC = () => {
           name: trimmedName,
           avatar_bird: selectedBird,
           color: birdDef.bgColor,
-          birds_count: 0,
+          birds_count: initialBirdsCount,
           is_connected: true,
         })
         .select('*')
         .single();
 
       if (insertErr) {
-        // Se deu conflito de unique(room_id, player_token), apenas recarrega
         if (insertErr.code === '23505') {
           const { data: reloaded } = await supabase
             .from('players')
@@ -342,6 +363,47 @@ export const RoomPage: React.FC = () => {
           return;
         }
         throw insertErr;
+      }
+
+      // Se entrou em GROUPING ou BIRDS_FLYING, marca __LATE_JOIN__ na rodada ativa (0 pássaros, sem timeout)
+      if (
+        insertedPlayer &&
+        (freshRoom.status === 'GROUPING' || freshRoom.status === 'BIRDS_FLYING')
+      ) {
+        let activeRoundId = currentRound?.id ?? null;
+        if (!activeRoundId) {
+          const { data: latestRound } = await supabase
+            .from('rounds')
+            .select('id')
+            .eq('room_id', room.id)
+            .order('round_number', { ascending: false })
+            .order('ends_at', { ascending: false, nullsFirst: false })
+            .limit(1)
+            .maybeSingle();
+          activeRoundId = latestRound?.id ?? null;
+        }
+
+        if (activeRoundId) {
+          const { data: lateMarker } = await supabase
+            .from('answers')
+            .upsert(
+              {
+                round_id: activeRoundId,
+                player_id: (insertedPlayer as Player).id,
+                raw_text: LATE_JOIN_GROUP_ID,
+                group_id: LATE_JOIN_GROUP_ID,
+                birds_received: 0,
+                submitted_at: new Date().toISOString(),
+              },
+              { onConflict: 'round_id,player_id' }
+            )
+            .select('*')
+            .single();
+
+          if (lateMarker) {
+            handleAnswerSaved(lateMarker as Answer);
+          }
+        }
       }
 
       savePlayerNickname(trimmedName);
@@ -455,10 +517,7 @@ export const RoomPage: React.FC = () => {
             players={players}
             currentPlayer={currentPlayer}
             onlineTokens={onlineTokens}
-            onStartLeave={() => {
-              isLeavingVoluntarilyRef.current = true;
-            }}
-            onLeaveSuccess={() => navigate('/', { replace: true })}
+            onLeaveRoom={handleLeaveRoom}
             setRoomOptimistic={setRoomOptimistic}
             setPlayersOptimistic={setPlayersOptimistic}
           />
@@ -478,6 +537,7 @@ export const RoomPage: React.FC = () => {
             answers={answers}
             onlineTokens={onlineTokens}
             onAnswerSaved={handleAnswerSaved}
+            onLeaveRoom={handleLeaveRoom}
             onRoomOptimisticUpdate={handleRoomOptimisticUpdate}
           />
         </>
@@ -496,6 +556,7 @@ export const RoomPage: React.FC = () => {
             answers={answers}
             onSendReaction={sendReaction}
             isReactionThrottled={isReactionThrottled}
+            onLeaveRoom={handleLeaveRoom}
             onAnswersOptimisticUpdate={setAnswersOptimistic}
             onRoomOptimisticUpdate={handleRoomOptimisticUpdate}
           />
@@ -517,6 +578,7 @@ export const RoomPage: React.FC = () => {
             onlineTokens={onlineTokens}
             onSendReaction={sendReaction}
             isReactionThrottled={isReactionThrottled}
+            onLeaveRoom={handleLeaveRoom}
             onRoomOptimisticUpdate={handleRoomOptimisticUpdate}
           />
           <FloatingReactions reactions={floatingReactions} />
@@ -533,10 +595,7 @@ export const RoomPage: React.FC = () => {
           currentPlayer={currentPlayer}
           onSendReaction={sendReaction}
           isReactionThrottled={isReactionThrottled}
-          onStartLeave={() => {
-            isLeavingVoluntarilyRef.current = true;
-          }}
-          onLeaveSuccess={() => navigate('/', { replace: true })}
+          onLeaveRoom={handleLeaveRoom}
           onRoomOptimisticUpdate={handleRoomOptimisticUpdate}
           onPlayersOptimisticUpdate={setPlayersOptimistic}
         />
@@ -545,8 +604,8 @@ export const RoomPage: React.FC = () => {
     );
   }
 
-  // --- 6. Novo jogador via link direto — sala fechada ou lotada ---
-  if (room.status !== 'LOBBY') {
+  // Novo jogador via link direto: bloqueia apenas se a partida terminou ou a sala lotou
+  if (room.status === 'FINISHED') {
     return (
       <div className="min-h-[100dvh] flex items-center justify-center px-4">
         <TactileCard className="p-6 max-w-sm w-full text-center space-y-4">
@@ -555,10 +614,10 @@ export const RoomPage: React.FC = () => {
           </div>
           <div className="space-y-1">
             <h2 className="font-display font-extrabold text-2xl text-ink">
-              A partida já começou
+              Essa partida já terminou
             </h2>
             <p className="text-sm font-sans text-ink-muted">
-              A sala <strong>{room.code}</strong> já levantou voo. Crie uma nova sala ou aguarde a próxima rodada!
+              A partida da sala <strong>{room.code}</strong> já chegou ao pódio final. Aguarde a revanche ou crie uma nova sala!
             </p>
           </div>
           <TactileButton variant="primary" fullWidth onClick={() => navigate('/')}>
@@ -636,6 +695,11 @@ export const RoomPage: React.FC = () => {
             <p className="text-xs font-sans text-ink-muted">
               Escolha seu apelido e um pássaro livre para pousar na mesa.
             </p>
+            {room.status !== 'LOBBY' && (
+              <div className="mt-2 px-3 py-2 bg-[#FEF5C3] border-2 border-ink rounded-btn text-xs font-display font-bold text-ink">
+                Partida em andamento (Rodada {Math.max(1, room.current_round)}). Você já pode entrar no bando!
+              </div>
+            )}
           </div>
 
           <form onSubmit={handleQuickJoin} className="space-y-4">
@@ -738,6 +802,8 @@ export const RoomPage: React.FC = () => {
                   <Loader2 size={18} className="animate-spin" />
                   Entrando no bando...
                 </>
+              ) : room.status !== 'LOBBY' ? (
+                'Entrar na Partida'
               ) : (
                 'Entrar no Lobby'
               )}

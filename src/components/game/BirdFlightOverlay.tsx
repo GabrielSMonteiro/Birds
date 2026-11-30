@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { FlyingBird } from '../birds/FlyingBird';
 
@@ -67,8 +68,14 @@ export const BirdFlightOverlay: React.FC<BirdFlightOverlayProps> = ({
   const [bursts, setBursts] = useState<ImpactBurst[]>([]);
   const landedIdsRef = useRef<Set<string>>(new Set());
   const takeoffIdsRef = useRef<Set<string>>(new Set());
+  const totalCountRef = useRef<number>(0);
+
   const onTakeoffRef = useRef(onTakeoff);
+  const onLandRef = useRef(onLand);
+  const onAllLandedRef = useRef(onAllLanded);
   onTakeoffRef.current = onTakeoff;
+  onLandRef.current = onLand;
+  onAllLandedRef.current = onAllLanded;
 
   useEffect(() => {
     landedIdsRef.current = new Set();
@@ -76,14 +83,15 @@ export const BirdFlightOverlay: React.FC<BirdFlightOverlayProps> = ({
     setBursts([]);
 
     if (flights.length === 0) {
+      totalCountRef.current = 0;
       setActive([]);
       return;
     }
 
     const mapped = flights.map((f, i) => rectsToFlight(f, i));
+    totalCountRef.current = mapped.length;
     setActive(mapped);
 
-    // Agenda callback onTakeoff sincronizado com o delay de decolagem de cada pássaro
     const timers: number[] = [];
     mapped.forEach((flight) => {
       const delayMs = Math.max(0, Math.round((flight.delay ?? 0) * 1000));
@@ -104,24 +112,24 @@ export const BirdFlightOverlay: React.FC<BirdFlightOverlayProps> = ({
     if (landedIdsRef.current.has(flight.id)) return;
     landedIdsRef.current.add(flight.id);
 
-    // Peninhas SVG sutis no ponto exato do impacto
     const burstId = `burst-${flight.id}`;
     setBursts((prev) => [...prev, { id: burstId, x: flight.x2, y: flight.y2 }]);
     window.setTimeout(() => {
       setBursts((prev) => prev.filter((b) => b.id !== burstId));
     }, 650);
 
-    onLand(flight.id);
+    onLandRef.current(flight.id);
 
-    if (landedIdsRef.current.size >= active.length && onAllLanded) {
-      onAllLanded();
+    if (totalCountRef.current > 0 && landedIdsRef.current.size >= totalCountRef.current) {
+      onAllLandedRef.current?.();
     }
   };
 
+  if (typeof document === 'undefined') return null;
   if (active.length === 0 && bursts.length === 0) return null;
 
-  return (
-    <div className="fixed inset-0 pointer-events-none z-50 overflow-hidden">
+  return createPortal(
+    <div className="fixed inset-0 pointer-events-none z-[9999] overflow-hidden">
       <AnimatePresence>
         {active.map((flight) => (
           <motion.div
@@ -135,13 +143,13 @@ export const BirdFlightOverlay: React.FC<BirdFlightOverlayProps> = ({
             initial={{
               x: flight.x1 - 24,
               y: flight.y1 - 20,
-              scale: 0.6,
+              scale: 0.65,
               opacity: 0,
             }}
             animate={{
               x: [flight.x1 - 24, flight.midX - 24, flight.x2 - 24],
               y: [flight.y1 - 20, flight.midY - 20, flight.y2 - 20],
-              scale: [0.6, 1.22, 0.88],
+              scale: [0.65, 1.24, 0.9],
               opacity: [0, 1, 1],
             }}
             exit={{ opacity: 0, scale: 0.5 }}
@@ -193,6 +201,7 @@ export const BirdFlightOverlay: React.FC<BirdFlightOverlayProps> = ({
           </div>
         ))}
       </AnimatePresence>
-    </div>
+    </div>,
+    document.body
   );
 };
