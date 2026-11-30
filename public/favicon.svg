@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+  <circle cx="50" cy="50" r="46" fill="#EAB308" stroke="#262322" stroke-width="6"/>
+  <!-- Bird Body -->
+  <path d="M28 58 C28 42 42 32 58 32 C74 32 80 44 80 56 C80 68 68 76 52 76 C36 76 28 70 28 58 Z" fill="#FFFDF8" stroke="#262322" stroke-width="5"/>
+  <!-- Beak -->
+  <path d="M76 46 L94 52 L76 58 Z" fill="#E05A47" stroke="#262322" stroke-width="4"/>
+  <!-- Eye -->
+  <circle cx="64" cy="46" r="5" fill="#262322"/>
+  <circle cx="66" cy="44" r="1.5" fill="#FFFDF8"/>
+  <!-- Wing -->
+  <path d="M36 56 C38 48 48 48 54 54 C58 60 48 66 38 64 Z" fill="#2E8B57" stroke="#262322" stroke-width="4"/>
+</svg>
