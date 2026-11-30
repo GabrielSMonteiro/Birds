@@ -33,7 +33,7 @@ import {
   reapplyAutoGrouping,
   splitAnswerFromGroup,
 } from '../../services/gameActions';
-import type { ReactionKey } from '../../hooks/useRoomReactions';
+import type { ReactionKey, ThrowableItem } from '../../hooks/useRoomReactions';
 import type { Answer, Player, Room, Round } from '../../types/game';
 
 interface GroupingViewProps {
@@ -44,6 +44,12 @@ interface GroupingViewProps {
   answers: Answer[];
   onSendReaction: (key: ReactionKey) => void;
   isReactionThrottled: boolean;
+  onSendBirdCall: () => void;
+  isBirdCallThrottled: boolean;
+  armedThrowItem: ThrowableItem | null;
+  onSelectThrowItem: (item: ThrowableItem | null) => void;
+  onThrowItem: (toPlayerId: string, item: ThrowableItem) => void;
+  isThrowThrottled: boolean;
   onLeaveRoom: () => Promise<void>;
   onAnswersOptimisticUpdate: React.Dispatch<React.SetStateAction<Answer[]>>;
   onRoomOptimisticUpdate: (patch: Partial<Room>) => void;
@@ -67,6 +73,12 @@ export const GroupingView: React.FC<GroupingViewProps> = ({
   answers,
   onSendReaction,
   isReactionThrottled,
+  onSendBirdCall,
+  isBirdCallThrottled,
+  armedThrowItem,
+  onSelectThrowItem,
+  onThrowItem,
+  isThrowThrottled,
   onLeaveRoom,
   onAnswersOptimisticUpdate,
   onRoomOptimisticUpdate,
@@ -467,42 +479,105 @@ export const GroupingView: React.FC<GroupingViewProps> = ({
 
                     {/* Respostas dentro do galho */}
                     <div className="flex flex-col gap-2">
-                      {branch.items.map(({ answer, player }) => (
-                        <motion.div
-                          key={answer.id}
-                          layout
-                          className="flex items-center gap-2.5 bg-surface border-2 border-ink rounded-btn shadow-hard-xs px-3 py-2"
-                        >
-                          <BirdAvatar
-                            birdId={player.avatar_bird}
-                            size="xs"
-                            isHost={player.player_token === room.host_token}
-                          />
+                      {branch.items.map(({ answer, player }) => {
+                        const isOther = player.id !== currentPlayer.id;
+                        const canThrowArmed = Boolean(armedThrowItem && isOther);
+                        const quickItem: ThrowableItem = armedThrowItem ?? 'tomato';
 
-                          <div className="flex-1 min-w-0">
-                            <p className="font-hand text-xl sm:text-2xl text-ink leading-tight break-words">
-                              {answer.raw_text}
-                            </p>
-                            <span className="font-sans text-[10px] font-semibold text-ink-muted block truncate">
-                              {player.name}
-                              {player.id === currentPlayer.id ? ' (você)' : ''}
-                            </span>
-                          </div>
-
-                          {isHost && branch.items.length >= 2 && (
-                            <button
-                              type="button"
-                              onClick={(e) => handleSplitAnswer(e, answer.id)}
-                              disabled={isMutatingGroup || isConfirming}
-                              title="Separar esta resposta em outro galho"
-                              className="inline-flex items-center gap-1 px-2 py-1 rounded-btn bg-sand hover:bg-rebel-coral-soft text-ink-muted hover:text-rebel-coral border border-ink/50 hover:border-ink text-[10px] font-display font-bold transition-colors shrink-0 cursor-pointer touch-manipulation"
+                        return (
+                          <motion.div
+                            key={answer.id}
+                            layout
+                            className="flex items-center gap-2.5 bg-surface border-2 border-ink rounded-btn shadow-hard-xs px-3 py-2"
+                          >
+                            {/* Avatar do jogador: recebe data-player-seat-id e clique seguro para arremessar sem interferir no agrupamento */}
+                            <div
+                              data-player-seat-id={player.id}
+                              onClick={
+                                canThrowArmed && armedThrowItem
+                                  ? (e) => {
+                                      e.stopPropagation();
+                                      onThrowItem(player.id, armedThrowItem);
+                                    }
+                                  : undefined
+                              }
+                              title={
+                                canThrowArmed
+                                  ? `Tacar em ${player.name}`
+                                  : undefined
+                              }
+                              className={[
+                                'rounded-full shrink-0 transition-transform',
+                                canThrowArmed
+                                  ? 'cursor-crosshair ring-2 ring-rebel-coral hover:scale-110'
+                                  : '',
+                              ].join(' ')}
                             >
-                              <Unlink size={11} />
-                              <span className="hidden sm:inline">Separar</span>
-                            </button>
-                          )}
-                        </motion.div>
-                      ))}
+                              <BirdAvatar
+                                birdId={player.avatar_bird}
+                                size="xs"
+                                isHost={player.player_token === room.host_token}
+                              />
+                            </div>
+
+                            <div className="flex-1 min-w-0">
+                              <p className="font-hand text-xl sm:text-2xl text-ink leading-tight break-words">
+                                {answer.raw_text}
+                              </p>
+                              <span className="font-sans text-[10px] font-semibold text-ink-muted block truncate">
+                                {player.name}
+                                {player.id === currentPlayer.id ? ' (você)' : ''}
+                              </span>
+                            </div>
+
+                            {/* Botão rápido de tomate/item para zoar quem vai levar pássaro sem afetar o clique do galho */}
+                            {isOther && (branch.birdsPenalty > 0 || armedThrowItem) && (
+                              <button
+                                type="button"
+                                disabled={isThrowThrottled}
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  onThrowItem(player.id, quickItem);
+                                }}
+                                title={
+                                  quickItem === 'paper'
+                                    ? `Tacar bolinha em ${player.name}`
+                                    : quickItem === 'flower'
+                                    ? `Mandar florzinha para ${player.name}`
+                                    : `Tacar tomate em ${player.name}`
+                                }
+                                className="w-7 h-7 rounded-full bg-sand hover:bg-rebel-coral-soft border border-sepia/40 hover:border-rebel-coral flex items-center justify-center shrink-0 cursor-pointer touch-manipulation transition-transform active:scale-90 disabled:opacity-50"
+                              >
+                                <img
+                                  src={
+                                    quickItem === 'paper'
+                                      ? '/art/paper-ball.webp'
+                                      : quickItem === 'flower'
+                                      ? '/art/flower.webp'
+                                      : '/art/tomato.webp'
+                                  }
+                                  alt=""
+                                  draggable={false}
+                                  className="w-5 h-5 object-contain"
+                                />
+                              </button>
+                            )}
+
+                            {isHost && branch.items.length >= 2 && (
+                              <button
+                                type="button"
+                                onClick={(e) => handleSplitAnswer(e, answer.id)}
+                                disabled={isMutatingGroup || isConfirming}
+                                title="Separar esta resposta em outro galho"
+                                className="inline-flex items-center gap-1 px-2 py-1 rounded-btn bg-sand hover:bg-rebel-coral-soft text-ink-muted hover:text-rebel-coral border border-ink/50 hover:border-ink text-[10px] font-display font-bold transition-colors shrink-0 cursor-pointer touch-manipulation"
+                              >
+                                <Unlink size={11} />
+                                <span className="hidden sm:inline">Separar</span>
+                              </button>
+                            )}
+                          </motion.div>
+                        );
+                      })}
                     </div>
                   </div>
                 </motion.div>
@@ -535,17 +610,45 @@ export const GroupingView: React.FC<GroupingViewProps> = ({
             </div>
 
             <div className="flex flex-wrap gap-2">
-              {timeoutPlayers.map((p) => (
-                <div
-                  key={p.id}
-                  className="inline-flex items-center gap-1.5 px-2.5 py-1 bg-surface border-2 border-ink rounded-full shadow-hard-xs"
-                >
-                  <BirdAvatar birdId={p.avatar_bird} size="xs" />
-                  <span className="font-display font-bold text-xs text-ink">
-                    {p.name}
-                  </span>
-                </div>
-              ))}
+              {timeoutPlayers.map((p) => {
+                const isOther = p.id !== currentPlayer.id;
+                const throwChoice: ThrowableItem = armedThrowItem ?? 'tomato';
+                return (
+                  <button
+                    key={p.id}
+                    type="button"
+                    data-player-seat-id={p.id}
+                    disabled={!isOther || isThrowThrottled}
+                    onClick={() => isOther && onThrowItem(p.id, throwChoice)}
+                    title={isOther ? `Tacar em ${p.name}` : undefined}
+                    className={[
+                      'inline-flex items-center gap-1.5 px-2.5 py-1 bg-surface border-2 border-ink rounded-full shadow-hard-xs transition-transform',
+                      isOther
+                        ? 'cursor-crosshair hover:bg-rebel-coral-soft active:scale-95'
+                        : 'cursor-default',
+                    ].join(' ')}
+                  >
+                    <BirdAvatar birdId={p.avatar_bird} size="xs" />
+                    <span className="font-display font-bold text-xs text-ink">
+                      {p.name}
+                    </span>
+                    {isOther && (
+                      <img
+                        src={
+                          throwChoice === 'paper'
+                            ? '/art/paper-ball.webp'
+                            : throwChoice === 'flower'
+                            ? '/art/flower.webp'
+                            : '/art/tomato.webp'
+                        }
+                        alt=""
+                        draggable={false}
+                        className="w-4 h-4 object-contain"
+                      />
+                    )}
+                  </button>
+                );
+              })}
             </div>
           </div>
         )}
@@ -561,6 +664,7 @@ export const GroupingView: React.FC<GroupingViewProps> = ({
               {lateJoinPlayers.map((p) => (
                 <div
                   key={p.id}
+                  data-player-seat-id={p.id}
                   className="inline-flex items-center gap-1.5 px-2.5 py-0.5 bg-sand border border-ink rounded-full text-xs font-display font-bold text-ink"
                 >
                   <BirdAvatar birdId={p.avatar_bird} size="xs" />
@@ -571,11 +675,17 @@ export const GroupingView: React.FC<GroupingViewProps> = ({
           </div>
         )}
 
-        {/* Reações Rápidas ao Vivo */}
+        {/* Reações Rápidas + Canto + Arremessáveis ao Vivo */}
         <div className="pt-1">
           <ReactionBar
             onSendReaction={onSendReaction}
             isThrottled={isReactionThrottled}
+            currentBirdId={currentPlayer.avatar_bird}
+            onSendBirdCall={onSendBirdCall}
+            isBirdCallThrottled={isBirdCallThrottled}
+            armedThrowItem={armedThrowItem}
+            onSelectThrowItem={onSelectThrowItem}
+            isThrowThrottled={isThrowThrottled}
           />
         </div>
       </main>

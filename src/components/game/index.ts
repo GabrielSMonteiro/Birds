@@ -7,6 +7,7 @@ export { AnsweringView } from './AnsweringView';
 export { GroupingView } from './GroupingView';
 export { BirdsFlyingView } from './BirdsFlyingView';
 export { FinishedView } from './FinishedView';
-export { ReactionBar, FloatingReactions } from './ReactionBar';
+export { ReactionBar, FloatingReactions, BirdCallButton, ThrowablePicker } from './ReactionBar';
+export { ThrowablesOverlay } from './ThrowablesOverlay';
 export type { PlayerSeatData } from './PlayerSeat';
 export type { FlightSpec } from './BirdFlightOverlay';

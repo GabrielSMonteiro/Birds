@@ -1,5 +1,5 @@
 import { getSupabaseClient } from '../lib/supabase';
-import { pickRandomQuestion } from '../utils/questions';
+import { getRoomDeckMode, pickQuestionForDeck } from '../utils/customQuestions';
 import {
   autoGroupAnswers,
   calculateRoundScores,
@@ -88,8 +88,13 @@ export async function startNextRound(
 ): Promise<{ round: Round; room: Room }> {
   const supabase = getSupabaseClient();
 
-  const { question, nextUsedIds } = pickRandomQuestion(room.used_question_ids ?? []);
   const nextRoundNumber = (room.current_round ?? 0) + 1;
+  const deckMode = getRoomDeckMode(room.code);
+  const { question, nextUsedIds } = pickQuestionForDeck({
+    mode: deckMode,
+    usedIds: room.used_question_ids ?? [],
+    roundNumber: nextRoundNumber,
+  });
   const timerSeconds = room.timer_seconds > 0 ? room.timer_seconds : 45;
   const endsAt = new Date(Date.now() + timerSeconds * 1000).toISOString();
 

@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   Copy,
@@ -12,6 +12,7 @@ import {
   AlertCircle,
   X,
   Loader2,
+  Layers,
 } from 'lucide-react';
 import { TactileButton } from '../ui/TactileButton';
 import { TactileCard } from '../ui/TactileCard';
@@ -19,11 +20,21 @@ import { SoundToggle } from '../ui/SoundToggle';
 import { HowToPlayButton } from '../ui/HowToPlayModal';
 import { LeaveRoomButton } from '../ui/LeaveRoomButton';
 import { ThemeToggle } from '../ui/ThemeToggle';
+import { CustomDeckModal } from '../ui/CustomDeckModal';
 import { BirdAvatar, BIRD_LIST, type BirdId } from '../birds/BirdAvatar';
 import { PlayerSeat } from '../game/PlayerSeat';
+import { BirdCallButton, ThrowablePicker } from '../game/ReactionBar';
 import { supabase } from '../../lib/supabase';
 import { startGame } from '../../services/gameActions';
 import { savePlayerBird } from '../../utils/session';
+import {
+  getCustomQuestions,
+  getRoomDeckMode,
+  setRoomDeckMode,
+  subscribeCustomQuestions,
+  type DeckMode,
+} from '../../utils/customQuestions';
+import type { ThrowableItem } from '../../hooks/useRoomReactions';
 import type { GameMode, Player, Room } from '../../types/game';
 
 interface LobbyViewProps {
@@ -31,6 +42,12 @@ interface LobbyViewProps {
   players: Player[];
   currentPlayer: Player;
   onlineTokens: Set<string>;
+  onSendBirdCall: () => void;
+  isBirdCallThrottled: boolean;
+  armedThrowItem: ThrowableItem | null;
+  onSelectThrowItem: (item: ThrowableItem | null) => void;
+  onThrowItem: (toPlayerId: string, item: ThrowableItem) => void;
+  isThrowThrottled: boolean;
   onLeaveRoom: () => Promise<void>;
   setRoomOptimistic: React.Dispatch<React.SetStateAction<Room | null>>;
   setPlayersOptimistic: React.Dispatch<React.SetStateAction<Player[]>>;
@@ -45,21 +62,47 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
   players,
   currentPlayer,
   onlineTokens,
+  onSendBirdCall,
+  isBirdCallThrottled,
+  armedThrowItem,
+  onSelectThrowItem,
+  onThrowItem,
+  isThrowThrottled,
   onLeaveRoom,
   setRoomOptimistic,
   setPlayersOptimistic,
 }) => {
   const [copiedLink, setCopiedLink] = useState(false);
   const [showBirdModal, setShowBirdModal] = useState(false);
+  const [showDeckModal, setShowDeckModal] = useState(false);
   const [birdModalError, setBirdModalError] = useState<string | null>(null);
   const [updatingBird, setUpdatingBird] = useState(false);
   const [isStarting, setIsStarting] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
 
+  const [customCount, setCustomCount] = useState<number>(() => getCustomQuestions().length);
+  const [deckMode, setDeckMode] = useState<DeckMode>(() => getRoomDeckMode(room.code));
+
+  useEffect(() => {
+    setDeckMode(getRoomDeckMode(room.code));
+  }, [room.code]);
+
+  useEffect(() => {
+    return subscribeCustomQuestions(() => {
+      setCustomCount(getCustomQuestions().length);
+    });
+  }, []);
+
+  const handleSelectDeckMode = (mode: DeckMode) => {
+    setDeckMode(mode);
+    setRoomDeckMode(room.code, mode);
+  };
+
   const isHost = room.host_token === currentPlayer.player_token;
   const maxPlayers = room.max_players || 12;
   const recommendedPool = Math.max(30, players.length * 6);
-  const canStart = players.length >= 2;
+  const isCustomDeckBlocked = isHost && deckMode === 'custom' && customCount === 0;
+  const canStart = players.length >= 2 && !isCustomDeckBlocked;
 
   // Mapa de pássaros ocupados por OUTROS jogadores
   const takenByOthers = useMemo(() => {
@@ -277,6 +320,7 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
               const isMe = p.id === currentPlayer.id;
               const isPlayerHost = p.player_token === room.host_token;
               const isPlayerOnline = isMe || onlineTokens.has(p.player_token);
+              const canThrowAtPlayer = Boolean(armedThrowItem && !isMe);
 
               return (
                 <PlayerSeat
@@ -292,6 +336,12 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
                   compact
                   isCurrentPlayer={isMe}
                   isOnline={isPlayerOnline}
+                  isThrowTargetable={canThrowAtPlayer}
+                  onThrowTargetClick={
+                    canThrowAtPlayer && armedThrowItem
+                      ? () => onThrowItem(p.id, armedThrowItem)
+                      : undefined
+                  }
                   onAvatarClick={isMe ? () => {
                     setBirdModalError(null);
                     setShowBirdModal(true);
@@ -315,6 +365,22 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
                 </span>
               </div>
             ))}
+          </div>
+
+          <div className="pt-2 border-t border-ink/15 flex flex-wrap items-center justify-between gap-2">
+            <BirdCallButton
+              birdId={currentPlayer.avatar_bird}
+              onCall={onSendBirdCall}
+              disabled={isBirdCallThrottled}
+              showPrefix
+            />
+
+            <ThrowablePicker
+              armedItem={armedThrowItem}
+              onSelectItem={onSelectThrowItem}
+              isThrottled={isThrowThrottled}
+              compact
+            />
           </div>
 
           <p className="sm:hidden text-[11px] font-sans text-ink-muted text-center">
@@ -499,6 +565,83 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
               </div>
             </div>
           </div>
+
+          {/* Baralho de Perguntas (local na máquina do Host) */}
+          <div className="pt-3 border-t border-ink/15 space-y-2.5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="flex items-center gap-1.5 text-xs font-display font-bold uppercase tracking-wide text-ink-muted">
+                <Layers size={13} />
+                Baralho de Perguntas
+              </span>
+
+              <button
+                type="button"
+                onClick={() => setShowDeckModal(true)}
+                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-btn bg-surface hover:bg-sand border border-sepia shadow-hard-xs font-display font-bold text-xs text-ink transition-all cursor-pointer touch-manipulation"
+              >
+                <Layers size={12} className="text-nest" />
+                <span>Meus Cards ({customCount})</span>
+              </button>
+            </div>
+
+            {isHost ? (
+              <div className="space-y-2">
+                <div className="grid grid-cols-3 gap-2">
+                  {(
+                    [
+                      { id: 'default' as DeckMode, label: 'Padrão (200)', sub: 'Clássico' },
+                      { id: 'custom' as DeckMode, label: `Meus Cards (${customCount})`, sub: 'Só os seus' },
+                      { id: 'mixed' as DeckMode, label: 'Misturado', sub: 'Prioriza os seus' },
+                    ] as const
+                  ).map((opt) => {
+                    const selected = deckMode === opt.id;
+                    return (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        onClick={() => handleSelectDeckMode(opt.id)}
+                        className={[
+                          'p-2 rounded-btn border-2 text-left transition-all cursor-pointer active:translate-y-[2px]',
+                          selected
+                            ? 'bg-nest/25 border-ink shadow-hard-xs'
+                            : 'bg-surface border-ink/30 hover:border-ink',
+                        ].join(' ')}
+                      >
+                        <span className="font-display font-bold text-xs text-ink block leading-tight">
+                          {opt.label}
+                        </span>
+                        <span className="font-sans text-[10px] text-ink-muted font-semibold">
+                          {opt.sub}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {deckMode === 'custom' && customCount < 5 && (
+                  <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-btn bg-rebel-coral-soft border border-rebel-coral text-xs font-sans text-ink">
+                    <span>
+                      {customCount === 0
+                        ? 'Crie pelo menos 1 card para começar usando apenas Meus Cards.'
+                        : `Você tem ${customCount} ${customCount === 1 ? 'card' : 'cards'} salvos. Recomendamos pelo menos 5 perguntas.`}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setShowDeckModal(true)}
+                      className="font-display font-bold text-rebel-coral hover:underline cursor-pointer"
+                    >
+                      Criar cards
+                    </button>
+                  </div>
+                )}
+              </div>
+            ) : (
+              <p className="text-xs font-sans text-ink-muted">
+                O líder escolhe o baralho da partida. Você já pode montar seus próprios cards clicando em{' '}
+                <strong className="text-ink">Meus Cards</strong> para usar quando criar sua sala.
+              </p>
+            )}
+          </div>
         </TactileCard>
 
         {/* Rodapé / Botão Principal */}
@@ -529,7 +672,9 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
                 ) : (
                   <>
                     <Play size={20} />
-                    {canStart
+                    {isCustomDeckBlocked
+                      ? 'Adicione cards pessoais ou troque o baralho'
+                      : players.length >= 2
                       ? 'Começar Partida'
                       : 'Aguardando mais 1 jogador para liberar'}
                   </>
@@ -639,6 +784,12 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
           </motion.div>
         )}
       </AnimatePresence>
+
+      {/* Modal de Baralho Pessoal */}
+      <CustomDeckModal
+        isOpen={showDeckModal}
+        onClose={() => setShowDeckModal(false)}
+      />
     </div>
   );
 };

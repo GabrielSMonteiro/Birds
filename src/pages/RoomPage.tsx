@@ -22,9 +22,10 @@ import { GroupingView } from '../components/game/GroupingView';
 import { BirdsFlyingView } from '../components/game/BirdsFlyingView';
 import { FinishedView } from '../components/game/FinishedView';
 import { FloatingReactions } from '../components/game/ReactionBar';
+import { ThrowablesOverlay } from '../components/game/ThrowablesOverlay';
 import { useRoomRealtime } from '../hooks/useRoomRealtime';
 import { useRoundRealtime } from '../hooks/useRoundRealtime';
-import { useRoomReactions } from '../hooks/useRoomReactions';
+import { useRoomReactions, type ThrowableItem } from '../hooks/useRoomReactions';
 import { claimHost, leaveRoom } from '../services/gameActions';
 import { LATE_JOIN_GROUP_ID } from '../utils/grouping';
 import { playPop } from '../utils/sound';
@@ -99,21 +100,37 @@ export const RoomPage: React.FC = () => {
     [players, playerToken]
   );
 
-  const reactionsEnabled = Boolean(
+  const socialChannelEnabled = Boolean(
     currentPlayer &&
       room &&
-      (room.status === 'GROUPING' ||
+      (room.status === 'LOBBY' ||
+        room.status === 'GROUPING' ||
         room.status === 'BIRDS_FLYING' ||
         room.status === 'FINISHED')
   );
+
+  const [armedThrowItem, setArmedThrowItem] = useState<ThrowableItem | null>(null);
+
+  useEffect(() => {
+    if (room?.status === 'ANSWERING') {
+      setArmedThrowItem(null);
+    }
+  }, [room?.status]);
 
   const {
     floatingReactions,
     sendReaction,
     isThrottled: isReactionThrottled,
+    activeBirdCalls,
+    sendBirdCall,
+    isBirdCallThrottled,
+    incomingThrows,
+    sendThrow,
+    isThrowThrottled,
   } = useRoomReactions({
     roomCode: room?.code ?? null,
-    enabled: reactionsEnabled,
+    enabled: socialChannelEnabled,
+    playerId: currentPlayer?.id,
     playerName: currentPlayer?.name,
     avatarBird: currentPlayer?.avatar_bird,
   });
@@ -518,9 +535,19 @@ export const RoomPage: React.FC = () => {
             players={players}
             currentPlayer={currentPlayer}
             onlineTokens={onlineTokens}
+            onSendBirdCall={sendBirdCall}
+            isBirdCallThrottled={isBirdCallThrottled}
+            armedThrowItem={armedThrowItem}
+            onSelectThrowItem={setArmedThrowItem}
+            onThrowItem={sendThrow}
+            isThrowThrottled={isThrowThrottled}
             onLeaveRoom={handleLeaveRoom}
             setRoomOptimistic={setRoomOptimistic}
             setPlayersOptimistic={setPlayersOptimistic}
+          />
+          <ThrowablesOverlay
+            throws={incomingThrows}
+            activeBirdCalls={activeBirdCalls}
           />
         </>
       );
@@ -557,11 +584,21 @@ export const RoomPage: React.FC = () => {
             answers={answers}
             onSendReaction={sendReaction}
             isReactionThrottled={isReactionThrottled}
+            onSendBirdCall={sendBirdCall}
+            isBirdCallThrottled={isBirdCallThrottled}
+            armedThrowItem={armedThrowItem}
+            onSelectThrowItem={setArmedThrowItem}
+            onThrowItem={sendThrow}
+            isThrowThrottled={isThrowThrottled}
             onLeaveRoom={handleLeaveRoom}
             onAnswersOptimisticUpdate={setAnswersOptimistic}
             onRoomOptimisticUpdate={handleRoomOptimisticUpdate}
           />
           <FloatingReactions reactions={floatingReactions} />
+          <ThrowablesOverlay
+            throws={incomingThrows}
+            activeBirdCalls={activeBirdCalls}
+          />
         </>
       );
     }
@@ -579,10 +616,20 @@ export const RoomPage: React.FC = () => {
             onlineTokens={onlineTokens}
             onSendReaction={sendReaction}
             isReactionThrottled={isReactionThrottled}
+            onSendBirdCall={sendBirdCall}
+            isBirdCallThrottled={isBirdCallThrottled}
+            armedThrowItem={armedThrowItem}
+            onSelectThrowItem={setArmedThrowItem}
+            onThrowItem={sendThrow}
+            isThrowThrottled={isThrowThrottled}
             onLeaveRoom={handleLeaveRoom}
             onRoomOptimisticUpdate={handleRoomOptimisticUpdate}
           />
           <FloatingReactions reactions={floatingReactions} />
+          <ThrowablesOverlay
+            throws={incomingThrows}
+            activeBirdCalls={activeBirdCalls}
+          />
         </>
       );
     }
@@ -596,11 +643,21 @@ export const RoomPage: React.FC = () => {
           currentPlayer={currentPlayer}
           onSendReaction={sendReaction}
           isReactionThrottled={isReactionThrottled}
+          onSendBirdCall={sendBirdCall}
+          isBirdCallThrottled={isBirdCallThrottled}
+          armedThrowItem={armedThrowItem}
+          onSelectThrowItem={setArmedThrowItem}
+          onThrowItem={sendThrow}
+          isThrowThrottled={isThrowThrottled}
           onLeaveRoom={handleLeaveRoom}
           onRoomOptimisticUpdate={handleRoomOptimisticUpdate}
           onPlayersOptimisticUpdate={setPlayersOptimistic}
         />
         <FloatingReactions reactions={floatingReactions} />
+        <ThrowablesOverlay
+          throws={incomingThrows}
+          activeBirdCalls={activeBirdCalls}
+        />
       </>
     );
   }

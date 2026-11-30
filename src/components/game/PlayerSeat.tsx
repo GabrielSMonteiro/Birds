@@ -25,6 +25,10 @@ interface PlayerSeatProps {
   onAvatarClick?: () => void;
   /** Botão discreto × visível apenas para o Host remover outro jogador */
   onKick?: () => void;
+  /** Quando definido, torna o card clicável como alvo para arremessar tomate/papel/flor */
+  onThrowTargetClick?: () => void;
+  /** Destaca visualmente que o card está pronto para receber arremesso */
+  isThrowTargetable?: boolean;
 }
 
 /** Card de um jogador na mesa ou lobby — aceita ref para medir posição do voo */
@@ -38,6 +42,8 @@ export const PlayerSeat = forwardRef<HTMLDivElement, PlayerSeatProps>(
       isOnline,
       onAvatarClick,
       onKick,
+      onThrowTargetClick,
+      isThrowTargetable = false,
     },
     ref
   ) => {
@@ -46,6 +52,20 @@ export const PlayerSeat = forwardRef<HTMLDivElement, PlayerSeatProps>(
     return (
       <motion.div
         ref={ref}
+        data-player-seat-id={player.id}
+        onClick={onThrowTargetClick}
+        role={onThrowTargetClick ? 'button' : undefined}
+        tabIndex={onThrowTargetClick ? 0 : undefined}
+        onKeyDown={
+          onThrowTargetClick
+            ? (e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                  e.preventDefault();
+                  onThrowTargetClick();
+                }
+              }
+            : undefined
+        }
         animate={
           isShaking
             ? { x: [0, -6, 6, -4, 4, -2, 2, 0] }
@@ -55,9 +75,12 @@ export const PlayerSeat = forwardRef<HTMLDivElement, PlayerSeatProps>(
         className={[
           'relative flex flex-col items-center gap-1',
           'bg-surface border-2 border-ink rounded-btn shadow-hard',
-          'transition-shadow duration-150',
+          'transition-all duration-150',
           compact ? 'p-1.5' : 'p-2.5',
           isCurrentPlayer ? 'ring-2 ring-nest ring-offset-1' : '',
+          isThrowTargetable
+            ? 'cursor-crosshair ring-2 ring-rebel-coral/80 hover:scale-[1.03] hover:bg-rebel-coral-soft/35'
+            : '',
           !isConnected ? 'opacity-60' : '',
         ].join(' ')}
       >

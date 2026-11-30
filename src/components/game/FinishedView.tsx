@@ -28,7 +28,7 @@ import {
   returnToLobby,
   startGame,
 } from '../../services/gameActions';
-import type { ReactionKey } from '../../hooks/useRoomReactions';
+import type { ReactionKey, ThrowableItem } from '../../hooks/useRoomReactions';
 import type { Answer, Player, Room, Round } from '../../types/game';
 
 interface FinishedViewProps {
@@ -37,6 +37,12 @@ interface FinishedViewProps {
   currentPlayer: Player;
   onSendReaction: (key: ReactionKey) => void;
   isReactionThrottled: boolean;
+  onSendBirdCall: () => void;
+  isBirdCallThrottled: boolean;
+  armedThrowItem: ThrowableItem | null;
+  onSelectThrowItem: (item: ThrowableItem | null) => void;
+  onThrowItem: (toPlayerId: string, item: ThrowableItem) => void;
+  isThrowThrottled: boolean;
   onLeaveRoom: () => Promise<void>;
   onRoomOptimisticUpdate: (patch: Partial<Room>) => void;
   onPlayersOptimisticUpdate: React.Dispatch<React.SetStateAction<Player[]>>;
@@ -94,6 +100,12 @@ export const FinishedView: React.FC<FinishedViewProps> = ({
   currentPlayer,
   onSendReaction,
   isReactionThrottled,
+  onSendBirdCall,
+  isBirdCallThrottled,
+  armedThrowItem,
+  onSelectThrowItem,
+  onThrowItem,
+  isThrowThrottled,
   onLeaveRoom,
   onRoomOptimisticUpdate,
   onPlayersOptimisticUpdate,
@@ -259,10 +271,21 @@ export const FinishedView: React.FC<FinishedViewProps> = ({
             {/* 2º Lugar (à esquerda no Top 3) */}
             {top3 && top2 && (
               <motion.div
+                data-player-seat-id={top2.player.id}
+                onClick={() => {
+                  if (armedThrowItem && top2.player.id !== currentPlayer.id) {
+                    onThrowItem(top2.player.id, armedThrowItem);
+                  }
+                }}
                 initial={{ opacity: 0, y: 20 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ delay: 0.15 }}
-                className="flex flex-col items-center gap-1.5 min-w-0"
+                className={[
+                  'flex flex-col items-center gap-1.5 min-w-0 rounded-card',
+                  armedThrowItem && top2.player.id !== currentPlayer.id
+                    ? 'cursor-crosshair hover:scale-[1.03] transition-transform'
+                    : '',
+                ].join(' ')}
               >
                 <BirdAvatar
                   birdId={top2.player.avatar_bird}
@@ -284,10 +307,21 @@ export const FinishedView: React.FC<FinishedViewProps> = ({
             {/* 1º Lugar (Centro — mais alto, com coroa dourada SVG) */}
             {top1 && (
               <motion.div
+                data-player-seat-id={top1.player.id}
+                onClick={() => {
+                  if (armedThrowItem && top1.player.id !== currentPlayer.id) {
+                    onThrowItem(top1.player.id, armedThrowItem);
+                  }
+                }}
                 initial={{ opacity: 0, y: 24, scale: 0.94 }}
                 animate={{ opacity: 1, y: 0, scale: 1 }}
                 transition={{ delay: 0.05, type: 'spring', stiffness: 240, damping: 20 }}
-                className="flex flex-col items-center gap-1.5 min-w-0"
+                className={[
+                  'flex flex-col items-center gap-1.5 min-w-0 rounded-card',
+                  armedThrowItem && top1.player.id !== currentPlayer.id
+                    ? 'cursor-crosshair hover:scale-[1.03] transition-transform'
+                    : '',
+                ].join(' ')}
               >
                 <GoldenCrownSVG className="-mb-1 drop-shadow-sm" />
                 <BirdAvatar
@@ -318,10 +352,21 @@ export const FinishedView: React.FC<FinishedViewProps> = ({
             {/* 2º Lugar quando só há 2 jogadores */}
             {!top3 && top2 && (
               <motion.div
+                data-player-seat-id={top2.player.id}
+                onClick={() => {
+                  if (armedThrowItem && top2.player.id !== currentPlayer.id) {
+                    onThrowItem(top2.player.id, armedThrowItem);
+                  }
+                }}
                 initial={{ opacity: 0, y: 20 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ delay: 0.15 }}
-                className="flex flex-col items-center gap-1.5 min-w-0"
+                className={[
+                  'flex flex-col items-center gap-1.5 min-w-0 rounded-card',
+                  armedThrowItem && top2.player.id !== currentPlayer.id
+                    ? 'cursor-crosshair hover:scale-[1.03] transition-transform'
+                    : '',
+                ].join(' ')}
               >
                 <BirdAvatar
                   birdId={top2.player.avatar_bird}
@@ -343,10 +388,21 @@ export const FinishedView: React.FC<FinishedViewProps> = ({
             {/* 3º Lugar (à direita no Top 3) */}
             {top3 && (
               <motion.div
+                data-player-seat-id={top3.player.id}
+                onClick={() => {
+                  if (armedThrowItem && top3.player.id !== currentPlayer.id) {
+                    onThrowItem(top3.player.id, armedThrowItem);
+                  }
+                }}
                 initial={{ opacity: 0, y: 20 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ delay: 0.22 }}
-                className="flex flex-col items-center gap-1.5 min-w-0"
+                className={[
+                  'flex flex-col items-center gap-1.5 min-w-0 rounded-card',
+                  armedThrowItem && top3.player.id !== currentPlayer.id
+                    ? 'cursor-crosshair hover:scale-[1.03] transition-transform'
+                    : '',
+                ].join(' ')}
               >
                 <BirdAvatar
                   birdId={top3.player.avatar_bird}
@@ -439,11 +495,17 @@ export const FinishedView: React.FC<FinishedViewProps> = ({
           </div>
         </section>
 
-        {/* Barra de Reações ao Vivo */}
+        {/* Barra de Reações + Canto + Arremessáveis ao Vivo */}
         <div className="py-1">
           <ReactionBar
             onSendReaction={onSendReaction}
             isThrottled={isReactionThrottled}
+            currentBirdId={currentPlayer.avatar_bird}
+            onSendBirdCall={onSendBirdCall}
+            isBirdCallThrottled={isBirdCallThrottled}
+            armedThrowItem={armedThrowItem}
+            onSelectThrowItem={onSelectThrowItem}
+            isThrowThrottled={isThrowThrottled}
           />
         </div>
 
@@ -464,12 +526,25 @@ export const FinishedView: React.FC<FinishedViewProps> = ({
           <div className="space-y-2">
             {result.ranking.map((entry) => {
               const isChamp = entry.player.birds_count === top1?.player.birds_count;
+              const isOther = entry.player.id !== currentPlayer.id;
+              const canThrow = Boolean(armedThrowItem && isOther);
               return (
                 <div
                   key={entry.player.id}
+                  data-player-seat-id={entry.player.id}
+                  onClick={() => {
+                    if (canThrow && armedThrowItem) {
+                      onThrowItem(entry.player.id, armedThrowItem);
+                    }
+                  }}
+                  role={canThrow ? 'button' : undefined}
+                  tabIndex={canThrow ? 0 : undefined}
                   className={[
-                    'flex items-center gap-2.5 px-3 py-2 rounded-btn border-2 border-ink shadow-hard-xs',
+                    'flex items-center gap-2.5 px-3 py-2 rounded-btn border-2 border-ink shadow-hard-xs transition-all',
                     isChamp ? 'bg-[#FEF5C3]' : 'bg-surface',
+                    canThrow
+                      ? 'cursor-crosshair ring-2 ring-rebel-coral/80 hover:scale-[1.01]'
+                      : '',
                   ].join(' ')}
                 >
                   <span className="w-6 text-center font-display font-extrabold text-sm text-ink shrink-0">

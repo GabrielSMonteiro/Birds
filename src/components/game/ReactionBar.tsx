@@ -6,18 +6,31 @@ import {
   AlertTriangle,
   Sparkles,
   Users,
+  Volume2,
+  X,
 } from 'lucide-react';
-import { BirdAvatar } from '../birds/BirdAvatar';
+import { BirdAvatar, type BirdId } from '../birds/BirdAvatar';
 import {
   REACTION_LIST,
   type FloatingReaction,
   type ReactionKey,
+  type ThrowableItem,
 } from '../../hooks/useRoomReactions';
-import { playPop } from '../../utils/sound';
+import { BIRD_CALL_LABELS, playPop } from '../../utils/sound';
 
 const REACTION_MAP = Object.fromEntries(
   REACTION_LIST.map((r) => [r.key, r])
 ) as Record<ReactionKey, (typeof REACTION_LIST)[number]>;
+
+export const THROWABLE_ITEMS: {
+  id: ThrowableItem;
+  label: string;
+  src: string;
+}[] = [
+  { id: 'tomato', label: 'Tomate', src: '/art/tomato.webp' },
+  { id: 'paper', label: 'Bolinha de papel', src: '/art/paper-ball.webp' },
+  { id: 'flower', label: 'Florzinha', src: '/art/flower.webp' },
+];
 
 function ReactionIcon({ reactionKey, size = 13 }: { reactionKey: ReactionKey; size?: number }) {
   switch (reactionKey) {
@@ -35,45 +48,196 @@ function ReactionIcon({ reactionKey, size = 13 }: { reactionKey: ReactionKey; si
   }
 }
 
-interface ReactionBarProps {
-  onSendReaction: (key: ReactionKey) => void;
+interface ThrowablePickerProps {
+  armedItem: ThrowableItem | null;
+  onSelectItem: (item: ThrowableItem | null) => void;
   isThrottled?: boolean;
+  compact?: boolean;
   className?: string;
 }
 
-/** Barra compacta de 5 selos/adesivos táteis para reações rápidas ao vivo */
-export const ReactionBar: React.FC<ReactionBarProps> = ({
-  onSendReaction,
+/** Seletor tátil compacto "Tacar em alguém" com tomate, bolinha de papel e florzinha */
+export const ThrowablePicker: React.FC<ThrowablePickerProps> = ({
+  armedItem,
+  onSelectItem,
   isThrottled = false,
+  compact = false,
   className = '',
 }) => {
   return (
     <div
       className={[
-        'flex flex-wrap items-center justify-center gap-1.5',
+        'inline-flex flex-wrap items-center justify-center gap-1.5 px-2.5 py-1 rounded-full bg-surface/95 border border-sepia/40 shadow-hard-xs',
         className,
       ].join(' ')}
     >
-      {REACTION_LIST.map((r) => (
-        <motion.button
-          key={r.key}
-          type="button"
-          whileTap={isThrottled ? {} : { y: 2, scale: 0.96 }}
-          disabled={isThrottled}
-          onClick={() => {
-            playPop();
-            onSendReaction(r.key);
-          }}
-          style={{
-            backgroundColor: r.bgColor,
-            color: r.textColor,
-          }}
-          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-btn border-2 border-ink shadow-hard-xs font-display font-extrabold text-[11px] tracking-wide transition-opacity cursor-pointer touch-manipulation disabled:opacity-55"
-        >
-          <ReactionIcon reactionKey={r.key} size={12} />
-          <span>{r.label}</span>
-        </motion.button>
-      ))}
+      <span className="font-display font-bold text-[11px] text-ink-muted whitespace-nowrap">
+        Tacar em alguém:
+      </span>
+
+      <div className="flex items-center gap-1">
+        {THROWABLE_ITEMS.map((item) => {
+          const isArmed = armedItem === item.id;
+          return (
+            <motion.button
+              key={item.id}
+              type="button"
+              whileTap={{ scale: 0.9 }}
+              disabled={isThrottled}
+              onClick={() => {
+                playPop();
+                onSelectItem(isArmed ? null : item.id);
+              }}
+              title={isArmed ? `Desmarcar ${item.label}` : `Selecionar ${item.label}`}
+              aria-pressed={isArmed}
+              className={[
+                'inline-flex items-center justify-center rounded-full border-[1.5px] transition-all cursor-pointer touch-manipulation disabled:opacity-55',
+                compact ? 'w-7 h-7 p-0.5' : 'w-8 h-8 p-0.5',
+                isArmed
+                  ? 'bg-nest/35 border-sepia shadow-hard-xs scale-110 ring-2 ring-nest/50'
+                  : 'bg-sand/70 border-sepia/25 hover:border-sepia hover:bg-surface',
+              ].join(' ')}
+            >
+              <img
+                src={item.src}
+                alt={item.label}
+                draggable={false}
+                className="w-full h-full object-contain"
+              />
+            </motion.button>
+          );
+        })}
+      </div>
+
+      {armedItem ? (
+        <span className="inline-flex items-center gap-1 pl-1 text-[11px] font-display font-bold text-rebel-coral whitespace-nowrap">
+          <span>Toque num amigo!</span>
+          <button
+            type="button"
+            onClick={() => onSelectItem(null)}
+            aria-label="Cancelar arremesso"
+            className="w-4 h-4 rounded-full bg-rebel-coral-soft hover:bg-rebel-coral hover:text-white flex items-center justify-center transition-colors cursor-pointer"
+          >
+            <X size={10} strokeWidth={3} />
+          </button>
+        </span>
+      ) : (
+        <span className="text-[10px] font-sans text-ink-muted hidden sm:inline whitespace-nowrap">
+          Toque num amigo!
+        </span>
+      )}
+    </div>
+  );
+};
+
+interface BirdCallButtonProps {
+  birdId: BirdId;
+  onCall: () => void;
+  disabled?: boolean;
+  showPrefix?: boolean;
+  className?: string;
+}
+
+/** Botão tátil divertido para cantar o som exclusivo do seu pássaro */
+export const BirdCallButton: React.FC<BirdCallButtonProps> = ({
+  birdId,
+  onCall,
+  disabled = false,
+  showPrefix = false,
+  className = '',
+}) => {
+  const label = BIRD_CALL_LABELS[birdId] ?? 'Cantar!';
+  return (
+    <motion.button
+      type="button"
+      whileTap={disabled ? {} : { y: 2, scale: 0.95 }}
+      disabled={disabled}
+      onClick={onCall}
+      title={`Cantar (${label})`}
+      className={[
+        'inline-flex items-center gap-1.5 pl-1.5 pr-2.5 py-1 rounded-btn border-2 border-ink bg-[#FEF5C3] hover:bg-nest/40 text-ink shadow-hard-xs font-display font-extrabold text-[11px] transition-all cursor-pointer touch-manipulation disabled:opacity-55',
+        className,
+      ].join(' ')}
+    >
+      <img
+        src={`/art/${birdId}.webp`}
+        alt=""
+        aria-hidden="true"
+        draggable={false}
+        className="w-5 h-5 object-contain shrink-0"
+      />
+      <Volume2 size={12} strokeWidth={2.5} className="text-ink shrink-0" />
+      <span className="whitespace-nowrap">
+        {showPrefix ? `Cantar: ${label}` : label}
+      </span>
+    </motion.button>
+  );
+};
+
+interface ReactionBarProps {
+  onSendReaction: (key: ReactionKey) => void;
+  isThrottled?: boolean;
+  currentBirdId?: BirdId;
+  onSendBirdCall?: () => void;
+  isBirdCallThrottled?: boolean;
+  armedThrowItem?: ThrowableItem | null;
+  onSelectThrowItem?: (item: ThrowableItem | null) => void;
+  isThrowThrottled?: boolean;
+  className?: string;
+}
+
+/** Barra compacta de reações rápidas + canto do pássaro + seletor de arremessáveis */
+export const ReactionBar: React.FC<ReactionBarProps> = ({
+  onSendReaction,
+  isThrottled = false,
+  currentBirdId,
+  onSendBirdCall,
+  isBirdCallThrottled = false,
+  armedThrowItem = null,
+  onSelectThrowItem,
+  isThrowThrottled = false,
+  className = '',
+}) => {
+  return (
+    <div className={['flex flex-col items-center gap-2', className].join(' ')}>
+      <div className="flex flex-wrap items-center justify-center gap-1.5">
+        {currentBirdId && onSendBirdCall && (
+          <BirdCallButton
+            birdId={currentBirdId}
+            onCall={onSendBirdCall}
+            disabled={isBirdCallThrottled}
+          />
+        )}
+
+        {REACTION_LIST.map((r) => (
+          <motion.button
+            key={r.key}
+            type="button"
+            whileTap={isThrottled ? {} : { y: 2, scale: 0.96 }}
+            disabled={isThrottled}
+            onClick={() => {
+              playPop();
+              onSendReaction(r.key);
+            }}
+            style={{
+              backgroundColor: r.bgColor,
+              color: r.textColor,
+            }}
+            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-btn border-2 border-ink shadow-hard-xs font-display font-extrabold text-[11px] tracking-wide transition-opacity cursor-pointer touch-manipulation disabled:opacity-55"
+          >
+            <ReactionIcon reactionKey={r.key} size={12} />
+            <span>{r.label}</span>
+          </motion.button>
+        ))}
+      </div>
+
+      {onSelectThrowItem && (
+        <ThrowablePicker
+          armedItem={armedThrowItem}
+          onSelectItem={onSelectThrowItem}
+          isThrottled={isThrowThrottled}
+        />
+      )}
     </div>
   );
 };

@@ -40,7 +40,7 @@ import {
   startSuddenDeathRound,
 } from '../../services/gameActions';
 import { supabase } from '../../lib/supabase';
-import type { ReactionKey } from '../../hooks/useRoomReactions';
+import type { ReactionKey, ThrowableItem } from '../../hooks/useRoomReactions';
 import type { Answer, Player, Room, Round } from '../../types/game';
 
 interface BirdsFlyingViewProps {
@@ -52,6 +52,12 @@ interface BirdsFlyingViewProps {
   onlineTokens: Set<string>;
   onSendReaction: (key: ReactionKey) => void;
   isReactionThrottled: boolean;
+  onSendBirdCall: () => void;
+  isBirdCallThrottled: boolean;
+  armedThrowItem: ThrowableItem | null;
+  onSelectThrowItem: (item: ThrowableItem | null) => void;
+  onThrowItem: (toPlayerId: string, item: ThrowableItem) => void;
+  isThrowThrottled: boolean;
   onLeaveRoom: () => Promise<void>;
   onRoomOptimisticUpdate: (patch: Partial<Room>) => void;
 }
@@ -92,6 +98,12 @@ export const BirdsFlyingView: React.FC<BirdsFlyingViewProps> = ({
   onlineTokens,
   onSendReaction,
   isReactionThrottled,
+  onSendBirdCall,
+  isBirdCallThrottled,
+  armedThrowItem,
+  onSelectThrowItem,
+  onThrowItem,
+  isThrowThrottled,
   onLeaveRoom,
   onRoomOptimisticUpdate,
 }) => {
@@ -663,27 +675,50 @@ export const BirdsFlyingView: React.FC<BirdsFlyingViewProps> = ({
                 )}
               </div>
 
-              {/* Penalizados na rodada */}
+              {/* Penalizados na rodada (botão rápido para zoar quem levou pássaro) */}
               {penalizedPlayers.length > 0 && (
                 <div className="flex flex-wrap items-center justify-center gap-1.5 pt-1">
                   {penalizedPlayers.map((p) => {
                     const delta = roundDeltas[p.id] ?? 0;
                     const ans = answerByPlayerId.get(p.id);
                     const isTimeout = !ans || ans.group_id === TIMEOUT_GROUP_ID;
+                    const isOther = p.id !== currentPlayer.id;
+                    const quickItem: ThrowableItem = armedThrowItem ?? 'tomato';
                     return (
-                      <span
+                      <button
                         key={p.id}
+                        type="button"
+                        disabled={!isOther || isThrowThrottled}
+                        onClick={() => isOther && onThrowItem(p.id, quickItem)}
+                        title={isOther ? `Tacar em ${p.name}` : undefined}
                         className={[
-                          'inline-flex items-center gap-1 px-2 py-0.5 rounded-full border border-ink text-[11px] font-display font-bold',
+                          'inline-flex items-center gap-1 px-2 py-0.5 rounded-full border border-ink text-[11px] font-display font-bold transition-transform',
                           delta >= 2
                             ? 'bg-rebel-coral-soft text-ink'
                             : 'bg-[#FEF5C3] text-ink',
+                          isOther
+                            ? 'cursor-crosshair hover:scale-105 active:scale-95'
+                            : 'cursor-default',
                         ].join(' ')}
                       >
                         <span className="max-w-[85px] truncate">{p.name}</span>
                         {isTimeout && <Clock size={10} className="text-rebel-coral" />}
                         <span className="text-rebel-coral font-extrabold">+{delta}</span>
-                      </span>
+                        {isOther && (
+                          <img
+                            src={
+                              quickItem === 'paper'
+                                ? '/art/paper-ball.webp'
+                                : quickItem === 'flower'
+                                ? '/art/flower.webp'
+                                : '/art/tomato.webp'
+                            }
+                            alt=""
+                            draggable={false}
+                            className="w-3.5 h-3.5 object-contain"
+                          />
+                        )}
+                      </button>
                     );
                   })}
                 </div>
@@ -725,10 +760,16 @@ export const BirdsFlyingView: React.FC<BirdsFlyingViewProps> = ({
         )}
       </AnimatePresence>
 
-      {/* Reações Rápidas ao Vivo */}
+      {/* Reações Rápidas + Canto + Arremessáveis ao Vivo */}
       <ReactionBar
         onSendReaction={onSendReaction}
         isThrottled={isReactionThrottled}
+        currentBirdId={currentPlayer.avatar_bird}
+        onSendBirdCall={onSendBirdCall}
+        isBirdCallThrottled={isBirdCallThrottled}
+        armedThrowItem={armedThrowItem}
+        onSelectThrowItem={onSelectThrowItem}
+        isThrowThrottled={isThrowThrottled}
         className="pt-1"
       />
     </div>
@@ -780,23 +821,32 @@ export const BirdsFlyingView: React.FC<BirdsFlyingViewProps> = ({
         {isDesktop ? (
           <div className="flex flex-1 gap-4 p-4 max-w-6xl w-full mx-auto items-center">
             <div className="flex flex-col gap-2 w-36 shrink-0 justify-center">
-              {leftPlayers.map((p) => (
-                <PlayerSeat
-                  key={p.id}
-                  ref={registerSeatRef(p.id)}
-                  player={{
-                    id: p.id,
-                    name: p.name,
-                    birdId: p.avatar_bird,
-                    birdCount: displayedPlayerBirds[p.id] ?? p.birds_count,
-                    isHost: p.player_token === room.host_token,
-                    isConnected: p.is_connected,
-                  }}
-                  isShaking={shakingIds.has(p.id)}
-                  isCurrentPlayer={p.id === currentPlayer.id}
-                  isOnline={p.id === currentPlayer.id || onlineTokens.has(p.player_token)}
-                />
-              ))}
+              {leftPlayers.map((p) => {
+                const canThrow = Boolean(armedThrowItem && p.id !== currentPlayer.id);
+                return (
+                  <PlayerSeat
+                    key={p.id}
+                    ref={registerSeatRef(p.id)}
+                    player={{
+                      id: p.id,
+                      name: p.name,
+                      birdId: p.avatar_bird,
+                      birdCount: displayedPlayerBirds[p.id] ?? p.birds_count,
+                      isHost: p.player_token === room.host_token,
+                      isConnected: p.is_connected,
+                    }}
+                    isShaking={shakingIds.has(p.id)}
+                    isCurrentPlayer={p.id === currentPlayer.id}
+                    isOnline={p.id === currentPlayer.id || onlineTokens.has(p.player_token)}
+                    isThrowTargetable={canThrow}
+                    onThrowTargetClick={
+                      canThrow && armedThrowItem
+                        ? () => onThrowItem(p.id, armedThrowItem)
+                        : undefined
+                    }
+                  />
+                );
+              })}
             </div>
 
             <div className="flex-1 flex flex-col items-center justify-center min-w-0">
@@ -804,23 +854,32 @@ export const BirdsFlyingView: React.FC<BirdsFlyingViewProps> = ({
             </div>
 
             <div className="flex flex-col gap-2 w-36 shrink-0 justify-center">
-              {rightPlayers.map((p) => (
-                <PlayerSeat
-                  key={p.id}
-                  ref={registerSeatRef(p.id)}
-                  player={{
-                    id: p.id,
-                    name: p.name,
-                    birdId: p.avatar_bird,
-                    birdCount: displayedPlayerBirds[p.id] ?? p.birds_count,
-                    isHost: p.player_token === room.host_token,
-                    isConnected: p.is_connected,
-                  }}
-                  isShaking={shakingIds.has(p.id)}
-                  isCurrentPlayer={p.id === currentPlayer.id}
-                  isOnline={p.id === currentPlayer.id || onlineTokens.has(p.player_token)}
-                />
-              ))}
+              {rightPlayers.map((p) => {
+                const canThrow = Boolean(armedThrowItem && p.id !== currentPlayer.id);
+                return (
+                  <PlayerSeat
+                    key={p.id}
+                    ref={registerSeatRef(p.id)}
+                    player={{
+                      id: p.id,
+                      name: p.name,
+                      birdId: p.avatar_bird,
+                      birdCount: displayedPlayerBirds[p.id] ?? p.birds_count,
+                      isHost: p.player_token === room.host_token,
+                      isConnected: p.is_connected,
+                    }}
+                    isShaking={shakingIds.has(p.id)}
+                    isCurrentPlayer={p.id === currentPlayer.id}
+                    isOnline={p.id === currentPlayer.id || onlineTokens.has(p.player_token)}
+                    isThrowTargetable={canThrow}
+                    onThrowTargetClick={
+                      canThrow && armedThrowItem
+                        ? () => onThrowItem(p.id, armedThrowItem)
+                        : undefined
+                    }
+                  />
+                );
+              })}
             </div>
           </div>
         ) : (
@@ -831,24 +890,33 @@ export const BirdsFlyingView: React.FC<BirdsFlyingViewProps> = ({
                 effectivePlayers.length <= 6 ? 'grid-cols-3' : 'grid-cols-4',
               ].join(' ')}
             >
-              {effectivePlayers.map((p) => (
-                <PlayerSeat
-                  key={p.id}
-                  ref={registerSeatRef(p.id)}
-                  player={{
-                    id: p.id,
-                    name: p.name,
-                    birdId: p.avatar_bird,
-                    birdCount: displayedPlayerBirds[p.id] ?? p.birds_count,
-                    isHost: p.player_token === room.host_token,
-                    isConnected: p.is_connected,
-                  }}
-                  compact
-                  isShaking={shakingIds.has(p.id)}
-                  isCurrentPlayer={p.id === currentPlayer.id}
-                  isOnline={p.id === currentPlayer.id || onlineTokens.has(p.player_token)}
-                />
-              ))}
+              {effectivePlayers.map((p) => {
+                const canThrow = Boolean(armedThrowItem && p.id !== currentPlayer.id);
+                return (
+                  <PlayerSeat
+                    key={p.id}
+                    ref={registerSeatRef(p.id)}
+                    player={{
+                      id: p.id,
+                      name: p.name,
+                      birdId: p.avatar_bird,
+                      birdCount: displayedPlayerBirds[p.id] ?? p.birds_count,
+                      isHost: p.player_token === room.host_token,
+                      isConnected: p.is_connected,
+                    }}
+                    compact
+                    isShaking={shakingIds.has(p.id)}
+                    isCurrentPlayer={p.id === currentPlayer.id}
+                    isOnline={p.id === currentPlayer.id || onlineTokens.has(p.player_token)}
+                    isThrowTargetable={canThrow}
+                    onThrowTargetClick={
+                      canThrow && armedThrowItem
+                        ? () => onThrowItem(p.id, armedThrowItem)
+                        : undefined
+                    }
+                  />
+                );
+              })}
             </div>
 
             {renderCenterContent()}
