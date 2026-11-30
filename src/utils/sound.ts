@@ -6,6 +6,41 @@ const SOUND_EVENT_NAME = 'segue-o-bando-sound-change';
 
 let sharedAudioCtx: AudioContext | null = null;
 let cachedMuted: boolean | null = null;
+let unlockListenersAttached = false;
+
+function unlockAudioContext(): void {
+  if (typeof window === 'undefined') return;
+  try {
+    if (!sharedAudioCtx) {
+      const Ctx =
+        window.AudioContext ||
+        (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+      if (!Ctx) return;
+      sharedAudioCtx = new Ctx();
+    }
+    if (sharedAudioCtx.state === 'suspended') {
+      sharedAudioCtx.resume().catch(() => {
+        // Ignora silenciosamente se o navegador exigir nova interação
+      });
+    }
+  } catch {
+    // ignore
+  }
+}
+
+function attachUnlockListenersOnce(): void {
+  if (typeof window === 'undefined' || unlockListenersAttached) return;
+  unlockListenersAttached = true;
+
+  const handleFirstGesture = () => {
+    unlockAudioContext();
+  };
+
+  window.addEventListener('pointerdown', handleFirstGesture, { once: true, passive: true });
+  window.addEventListener('keydown', handleFirstGesture, { once: true, passive: true });
+}
+
+attachUnlockListenersOnce();
 
 function getAudioContext(): AudioContext | null {
   if (typeof window === 'undefined') return null;

@@ -14,6 +14,7 @@ import { AnswerSlate } from './AnswerSlate';
 import { PlayerSeat } from './PlayerSeat';
 import { TactileCard } from '../ui/TactileCard';
 import { SoundToggle } from '../ui/SoundToggle';
+import { HowToPlayButton } from '../ui/HowToPlayModal';
 import { useRoundTimer } from '../../hooks/useRoundTimer';
 import { playCardFlip, playPop, playTick } from '../../utils/sound';
 import {
@@ -267,7 +268,7 @@ export const AnsweringView: React.FC<AnsweringViewProps> = ({
                   onClick={handleEndTimeEarly}
                   disabled={isEndingEarly || allAnswered}
                   title="Encerrar tempo e revelar respostas agora"
-                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-btn bg-surface hover:bg-nest/30 text-ink border-2 border-ink shadow-hard-xs active:translate-y-[2px] active:shadow-none font-display font-bold text-[11px] transition-all cursor-pointer disabled:opacity-45 disabled:pointer-events-none"
+                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-btn bg-surface hover:bg-nest/30 text-ink border-2 border-ink shadow-hard-xs active:translate-y-[2px] active:shadow-none font-display font-bold text-[11px] transition-all cursor-pointer touch-manipulation disabled:opacity-45 disabled:pointer-events-none"
                 >
                   {isEndingEarly ? (
                     <Loader2 size={12} className="animate-spin" />
@@ -310,6 +311,7 @@ export const AnsweringView: React.FC<AnsweringViewProps> = ({
               </>
             )}
 
+            <HowToPlayButton />
             <SoundToggle />
           </div>
         </div>
@@ -405,12 +407,13 @@ export const AnsweringView: React.FC<AnsweringViewProps> = ({
         /* ================================================================
            MESA MOBILE (< 768px): grade compacta no topo + Carta + Lousinha
            ================================================================ */
-        <div className="flex-1 flex flex-col gap-3 px-3 py-3 pb-6">
-          {/* Grade compacta dos jogadores no topo */}
+        <div className="flex-1 flex flex-col gap-2.5 px-2.5 py-2.5 pb-6">
+          {/* Grade compacta dos jogadores no topo (cabendo até 12 em 360px sem estourar) */}
           <div
             className={[
-              'grid gap-1.5',
+              'grid gap-1',
               players.length <= 6 ? 'grid-cols-3' : 'grid-cols-4',
+              players.length > 8 ? 'max-h-[30dvh] overflow-y-auto scrollbar-hide' : '',
             ].join(' ')}
           >
             {players.map((p) => (

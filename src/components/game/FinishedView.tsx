@@ -17,6 +17,7 @@ import {
 import { TactileButton } from '../ui/TactileButton';
 import { TactileCard } from '../ui/TactileCard';
 import { SoundToggle } from '../ui/SoundToggle';
+import { HowToPlayButton } from '../ui/HowToPlayModal';
 import { BirdAvatar } from '../birds/BirdAvatar';
 import { ReactionBar } from './ReactionBar';
 import { calculateMatchAwards, type AwardIconName } from '../../utils/awards';
@@ -225,7 +226,10 @@ export const FinishedView: React.FC<FinishedViewProps> = ({
               <span>Pódio Final • Sala {room.code}</span>
             </span>
           </div>
-          <SoundToggle />
+          <div className="flex items-center gap-1.5 shrink-0">
+            <HowToPlayButton />
+            <SoundToggle />
+          </div>
         </div>
       </header>
 
@@ -570,7 +574,7 @@ export const FinishedView: React.FC<FinishedViewProps> = ({
                 type="button"
                 onClick={handleGuestLeave}
                 disabled={isLeaving}
-                className="inline-flex items-center gap-1 px-3 py-1.5 rounded-btn bg-sand hover:bg-rebel-coral-soft text-ink-muted hover:text-rebel-coral border-2 border-ink font-display font-bold text-xs shrink-0 cursor-pointer transition-colors"
+                className="inline-flex items-center gap-1 px-3 py-1.5 rounded-btn bg-sand hover:bg-rebel-coral-soft text-ink-muted hover:text-rebel-coral border-2 border-ink font-display font-bold text-xs shrink-0 cursor-pointer touch-manipulation transition-colors"
               >
                 {isLeaving ? <Loader2 size={13} className="animate-spin" /> : <LogOut size={13} />}
                 <span>Sair da Sala</span>

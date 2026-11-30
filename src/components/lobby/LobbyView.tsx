@@ -17,6 +17,7 @@ import {
 import { TactileButton } from '../ui/TactileButton';
 import { TactileCard } from '../ui/TactileCard';
 import { SoundToggle } from '../ui/SoundToggle';
+import { HowToPlayButton } from '../ui/HowToPlayModal';
 import { BirdAvatar, BIRD_LIST, type BirdId } from '../birds/BirdAvatar';
 import { PlayerSeat } from '../game/PlayerSeat';
 import { supabase } from '../../lib/supabase';
@@ -267,6 +268,7 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
               )}
             </TactileButton>
 
+            <HowToPlayButton />
             <SoundToggle />
 
             <button
@@ -274,7 +276,7 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
               onClick={handleLeaveRoom}
               disabled={isLeaving}
               title="Sair da sala"
-              className="inline-flex items-center gap-1 px-2.5 py-2 rounded-btn bg-surface hover:bg-rebel-coral-soft text-ink-muted hover:text-rebel-coral border-2 border-ink shadow-hard-xs active:translate-y-[2px] active:shadow-none font-display font-bold text-xs transition-all cursor-pointer disabled:opacity-50"
+              className="inline-flex items-center gap-1 px-2.5 py-2 rounded-btn bg-surface hover:bg-rebel-coral-soft text-ink-muted hover:text-rebel-coral border-2 border-ink shadow-hard-xs active:translate-y-[2px] active:shadow-none font-display font-bold text-xs transition-all cursor-pointer touch-manipulation disabled:opacity-50"
             >
               {isLeaving ? <Loader2 size={14} className="animate-spin" /> : <LogOut size={14} />}
               <span className="hidden sm:inline">Sair</span>

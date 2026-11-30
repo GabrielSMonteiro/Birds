@@ -1,15 +1,19 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { motion } from 'framer-motion';
+import { motion, AnimatePresence } from 'framer-motion';
 import {
   AlertCircle,
   ArrowLeft,
   Feather,
   Loader2,
   Users,
+  Crown,
+  WifiOff,
 } from 'lucide-react';
 import { TactileButton } from '../components/ui/TactileButton';
 import { TactileCard } from '../components/ui/TactileCard';
+import { SoundToggle } from '../components/ui/SoundToggle';
+import { HowToPlayButton } from '../components/ui/HowToPlayModal';
 import { BirdAvatar, BIRD_LIST, type BirdId } from '../components/birds/BirdAvatar';
 import { LobbyView } from '../components/lobby/LobbyView';
 import { AnsweringView } from '../components/game/AnsweringView';
@@ -20,6 +24,8 @@ import { FloatingReactions } from '../components/game/ReactionBar';
 import { useRoomRealtime } from '../hooks/useRoomRealtime';
 import { useRoundRealtime } from '../hooks/useRoundRealtime';
 import { useRoomReactions } from '../hooks/useRoomReactions';
+import { claimHost } from '../services/gameActions';
+import { playPop } from '../utils/sound';
 import { supabase } from '../lib/supabase';
 import {
   getOrCreatePlayerToken,
@@ -109,6 +115,97 @@ export const RoomPage: React.FC = () => {
     playerName: currentPlayer?.name,
     avatarBird: currentPlayer?.avatar_bird,
   });
+
+  // Recuperação de Host offline (> 15s ausente no Presence)
+  const [hostOfflineLong, setHostOfflineLong] = useState(false);
+  const [isClaimingHost, setIsClaimingHost] = useState(false);
+  const [claimHostError, setClaimHostError] = useState<string | null>(null);
+
+  const isHostCurrentlyOnline = Boolean(room && onlineTokens.has(room.host_token));
+  const shouldWatchHostOffline = Boolean(
+    room &&
+      currentPlayer &&
+      players.length >= 2 &&
+      room.host_token !== currentPlayer.player_token &&
+      !isHostCurrentlyOnline
+  );
+
+  useEffect(() => {
+    if (!shouldWatchHostOffline) {
+      setHostOfflineLong(false);
+      setClaimHostError(null);
+      return;
+    }
+
+    const timerId = window.setTimeout(() => {
+      setHostOfflineLong(true);
+    }, 15000);
+
+    return () => {
+      window.clearTimeout(timerId);
+    };
+  }, [shouldWatchHostOffline, room?.host_token]);
+
+  const handleClaimHost = async () => {
+    if (!room || !currentPlayer || isClaimingHost) return;
+    setIsClaimingHost(true);
+    setClaimHostError(null);
+
+    const res = await claimHost(room.id, currentPlayer.player_token);
+    if (res.ok) {
+      playPop();
+      setHostOfflineLong(false);
+      handleRoomOptimisticUpdate({ host_token: currentPlayer.player_token });
+    } else {
+      setClaimHostError(res.error ?? 'Não foi possível assumir a liderança.');
+    }
+    setIsClaimingHost(false);
+  };
+
+  const hostOfflineBanner = (
+    <AnimatePresence>
+      {hostOfflineLong && shouldWatchHostOffline && (
+        <motion.div
+          initial={{ y: -48, opacity: 0 }}
+          animate={{ y: 0, opacity: 1 }}
+          exit={{ y: -48, opacity: 0 }}
+          className="sticky top-0 z-[45] w-full bg-[#FEF5C3] border-b-2 border-ink shadow-hard-xs px-3 py-2"
+        >
+          <div className="max-w-4xl mx-auto flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2 text-xs sm:text-sm font-display font-bold text-ink">
+              <WifiOff size={15} className="text-rebel-coral shrink-0" />
+              <span>O líder perdeu a conexão.</span>
+              {claimHostError && (
+                <span className="text-[11px] font-sans font-semibold text-rebel-coral">
+                  ({claimHostError})
+                </span>
+              )}
+            </div>
+
+            <TactileButton
+              variant="primary"
+              size="sm"
+              onClick={handleClaimHost}
+              disabled={isClaimingHost}
+              className="py-1.5 px-3 text-xs"
+            >
+              {isClaimingHost ? (
+                <>
+                  <Loader2 size={13} className="animate-spin" />
+                  Assumindo...
+                </>
+              ) : (
+                <>
+                  <Crown size={13} />
+                  Assumir liderança
+                </>
+              )}
+            </TactileButton>
+          </div>
+        </motion.div>
+      )}
+    </AnimatePresence>
+  );
 
   // Sincroniza flag de presença e detecta expulsão
   useEffect(() => {
@@ -351,39 +448,46 @@ export const RoomPage: React.FC = () => {
   if (currentPlayer) {
     if (room.status === 'LOBBY') {
       return (
-        <LobbyView
-          room={room}
-          players={players}
-          currentPlayer={currentPlayer}
-          onlineTokens={onlineTokens}
-          onStartLeave={() => {
-            isLeavingVoluntarilyRef.current = true;
-          }}
-          onLeaveSuccess={() => navigate('/', { replace: true })}
-          setRoomOptimistic={setRoomOptimistic}
-          setPlayersOptimistic={setPlayersOptimistic}
-        />
+        <>
+          {hostOfflineBanner}
+          <LobbyView
+            room={room}
+            players={players}
+            currentPlayer={currentPlayer}
+            onlineTokens={onlineTokens}
+            onStartLeave={() => {
+              isLeavingVoluntarilyRef.current = true;
+            }}
+            onLeaveSuccess={() => navigate('/', { replace: true })}
+            setRoomOptimistic={setRoomOptimistic}
+            setPlayersOptimistic={setPlayersOptimistic}
+          />
+        </>
       );
     }
 
     if (room.status === 'ANSWERING') {
       return (
-        <AnsweringView
-          room={room}
-          players={players}
-          currentPlayer={currentPlayer}
-          currentRound={currentRound}
-          answers={answers}
-          onlineTokens={onlineTokens}
-          onAnswerSaved={handleAnswerSaved}
-          onRoomOptimisticUpdate={handleRoomOptimisticUpdate}
-        />
+        <>
+          {hostOfflineBanner}
+          <AnsweringView
+            room={room}
+            players={players}
+            currentPlayer={currentPlayer}
+            currentRound={currentRound}
+            answers={answers}
+            onlineTokens={onlineTokens}
+            onAnswerSaved={handleAnswerSaved}
+            onRoomOptimisticUpdate={handleRoomOptimisticUpdate}
+          />
+        </>
       );
     }
 
     if (room.status === 'GROUPING') {
       return (
         <>
+          {hostOfflineBanner}
           <GroupingView
             room={room}
             players={players}
@@ -403,6 +507,7 @@ export const RoomPage: React.FC = () => {
     if (room.status === 'BIRDS_FLYING') {
       return (
         <>
+          {hostOfflineBanner}
           <BirdsFlyingView
             room={room}
             players={players}
@@ -421,6 +526,7 @@ export const RoomPage: React.FC = () => {
 
     return (
       <>
+        {hostOfflineBanner}
         <FinishedView
           room={room}
           players={players}
@@ -498,20 +604,24 @@ export const RoomPage: React.FC = () => {
         animate={{ opacity: 1, y: 0 }}
         className="w-full max-w-md space-y-4"
       >
-        <div className="flex items-center justify-between">
+        <div className="flex items-center justify-between gap-2">
           <button
             type="button"
             onClick={() => navigate('/')}
-            className="inline-flex items-center gap-1.5 text-xs font-display font-bold text-ink-muted hover:text-ink transition-colors cursor-pointer"
+            className="inline-flex items-center gap-1.5 text-xs font-display font-bold text-ink-muted hover:text-ink transition-colors cursor-pointer touch-manipulation"
           >
             <ArrowLeft size={14} />
             Voltar à Home
           </button>
 
-          <span className="inline-flex items-center gap-1.5 px-3 py-1 bg-surface border-2 border-ink rounded-full shadow-hard-xs text-xs font-display font-bold text-ink">
-            <Users size={13} />
-            {players.length} / {room.max_players} no bando
-          </span>
+          <div className="flex items-center gap-1.5">
+            <span className="inline-flex items-center gap-1.5 px-3 py-1 bg-surface border-2 border-ink rounded-full shadow-hard-xs text-xs font-display font-bold text-ink">
+              <Users size={13} />
+              {players.length} / {room.max_players} no bando
+            </span>
+            <HowToPlayButton />
+            <SoundToggle />
+          </div>
         </div>
 
         <TactileCard className="p-5 sm:p-6 space-y-4" size="lg">
@@ -586,7 +696,7 @@ export const RoomPage: React.FC = () => {
                         if (joinError) setJoinError(null);
                       }}
                       className={[
-                        'relative flex flex-col items-center gap-0.5 p-1.5 rounded-btn border-2 transition-all',
+                        'relative flex flex-col items-center gap-0.5 p-1.5 rounded-btn border-2 transition-all touch-manipulation',
                         isTaken
                           ? 'bg-sand/50 border-ink/20 opacity-45 cursor-not-allowed'
                           : isSelected

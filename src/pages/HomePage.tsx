@@ -12,6 +12,8 @@ import {
 } from 'lucide-react';
 import { TactileButton } from '../components/ui/TactileButton';
 import { TactileCard } from '../components/ui/TactileCard';
+import { SoundToggle } from '../components/ui/SoundToggle';
+import { HowToPlayButton } from '../components/ui/HowToPlayModal';
 import { BirdAvatar, BIRD_LIST, type BirdId } from '../components/birds/BirdAvatar';
 import { supabase, isSupabaseConfigured, supabaseConfigError } from '../lib/supabase';
 import {
@@ -214,7 +216,13 @@ export const HomePage: React.FC = () => {
   };
 
   return (
-    <div className="min-h-[100dvh] flex flex-col items-center justify-center px-4 py-8 gap-6">
+    <div className="relative min-h-[100dvh] flex flex-col items-center justify-center px-4 py-12 gap-6 overflow-x-hidden">
+      {/* Barra discreta no canto superior direito: Como Jogar + Som */}
+      <div className="fixed top-3 right-3 z-30 flex items-center gap-1.5">
+        <HowToPlayButton />
+        <SoundToggle />
+      </div>
+
       {/* Logo ilustrada */}
       <motion.div
         initial={{ y: -16, opacity: 0 }}
@@ -297,7 +305,7 @@ export const HomePage: React.FC = () => {
                   onClick={() => setSelectedBird(bird.id)}
                   title={bird.name}
                   className={[
-                    'flex flex-col items-center gap-0.5 p-1 rounded-btn border-2 transition-all cursor-pointer',
+                    'flex flex-col items-center gap-0.5 p-1 rounded-btn border-2 transition-all cursor-pointer touch-manipulation',
                     isSelected
                       ? 'border-ink bg-nest/25 shadow-hard-xs'
                       : 'border-transparent hover:border-ink/40 bg-sand/50',

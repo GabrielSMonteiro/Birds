@@ -15,6 +15,7 @@ import {
 import { TactileButton } from '../ui/TactileButton';
 import { TactileCard } from '../ui/TactileCard';
 import { SoundToggle } from '../ui/SoundToggle';
+import { HowToPlayButton } from '../ui/HowToPlayModal';
 import { BirdAvatar } from '../birds/BirdAvatar';
 import { ReactionBar } from './ReactionBar';
 import {
@@ -288,13 +289,14 @@ export const GroupingView: React.FC<GroupingViewProps> = ({
                 type="button"
                 onClick={handleReapplyAuto}
                 disabled={isMutatingGroup || isConfirming}
-                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-btn bg-sand hover:bg-nest/30 text-ink border-2 border-ink shadow-hard-xs active:translate-y-[2px] active:shadow-none font-display font-bold text-[11px] transition-all cursor-pointer disabled:opacity-50"
+                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-btn bg-sand hover:bg-nest/30 text-ink border-2 border-ink shadow-hard-xs active:translate-y-[2px] active:shadow-none font-display font-bold text-[11px] transition-all cursor-pointer touch-manipulation disabled:opacity-50"
               >
                 <RotateCcw size={12} />
                 <span className="hidden sm:inline">Reagrupar automático</span>
                 <span className="sm:hidden">Auto</span>
               </button>
             )}
+            <HowToPlayButton />
             <SoundToggle />
           </div>
         </div>
@@ -397,7 +399,7 @@ export const GroupingView: React.FC<GroupingViewProps> = ({
                       }
                     }}
                     className={[
-                      'h-full rounded-card border-2 shadow-hard-lg p-4 flex flex-col gap-3 transition-all',
+                      'h-full rounded-card border-2 shadow-hard-lg p-4 flex flex-col gap-3 transition-all touch-manipulation',
                       theme.cardBg,
                       isSelected
                         ? 'border-sky ring-4 ring-sky/40 scale-[1.01]'
@@ -429,7 +431,7 @@ export const GroupingView: React.FC<GroupingViewProps> = ({
                           }}
                           disabled={isMutatingGroup || isConfirming}
                           className={[
-                            'inline-flex items-center gap-1 px-2.5 py-1 rounded-btn border-2 border-ink font-display font-bold text-[11px] transition-all shrink-0 cursor-pointer',
+                            'inline-flex items-center gap-1 px-2.5 py-1 rounded-btn border-2 border-ink font-display font-bold text-[11px] transition-all shrink-0 cursor-pointer touch-manipulation',
                             isSelected
                               ? 'bg-sky text-white shadow-none'
                               : isMergeCandidate
@@ -479,7 +481,7 @@ export const GroupingView: React.FC<GroupingViewProps> = ({
                               onClick={(e) => handleSplitAnswer(e, answer.id)}
                               disabled={isMutatingGroup || isConfirming}
                               title="Separar esta resposta em outro galho"
-                              className="inline-flex items-center gap-1 px-2 py-1 rounded-btn bg-sand hover:bg-rebel-coral-soft text-ink-muted hover:text-rebel-coral border border-ink/50 hover:border-ink text-[10px] font-display font-bold transition-colors shrink-0 cursor-pointer"
+                              className="inline-flex items-center gap-1 px-2 py-1 rounded-btn bg-sand hover:bg-rebel-coral-soft text-ink-muted hover:text-rebel-coral border border-ink/50 hover:border-ink text-[10px] font-display font-bold transition-colors shrink-0 cursor-pointer touch-manipulation"
                             >
                               <Unlink size={11} />
                               <span className="hidden sm:inline">Separar</span>

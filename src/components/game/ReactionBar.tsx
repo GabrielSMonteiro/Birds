@@ -68,7 +68,7 @@ export const ReactionBar: React.FC<ReactionBarProps> = ({
             backgroundColor: r.bgColor,
             color: r.textColor,
           }}
-          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-btn border-2 border-ink shadow-hard-xs font-display font-extrabold text-[11px] tracking-wide transition-opacity cursor-pointer disabled:opacity-55"
+          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-btn border-2 border-ink shadow-hard-xs font-display font-extrabold text-[11px] tracking-wide transition-opacity cursor-pointer touch-manipulation disabled:opacity-55"
         >
           <ReactionIcon reactionKey={r.key} size={12} />
           <span>{r.label}</span>

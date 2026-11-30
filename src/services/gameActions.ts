@@ -516,6 +516,32 @@ export async function fetchMatchHistory(
 }
 
 /**
+ * Permite a um jogador online assumir a liderança da sala caso o Host atual tenha ficado offline.
+ */
+export async function claimHost(
+  roomId: string,
+  newHostToken: string
+): Promise<{ ok: boolean; error?: string }> {
+  try {
+    const supabase = getSupabaseClient();
+    const { error } = await supabase
+      .from('rooms')
+      .update({ host_token: newHostToken })
+      .eq('id', roomId);
+
+    if (error) {
+      return { ok: false, error: `Erro ao assumir liderança: ${error.message}` };
+    }
+    return { ok: true };
+  } catch (err) {
+    return {
+      ok: false,
+      error: err instanceof Error ? err.message : 'Erro inesperado ao assumir liderança.',
+    };
+  }
+}
+
+/**
  * Retorna a sala para o Lobby reiniciando o contador de rodadas.
  */
 export async function returnToLobby(roomId: string): Promise<void> {

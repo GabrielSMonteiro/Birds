@@ -53,7 +53,7 @@ export const TactileButton: React.FC<TactileButtonProps> = ({
         'border-2 border-ink rounded-btn shadow-hard',
         'transition-colors duration-100',
         'disabled:opacity-50 disabled:pointer-events-none',
-        'select-none cursor-pointer',
+        'select-none cursor-pointer touch-manipulation',
         variantClasses[variant],
         sizeClasses[size],
         fullWidth ? 'w-full' : '',

@@ -27,6 +27,7 @@ export const AnswerSlate: React.FC<AnswerSlateProps> = ({
   resetKey,
 }) => {
   const [text, setText] = useState('');
+  const slateContainerRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const isLocked = lockedAnswer !== null;
 
@@ -63,8 +64,15 @@ export const AnswerSlate: React.FC<AnswerSlateProps> = ({
     }
   };
 
+  const handleFocus = () => {
+    // Em celulares, garante que a lousinha e o botão "Travar Resposta" fiquem visíveis acima do teclado virtual
+    window.setTimeout(() => {
+      slateContainerRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }, 180);
+  };
+
   return (
-    <div className="w-full max-w-md mx-auto">
+    <div ref={slateContainerRef} className="w-full max-w-md mx-auto">
       {/* Frame da lousinha */}
       <div
         className={`relative bg-surface border-2 border-ink rounded-card shadow-hard-lg overflow-hidden transition-all duration-200 ${
@@ -113,11 +121,12 @@ export const AnswerSlate: React.FC<AnswerSlateProps> = ({
                 value={text}
                 onChange={(e) => setText(e.target.value.slice(0, 40))}
                 onKeyDown={handleKeyDown}
+                onFocus={handleFocus}
                 disabled={disabled || timeUp || isSubmitting}
                 placeholder={timeUp ? 'Tempo esgotado!' : 'Escreva sua resposta aqui...'}
                 className={[
                   'w-full font-hand text-2xl sm:text-[26px] text-ink bg-transparent outline-none',
-                  'placeholder:text-ink-muted placeholder:text-lg placeholder:font-sans',
+                  'placeholder:text-ink-muted placeholder:text-base placeholder:font-sans',
                   'disabled:opacity-50',
                 ].join(' ')}
                 autoComplete="off"

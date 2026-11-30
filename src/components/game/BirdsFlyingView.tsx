@@ -15,6 +15,7 @@ import {
 import { TactileButton } from '../ui/TactileButton';
 import { TactileCard } from '../ui/TactileCard';
 import { SoundToggle } from '../ui/SoundToggle';
+import { HowToPlayButton } from '../ui/HowToPlayModal';
 import { CentralNest } from './CentralNest';
 import { PlayerSeat } from './PlayerSeat';
 import { BirdFlightOverlay, type FlightSpec } from './BirdFlightOverlay';
@@ -521,7 +522,7 @@ export const BirdsFlyingView: React.FC<BirdsFlyingViewProps> = ({
               <button
                 type="button"
                 onClick={handleSkipAnimation}
-                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-btn bg-sand hover:bg-nest/30 text-ink border-2 border-ink shadow-hard-xs font-display font-bold text-[11px] cursor-pointer transition-colors"
+                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-btn bg-sand hover:bg-nest/30 text-ink border-2 border-ink shadow-hard-xs font-display font-bold text-[11px] cursor-pointer touch-manipulation transition-colors"
               >
                 <SkipForward size={12} />
                 <span>Pular animação</span>
@@ -529,7 +530,10 @@ export const BirdsFlyingView: React.FC<BirdsFlyingViewProps> = ({
             )}
           </div>
 
-          <SoundToggle />
+          <div className="flex items-center gap-1.5 shrink-0">
+            <HowToPlayButton />
+            <SoundToggle />
+          </div>
         </div>
       </header>
 
