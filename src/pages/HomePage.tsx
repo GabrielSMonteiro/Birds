@@ -14,6 +14,7 @@ import { TactileButton } from '../components/ui/TactileButton';
 import { TactileCard } from '../components/ui/TactileCard';
 import { SoundToggle } from '../components/ui/SoundToggle';
 import { HowToPlayButton } from '../components/ui/HowToPlayModal';
+import { ThemeToggle } from '../components/ui/ThemeToggle';
 import { BirdAvatar, BIRD_LIST, type BirdId } from '../components/birds/BirdAvatar';
 import { supabase, isSupabaseConfigured, supabaseConfigError } from '../lib/supabase';
 import {
@@ -217,26 +218,30 @@ export const HomePage: React.FC = () => {
 
   return (
     <div className="relative min-h-[100dvh] flex flex-col items-center justify-center px-4 py-12 gap-6 overflow-x-hidden">
-      {/* Barra discreta no canto superior direito: Como Jogar + Som */}
+      {/* Barra discreta no canto superior direito: Tema + Como Jogar + Som */}
       <div className="fixed top-3 right-3 z-30 flex items-center gap-1.5">
+        <ThemeToggle />
         <HowToPlayButton />
         <SoundToggle />
       </div>
 
-      {/* Logo ilustrada */}
+      {/* Logo ilustrada com Bem-te-vi em aquarela pousado no título */}
       <motion.div
         initial={{ y: -16, opacity: 0 }}
         animate={{ y: 0, opacity: 1 }}
         transition={{ type: 'spring', stiffness: 220, damping: 22 }}
-        className="flex flex-col items-center gap-3 pt-4"
+        className="flex flex-col items-center gap-3 pt-6"
       >
         <div className="relative inline-block text-center">
-          <div className="absolute -top-9 right-1 sm:right-0 pointer-events-none z-10 rotate-6">
-            <BirdAvatar birdId="tucano" size="sm" />
-          </div>
+          <img
+            src="/art/bem-te-vi.webp"
+            alt="Bem-te-vi pousado no título"
+            draggable={false}
+            className="absolute -top-12 -right-2 sm:-right-4 w-16 h-16 sm:w-[72px] sm:h-[72px] object-contain pointer-events-none z-10 rotate-6 drop-shadow-[0_4px_6px_rgba(90,74,66,0.2)]"
+          />
           <h1 className="font-display font-extrabold text-5xl sm:text-6xl text-ink tracking-tight leading-none">
             Segue o{' '}
-            <span className="relative inline-block text-nest drop-shadow-[0_2px_0_#262322]">
+            <span className="relative inline-block text-nest drop-shadow-[0_2px_0_#5A4A42]">
               Bando
             </span>
           </h1>

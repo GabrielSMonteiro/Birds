@@ -18,6 +18,7 @@ import { TactileCard } from '../ui/TactileCard';
 import { SoundToggle } from '../ui/SoundToggle';
 import { HowToPlayButton } from '../ui/HowToPlayModal';
 import { LeaveRoomButton } from '../ui/LeaveRoomButton';
+import { ThemeToggle } from '../ui/ThemeToggle';
 import { BirdAvatar } from '../birds/BirdAvatar';
 import { ReactionBar } from './ReactionBar';
 import { calculateMatchAwards, type AwardIconName } from '../../utils/awards';
@@ -56,7 +57,7 @@ const GoldenCrownSVG: React.FC<{ className?: string }> = ({ className = '' }) =>
     <path
       d="M 3 20 L 6 6 L 12 14 L 18 3 L 24 14 L 30 6 L 33 20 Z"
       fill="#EAB308"
-      stroke="#262322"
+      stroke="#5A4A42"
       strokeWidth="2.4"
       strokeLinejoin="round"
     />
@@ -67,7 +68,7 @@ const GoldenCrownSVG: React.FC<{ className?: string }> = ({ className = '' }) =>
       height="4"
       rx="1.5"
       fill="#EAB308"
-      stroke="#262322"
+      stroke="#5A4A42"
       strokeWidth="2"
     />
   </svg>
@@ -215,6 +216,7 @@ export const FinishedView: React.FC<FinishedViewProps> = ({
             </span>
           </div>
           <div className="flex items-center gap-1.5 shrink-0">
+            <ThemeToggle />
             <HowToPlayButton />
             <SoundToggle />
             <LeaveRoomButton onConfirmLeave={onLeaveRoom} requireConfirm />

@@ -16,6 +16,7 @@ import { TactileCard } from '../ui/TactileCard';
 import { SoundToggle } from '../ui/SoundToggle';
 import { HowToPlayButton } from '../ui/HowToPlayModal';
 import { LeaveRoomButton } from '../ui/LeaveRoomButton';
+import { ThemeToggle } from '../ui/ThemeToggle';
 import { useRoundTimer } from '../../hooks/useRoundTimer';
 import { playCardFlip, playPop, playTick } from '../../utils/sound';
 import {
@@ -314,6 +315,7 @@ export const AnsweringView: React.FC<AnsweringViewProps> = ({
               </>
             )}
 
+            <ThemeToggle />
             <HowToPlayButton />
             <SoundToggle />
             <LeaveRoomButton onConfirmLeave={onLeaveRoom} requireConfirm />

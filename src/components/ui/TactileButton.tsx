@@ -43,14 +43,14 @@ export const TactileButton: React.FC<TactileButtonProps> = ({
   return (
     <motion.button
       type={type}
-      whileTap={disabled ? {} : { y: 3, boxShadow: '0 1px 0 #262322' }}
+      whileTap={disabled ? {} : { y: 3, boxShadow: '0 1px 0 var(--theme-shadow)' }}
       transition={{ duration: 0.07 }}
       onClick={onClick}
       disabled={disabled}
       title={title}
       className={[
         'inline-flex items-center justify-center font-display font-bold',
-        'border-2 border-ink rounded-btn shadow-hard',
+        'border-[1.5px] border-sepia rounded-btn shadow-hard',
         'transition-colors duration-100',
         'disabled:opacity-50 disabled:pointer-events-none',
         'select-none cursor-pointer touch-manipulation',

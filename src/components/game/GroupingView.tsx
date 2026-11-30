@@ -18,6 +18,7 @@ import { TactileCard } from '../ui/TactileCard';
 import { SoundToggle } from '../ui/SoundToggle';
 import { HowToPlayButton } from '../ui/HowToPlayModal';
 import { LeaveRoomButton } from '../ui/LeaveRoomButton';
+import { ThemeToggle } from '../ui/ThemeToggle';
 import { BirdAvatar } from '../birds/BirdAvatar';
 import { ReactionBar } from './ReactionBar';
 import {
@@ -307,6 +308,7 @@ export const GroupingView: React.FC<GroupingViewProps> = ({
                 <span className="sm:hidden">Auto</span>
               </button>
             )}
+            <ThemeToggle />
             <HowToPlayButton />
             <SoundToggle />
             <LeaveRoomButton onConfirmLeave={onLeaveRoom} requireConfirm />

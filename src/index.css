@@ -3,42 +3,57 @@
 @tailwind utilities;
 
 /* =========================================================
-   BASE — tokens do DESIGN.md implementados em CSS
+   TEMAS DE PAPELARIA ARTESANAL (Azul Céu / Rosa Chá)
    ========================================================= */
 @layer base {
-  :root {
-    --bg-paper:          #FAF5E9;
-    --bg-surface:        #FFFDF8;
-    --bg-sand:           #EFE6D0;
-    --ink-primary:       #262322;
-    --ink-muted:         #635C56;
-    --flow-green:        #2E8B57;
-    --flow-green-soft:   #DCF2E4;
-    --rebel-coral:       #E05A47;
-    --rebel-coral-soft:  #FCE2DE;
-    --nest-ochre:        #EAB308;
-    --sky-blue:          #4A8FE7;
+  :root,
+  :root[data-theme='blue'] {
+    --theme-bg: #F4F9FD;
+    --theme-stripe: rgba(167, 211, 240, 0.28);
+    --theme-shadow: #C3DDF0;
+    --theme-soft: #E5F2FB;
+    --bg-surface: #FFFDF9;
+    --ink-primary: #3A2F2A;
+    --ink-border: #5A4A42;
+    --ink-muted: #786860;
+    --flow-green: #2E8B57;
+    --flow-green-soft: #DCF2E4;
+    --rebel-coral: #E05A47;
+    --rebel-coral-soft: #FCE2DE;
+    --nest-ochre: #EAB308;
+    --sky-blue: #4A8FE7;
+  }
+
+  :root[data-theme='pink'] {
+    --theme-bg: #FDF4F7;
+    --theme-stripe: rgba(243, 183, 201, 0.28);
+    --theme-shadow: #EBC4D1;
+    --theme-soft: #FCE9EF;
   }
 
   html {
-    /* Usa dvh para mobile: evita que o teclado quebre o layout */
     min-height: 100dvh;
   }
 
   body {
     font-family: 'Plus Jakarta Sans', sans-serif;
     font-weight: 500;
-    background-color: var(--bg-paper);
     color: var(--ink-primary);
     min-height: 100dvh;
-    /* Textura sutil de granulação para sensação de papel */
-    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='300' height='300'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.75' numOctaves='4' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='300' height='300' filter='url(%23noise)' opacity='0.035'/%3E%3C/svg%3E");
+    background-color: var(--theme-bg);
+    /* Papel quadriculado gingham pastel (44px x 44px) + textura sutil de papel */
+    background-image:
+      linear-gradient(90deg, var(--theme-stripe) 50%, transparent 50%),
+      linear-gradient(0deg, var(--theme-stripe) 50%, transparent 50%),
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='260' height='260'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='260' height='260' filter='url(%23noise)' opacity='0.03'/%3E%3C/svg%3E");
+    background-size: 44px 44px, 44px 44px, 260px 260px;
+    background-attachment: fixed;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
     overflow-x: hidden;
+    transition: background-color 220ms ease;
   }
 
-  /* Seleção de texto temática */
   ::selection {
     background-color: var(--nest-ochre);
     color: var(--ink-primary);
@@ -46,86 +61,91 @@
 }
 
 /* =========================================================
-   UTILITÁRIOS TÁTEIS — componentes físicos do jogo
-   ========================================================= */
-@layer components {
-  /* Botão primário — Ocre */
-  .btn-primary {
-    @apply inline-flex items-center justify-center gap-2
-           bg-nest text-ink font-display font-bold
-           border-2 border-ink rounded-btn
-           shadow-hard transition-all duration-75
-           active:translate-y-[3px] active:shadow-hard-press
-           disabled:opacity-50 disabled:pointer-events-none;
-  }
-
-  /* Botão secundário — Branco Quente */
-  .btn-secondary {
-    @apply inline-flex items-center justify-center gap-2
-           bg-surface text-ink font-display font-semibold
-           border-2 border-ink rounded-btn
-           shadow-hard transition-all duration-75
-           active:translate-y-[3px] active:shadow-hard-press
-           disabled:opacity-50 disabled:pointer-events-none;
-  }
-
-  /* Botão success — Verde */
-  .btn-success {
-    @apply inline-flex items-center justify-center gap-2
-           bg-flow-green text-white font-display font-bold
-           border-2 border-ink rounded-btn
-           shadow-hard transition-all duration-75
-           active:translate-y-[3px] active:shadow-hard-press
-           disabled:opacity-50 disabled:pointer-events-none;
-  }
-
-  /* Botão danger — Coral */
-  .btn-danger {
-    @apply inline-flex items-center justify-center gap-2
-           bg-rebel-coral text-white font-display font-bold
-           border-2 border-ink rounded-btn
-           shadow-hard transition-all duration-75
-           active:translate-y-[3px] active:shadow-hard-press
-           disabled:opacity-50 disabled:pointer-events-none;
-  }
-
-  /* Card tátil — base para cartas e modais */
-  .card {
-    @apply bg-surface border-2 border-ink rounded-card shadow-hard-lg;
-  }
-
-  /* Card pequeno — avatares e badges de jogador */
-  .card-sm {
-    @apply bg-surface border-2 border-ink rounded-btn shadow-hard;
-  }
-
-  /* Badge de categoria estilo carimbo */
-  .stamp-badge {
-    @apply inline-flex items-center gap-1.5 px-2.5 py-1
-           bg-sky text-white text-xs font-display font-bold
-           border border-ink rounded-full;
-  }
-
-  /* Label de placar em coral */
-  .bird-count-badge {
-    @apply flex items-center justify-center min-w-[20px] h-5
-           bg-rebel-coral text-white text-xs font-display font-bold
-           border border-ink rounded-full px-1
-           shadow-hard-xs;
-  }
-}
-
-/* =========================================================
-   UTILITÁRIOS EXTRAS
+   SUAVIZAÇÃO GLOBAL DE BORDAS SÉPIA E FUNDO TRANSPARENTE
    ========================================================= */
 @layer utilities {
+  /* Mantém o quadriculado pastel visível atrás das telas com bg-paper */
+  .bg-paper {
+    background-color: transparent !important;
+  }
+
+  /* Bordas em marrom-sépia quente (#5A4A42) em vez de preto pesado */
+  .border-ink {
+    border-color: var(--ink-border);
+  }
+
   .font-display { font-family: 'Bricolage Grotesque', sans-serif; }
   .font-hand    { font-family: 'Patrick Hand', cursive; }
 
-  /* Esconde scrollbar mas mantém scroll */
   .scrollbar-hide {
     -ms-overflow-style: none;
     scrollbar-width: none;
   }
   .scrollbar-hide::-webkit-scrollbar { display: none; }
+}
+
+/* =========================================================
+   AVES VOANDO AO FUNDO (GPU PURE CSS KEYFRAMES)
+   ========================================================= */
+.ambient-bird-track {
+  position: fixed;
+  left: 0;
+  will-change: transform;
+}
+
+.ambient-fly-ltr {
+  animation-name: ambient-glide-ltr;
+  animation-timing-function: linear;
+  animation-iteration-count: infinite;
+}
+
+.ambient-fly-rtl {
+  animation-name: ambient-glide-rtl;
+  animation-timing-function: linear;
+  animation-iteration-count: infinite;
+}
+
+.ambient-bird-bob {
+  animation-name: ambient-sin-bob;
+  animation-timing-function: ease-in-out;
+  animation-iteration-count: infinite;
+  will-change: transform;
+}
+
+@keyframes ambient-glide-ltr {
+  0% {
+    transform: translate3d(-12vw, 0, 0);
+  }
+  100% {
+    transform: translate3d(112vw, 0, 0);
+  }
+}
+
+@keyframes ambient-glide-rtl {
+  0% {
+    transform: translate3d(112vw, 0, 0);
+  }
+  100% {
+    transform: translate3d(-12vw, 0, 0);
+  }
+}
+
+@keyframes ambient-sin-bob {
+  0%, 100% {
+    transform: translate3d(0, 0px, 0) rotate(-3deg);
+  }
+  50% {
+    transform: translate3d(0, -14px, 0) rotate(3deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ambient-fly-ltr,
+  .ambient-fly-rtl,
+  .ambient-bird-bob {
+    animation: none !important;
+  }
+  .ambient-bird-track {
+    display: none;
+  }
 }

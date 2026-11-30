@@ -161,7 +161,7 @@ export const BirdFlightOverlay: React.FC<BirdFlightOverlayProps> = ({
             }}
             onAnimationComplete={() => handleLand(flight)}
           >
-            <FlyingBird flipX={flight.flipX} size={48} />
+            <FlyingBird flipX={flight.flipX} size={58} variant="gold" />
           </motion.div>
         ))}
       </AnimatePresence>
@@ -175,10 +175,10 @@ export const BirdFlightOverlay: React.FC<BirdFlightOverlayProps> = ({
             className="pointer-events-none"
           >
             {[
-              { dx: -26, dy: -20, rot: -35, fill: '#E05A47' },
-              { dx: 24, dy: -24, rot: 40, fill: '#EAB308' },
-              { dx: -18, dy: 22, rot: -55, fill: '#A07850' },
-              { dx: 22, dy: 18, rot: 50, fill: '#FFFDF8' },
+              { dx: -26, dy: -20, rot: -35, fill: '#F3B7C9' },
+              { dx: 24, dy: -24, rot: 40, fill: '#F5C86B' },
+              { dx: -18, dy: 22, rot: -55, fill: '#A7D3F0' },
+              { dx: 22, dy: 18, rot: 50, fill: '#FFFDF9' },
             ].map((p, idx) => (
               <motion.svg
                 key={idx}
@@ -193,7 +193,7 @@ export const BirdFlightOverlay: React.FC<BirdFlightOverlayProps> = ({
                 <path
                   d="M 6 2 Q 10 8 8 15 Q 6 18 6 19 Q 6 18 4 15 Q 2 8 6 2 Z"
                   fill={p.fill}
-                  stroke="#262322"
+                  stroke="#5A4A42"
                   strokeWidth="1"
                 />
               </motion.svg>

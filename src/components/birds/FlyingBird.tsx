@@ -2,76 +2,44 @@ import React from 'react';
 import { motion } from 'framer-motion';
 
 interface FlyingBirdProps {
-  flipX?: boolean;    // vira o pássaro para a esquerda
-  size?: number;      // tamanho em px (default 48)
+  flipX?: boolean;
+  size?: number;
+  variant?: 'gold' | 'blue';
   className?: string;
 }
 
-/** Passarinho travesso voando de perfil com asas batendo */
+/** Ilustração em aquarela do pássaro voando com leve oscilação de batida de asa */
 export const FlyingBird: React.FC<FlyingBirdProps> = ({
   flipX = false,
-  size = 48,
+  size = 56,
+  variant = 'gold',
   className = '',
 }) => {
+  const src = variant === 'blue' ? '/art/fly-blue.webp' : '/art/fly-gold.webp';
+
   return (
-    <svg
-      viewBox="0 0 80 56"
-      width={size}
-      height={size * 0.7}
-      style={{ transform: flipX ? 'scaleX(-1)' : undefined, overflow: 'visible' }}
-      className={className}
-      aria-hidden
+    <motion.div
+      animate={{
+        y: [0, -5, 0],
+        rotate: flipX ? [4, -5, 4] : [-4, 5, -4],
+        scaleY: [1, 0.92, 1],
+      }}
+      transition={{
+        duration: 0.28,
+        repeat: Infinity,
+        ease: 'easeInOut',
+      }}
+      style={{ width: size, height: size }}
+      className={`inline-flex items-center justify-center pointer-events-none select-none ${className}`}
+      aria-hidden="true"
     >
-      {/* Corpo do passarinho */}
-      <ellipse cx="40" cy="36" rx="18" ry="10" fill="#7C7CA0" />
-      {/* Papo/barriga clara */}
-      <ellipse cx="38" cy="40" rx="10" ry="6" fill="#E4E2EB" />
-
-      {/* Cabeça */}
-      <circle cx="54" cy="28" r="10" fill="#7C7CA0" />
-
-      {/* Bico */}
-      <path d="M 62 28 L 74 26 L 72 32 L 62 32 Z" fill="#D4C5A9" stroke="#262322" strokeWidth="1.5" />
-
-      {/* Olho */}
-      <circle cx="58" cy="26" r="3" fill="#262322" />
-      <circle cx="59" cy="25" r="1.2" fill="white" />
-
-      {/* Cauda */}
-      <path d="M 22 36 L 10 28 L 12 38 L 10 46 L 22 42 Z" fill="#6A6A90" stroke="#262322" strokeWidth="1.5" />
-
-      {/* Asa superior (animada) */}
-      <motion.path
-        d="M 32 32 Q 36 12 54 20 Q 44 24 38 32 Z"
-        fill="#6A6A90"
-        stroke="#262322"
-        strokeWidth="1.5"
-        animate={{
-          d: [
-            'M 32 32 Q 36 12 54 20 Q 44 24 38 32 Z',   // asa para cima
-            'M 32 36 Q 36 56 54 48 Q 44 44 38 36 Z',   // asa para baixo
-            'M 32 32 Q 36 12 54 20 Q 44 24 38 32 Z',   // asa para cima
-          ],
-        }}
-        transition={{ duration: 0.28, repeat: Infinity, ease: 'easeInOut' }}
+      <img
+        src={src}
+        alt=""
+        draggable={false}
+        style={{ transform: flipX ? 'scaleX(-1)' : undefined }}
+        className="w-full h-full object-contain drop-shadow-[0_4px_6px_rgba(90,74,66,0.22)]"
       />
-
-      {/* Asa inferior (sombra, oposta) */}
-      <motion.path
-        d="M 32 36 Q 36 56 54 48 Q 44 44 38 36 Z"
-        fill="#5A5A80"
-        stroke="#262322"
-        strokeWidth="1.5"
-        opacity={0.5}
-        animate={{
-          d: [
-            'M 32 36 Q 36 56 54 48 Q 44 44 38 36 Z',
-            'M 32 32 Q 36 12 54 20 Q 44 24 38 32 Z',
-            'M 32 36 Q 36 56 54 48 Q 44 44 38 36 Z',
-          ],
-        }}
-        transition={{ duration: 0.28, repeat: Infinity, ease: 'easeInOut' }}
-      />
-    </svg>
+    </motion.div>
   );
 };

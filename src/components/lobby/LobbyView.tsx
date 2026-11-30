@@ -18,6 +18,7 @@ import { TactileCard } from '../ui/TactileCard';
 import { SoundToggle } from '../ui/SoundToggle';
 import { HowToPlayButton } from '../ui/HowToPlayModal';
 import { LeaveRoomButton } from '../ui/LeaveRoomButton';
+import { ThemeToggle } from '../ui/ThemeToggle';
 import { BirdAvatar, BIRD_LIST, type BirdId } from '../birds/BirdAvatar';
 import { PlayerSeat } from '../game/PlayerSeat';
 import { supabase } from '../../lib/supabase';
@@ -230,6 +231,7 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
               )}
             </TactileButton>
 
+            <ThemeToggle />
             <HowToPlayButton />
             <SoundToggle />
             <LeaveRoomButton

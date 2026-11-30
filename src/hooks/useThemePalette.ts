@@ -1,0 +1,81 @@
+import { useCallback, useEffect, useState } from 'react';
+
+export type ThemePalette = 'blue' | 'pink';
+
+const THEME_STORAGE_KEY = 'segue_o_bando_theme';
+const THEME_EVENT_NAME = 'segue-o-bando-theme-change';
+
+const THEME_META_COLOR: Record<ThemePalette, string> = {
+  blue: '#F4F9FD',
+  pink: '#FDF4F7',
+};
+
+export function getStoredThemePalette(): ThemePalette {
+  if (typeof window === 'undefined') return 'blue';
+  try {
+    const saved = localStorage.getItem(THEME_STORAGE_KEY);
+    return saved === 'pink' ? 'pink' : 'blue';
+  } catch {
+    return 'blue';
+  }
+}
+
+export function applyThemePalette(theme: ThemePalette): void {
+  if (typeof document === 'undefined') return;
+  document.documentElement.setAttribute('data-theme', theme);
+  const meta = document.querySelector('meta[name="theme-color"]');
+  if (meta) {
+    meta.setAttribute('content', THEME_META_COLOR[theme]);
+  }
+}
+
+export function setThemePalette(theme: ThemePalette): void {
+  applyThemePalette(theme);
+  try {
+    localStorage.setItem(THEME_STORAGE_KEY, theme);
+  } catch {
+    // ignore storage errors
+  }
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new CustomEvent<ThemePalette>(THEME_EVENT_NAME, { detail: theme }));
+  }
+}
+
+// Aplica imediatamente ao importar o módulo para evitar flash de tema
+if (typeof document !== 'undefined') {
+  applyThemePalette(getStoredThemePalette());
+}
+
+export function useThemePalette() {
+  const [theme, setThemeState] = useState<ThemePalette>(() => getStoredThemePalette());
+
+  useEffect(() => {
+    applyThemePalette(theme);
+  }, [theme]);
+
+  useEffect(() => {
+    const handler = (e: Event) => {
+      const next = (e as CustomEvent<ThemePalette>).detail ?? getStoredThemePalette();
+      setThemeState(next);
+    };
+    window.addEventListener(THEME_EVENT_NAME, handler);
+    return () => window.removeEventListener(THEME_EVENT_NAME, handler);
+  }, []);
+
+  const toggleTheme = useCallback(() => {
+    const next: ThemePalette = theme === 'blue' ? 'pink' : 'blue';
+    setThemePalette(next);
+    setThemeState(next);
+  }, [theme]);
+
+  const selectTheme = useCallback((next: ThemePalette) => {
+    setThemePalette(next);
+    setThemeState(next);
+  }, []);
+
+  return {
+    theme,
+    toggleTheme,
+    selectTheme,
+  };
+}

@@ -7,24 +7,25 @@ export default {
   theme: {
     extend: {
       colors: {
-        // --- DESIGN TOKENS DO DESIGN.md ---
-        paper:   '#FAF5E9',  // fundo principal da mesa
-        surface: '#FFFDF8',  // cartas, lousinhas, cards
-        sand:    '#EFE6D0',  // fundos secundários, slots vazios
+        // Paleta Papelaria Artesanal em Aquarela (dinâmica por tema Azul Céu / Rosa Chá)
+        paper:   'var(--theme-bg)',
+        surface: '#FFFDF9',
+        sand:    'var(--theme-soft)',
+        sepia:   '#5A4A42',
         ink: {
-          DEFAULT: '#262322', // texto, contornos, sombras duras
-          muted:   '#635C56', // subtítulos e placeholders
+          DEFAULT: '#3A2F2A',
+          muted:   '#786860',
         },
         flow: {
-          green:      '#2E8B57',
+          green:        '#2E8B57',
           'green-soft': '#DCF2E4',
         },
         rebel: {
-          coral:      '#E05A47',
+          coral:        '#E05A47',
           'coral-soft': '#FCE2DE',
         },
-        nest:  '#EAB308',  // ninho central, botão primário, ocre
-        sky:   '#4A8FE7',  // acentos de categoria e seleção ativa
+        nest: '#EAB308',
+        sky:  '#4A8FE7',
       },
       fontFamily: {
         display: ['"Bricolage Grotesque"', 'sans-serif'],
@@ -32,17 +33,16 @@ export default {
         hand:    ['"Patrick Hand"', 'cursive'],
       },
       boxShadow: {
-        // Sombras duras táteis — sem blur
-        'hard-xs': '0 2px 0 #262322',
-        'hard':    '0 4px 0 #262322',
-        'hard-lg': '0 6px 0 #262322',
-        'hard-xl': '0 8px 0 #262322',
-        // Estado de clique pressionado
-        'hard-press': '0 1px 0 #262322',
+        // Sombras suaves no tom do tema pastel (substituem o preto chapado)
+        'hard-xs':    '0 2px 0 var(--theme-shadow)',
+        'hard':       '0 4px 0 var(--theme-shadow), 0 6px 14px -6px rgba(90, 74, 66, 0.14)',
+        'hard-lg':    '0 6px 0 var(--theme-shadow), 0 12px 24px -10px rgba(90, 74, 66, 0.16)',
+        'hard-xl':    '0 8px 0 var(--theme-shadow), 0 16px 30px -12px rgba(90, 74, 66, 0.18)',
+        'hard-press': '0 1px 0 var(--theme-shadow)',
       },
       borderRadius: {
-        'card': '1rem',       // 16px — cartas e modais
-        'btn':  '0.75rem',    // 12px — botões e badges
+        'card': '1.25rem',
+        'btn':  '0.875rem',
       },
       keyframes: {
         'stamp': {

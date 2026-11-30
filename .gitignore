@@ -27,3 +27,6 @@ dist-ssr
 .env
 .env.production
 .env.local
+
+# Raw uncropped illustration sheets
+assets-raw/

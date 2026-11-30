@@ -19,6 +19,7 @@ import { TactileCard } from '../ui/TactileCard';
 import { SoundToggle } from '../ui/SoundToggle';
 import { HowToPlayButton } from '../ui/HowToPlayModal';
 import { LeaveRoomButton } from '../ui/LeaveRoomButton';
+import { ThemeToggle } from '../ui/ThemeToggle';
 import { CentralNest } from './CentralNest';
 import { PlayerSeat } from './PlayerSeat';
 import { BirdFlightOverlay, type FlightSpec } from './BirdFlightOverlay';
@@ -757,6 +758,7 @@ export const BirdsFlyingView: React.FC<BirdsFlyingViewProps> = ({
           </div>
 
           <div className="flex items-center gap-1.5 shrink-0">
+            <ThemeToggle />
             <HowToPlayButton />
             <SoundToggle />
             <LeaveRoomButton onConfirmLeave={onLeaveRoom} requireConfirm />

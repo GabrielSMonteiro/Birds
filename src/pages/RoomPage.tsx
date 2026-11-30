@@ -14,6 +14,7 @@ import { TactileButton } from '../components/ui/TactileButton';
 import { TactileCard } from '../components/ui/TactileCard';
 import { SoundToggle } from '../components/ui/SoundToggle';
 import { HowToPlayButton } from '../components/ui/HowToPlayModal';
+import { ThemeToggle } from '../components/ui/ThemeToggle';
 import { BirdAvatar, BIRD_LIST, type BirdId } from '../components/birds/BirdAvatar';
 import { LobbyView } from '../components/lobby/LobbyView';
 import { AnsweringView } from '../components/game/AnsweringView';
@@ -678,6 +679,7 @@ export const RoomPage: React.FC = () => {
               <Users size={13} />
               {players.length} / {room.max_players} no bando
             </span>
+            <ThemeToggle />
             <HowToPlayButton />
             <SoundToggle />
           </div>
