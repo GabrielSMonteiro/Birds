@@ -85,7 +85,7 @@
 }
 
 /* =========================================================
-   AVES VOANDO AO FUNDO (GPU PURE CSS KEYFRAMES)
+   AVES VOANDO AO FUNDO E SPRITES ANIMADOS (GPU PURE CSS)
    ========================================================= */
 .ambient-bird-track {
   position: fixed;
@@ -105,11 +105,73 @@
   animation-iteration-count: infinite;
 }
 
-.ambient-bird-bob {
-  animation-name: ambient-sin-bob;
+.ambient-bound-ltr {
+  animation-name: ambient-bound-arc-ltr;
   animation-timing-function: ease-in-out;
   animation-iteration-count: infinite;
   will-change: transform;
+}
+
+.ambient-bound-rtl {
+  animation-name: ambient-bound-arc-rtl;
+  animation-timing-function: ease-in-out;
+  animation-iteration-count: infinite;
+  will-change: transform;
+}
+
+.bird-sprite-flight {
+  animation-name: bird-flap-flight;
+  animation-timing-function: steps(1, end);
+  animation-iteration-count: infinite;
+  will-change: background-position;
+}
+
+.bird-sprite-ambient {
+  animation-name: bird-flap-ambient;
+  animation-timing-function: steps(1, end);
+  animation-iteration-count: infinite;
+  will-change: background-position;
+}
+
+/* 4 quadros lado a lado (background-size: 400% 100%) */
+@keyframes bird-flap-flight {
+  0% {
+    background-position-x: 0%;
+  }
+  25% {
+    background-position-x: 33.3333%;
+  }
+  50% {
+    background-position-x: 66.6667%;
+  }
+  75% {
+    background-position-x: 100%;
+  }
+  100% {
+    background-position-x: 0%;
+  }
+}
+
+/* 3 batidas rápidas seguidas de uma planada curta no quadro 1 (asas abertas) */
+@keyframes bird-flap-ambient {
+  0% { background-position-x: 0%; }
+  6% { background-position-x: 33.3333%; }
+  12% { background-position-x: 66.6667%; }
+  18% { background-position-x: 100%; }
+
+  24% { background-position-x: 0%; }
+  30% { background-position-x: 33.3333%; }
+  36% { background-position-x: 66.6667%; }
+  42% { background-position-x: 100%; }
+
+  48% { background-position-x: 0%; }
+  54% { background-position-x: 33.3333%; }
+  60% { background-position-x: 66.6667%; }
+  66% { background-position-x: 100%; }
+
+  72% { background-position-x: 0%; }
+  76% { background-position-x: 33.3333%; }
+  100% { background-position-x: 33.3333%; }
 }
 
 @keyframes ambient-glide-ltr {
@@ -130,22 +192,62 @@
   }
 }
 
-@keyframes ambient-sin-bob {
-  0%, 100% {
-    transform: translate3d(0, 0px, 0) rotate(-3deg);
+/* Voo em arco (bounding flight): sobe batendo asas (0..72%) e desce planando (72..100%) */
+@keyframes ambient-bound-arc-ltr {
+  0% {
+    transform: translate3d(0, 7px, 0) rotate(-3deg);
   }
-  50% {
-    transform: translate3d(0, -14px, 0) rotate(3deg);
+  24% {
+    transform: translate3d(0, 0px, 0) rotate(-6deg);
+  }
+  52% {
+    transform: translate3d(0, -10px, 0) rotate(-5deg);
+  }
+  72% {
+    transform: translate3d(0, -14px, 0) rotate(0deg);
+  }
+  88% {
+    transform: translate3d(0, -3px, 0) rotate(5deg);
+  }
+  100% {
+    transform: translate3d(0, 7px, 0) rotate(-3deg);
+  }
+}
+
+@keyframes ambient-bound-arc-rtl {
+  0% {
+    transform: translate3d(0, 7px, 0) rotate(3deg);
+  }
+  24% {
+    transform: translate3d(0, 0px, 0) rotate(6deg);
+  }
+  52% {
+    transform: translate3d(0, -10px, 0) rotate(5deg);
+  }
+  72% {
+    transform: translate3d(0, -14px, 0) rotate(0deg);
+  }
+  88% {
+    transform: translate3d(0, -3px, 0) rotate(-5deg);
+  }
+  100% {
+    transform: translate3d(0, 7px, 0) rotate(3deg);
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .ambient-fly-ltr,
   .ambient-fly-rtl,
-  .ambient-bird-bob {
+  .ambient-bound-ltr,
+  .ambient-bound-rtl,
+  .bird-sprite-ambient {
     animation: none !important;
   }
   .ambient-bird-track {
     display: none;
+  }
+  .bird-sprite-flight {
+    animation: none !important;
+    background-position-x: 33.3333% !important;
   }
 }

@@ -1,78 +1,94 @@
 import React from 'react';
+import { AnimatedBirdSprite } from './AnimatedBirdSprite';
 
 interface AmbientBirdConfig {
   id: string;
-  src: string;
+  variant: 'gold' | 'blue';
   top: string;
   size: number;
   opacity: number;
-  durationSec: number;
-  delaySec: number;
-  bobDurationSec: number;
+  /** Tempo (s) para cruzar a tela de ponta a ponta */
+  crossDurationSec: number;
+  /** Delay negativo (s) para distribuir as aves pelo céu logo ao carregar */
+  crossDelaySec: number;
+  /** Ciclo sincronizado (ms) de 3 batidas de asa + planada em arco */
+  cycleMs: number;
+  /** Defasagem (ms) do ciclo de batida/arco para nunca baterem asas juntas */
+  cycleDelayMs: number;
   direction: 'ltr' | 'rtl';
 }
 
 const AMBIENT_BIRDS: AmbientBirdConfig[] = [
+  // Ave distante (menor, mais lenta e translúcida)
   {
-    id: 'bird-1',
-    src: '/art/fly-gold.webp',
-    top: '8%',
-    size: 46,
-    opacity: 0.56,
-    durationSec: 32,
-    delaySec: -6,
-    bobDurationSec: 3.6,
-    direction: 'ltr',
-  },
-  {
-    id: 'bird-2',
-    src: '/art/fly-blue.webp',
-    top: '22%',
-    size: 38,
-    opacity: 0.45,
-    durationSec: 42,
-    delaySec: -19,
-    bobDurationSec: 4.1,
+    id: 'bird-far-1',
+    variant: 'blue',
+    top: '11%',
+    size: 36,
+    opacity: 0.4,
+    crossDurationSec: 46,
+    crossDelaySec: -14,
+    cycleMs: 3300,
+    cycleDelayMs: -900,
     direction: 'rtl',
   },
+  // Ave mais próxima (maior, um pouco mais ágil)
   {
-    id: 'bird-3',
-    src: '/art/fly-gold.webp',
+    id: 'bird-near-1',
+    variant: 'gold',
+    top: '20%',
+    size: 54,
+    opacity: 0.6,
+    crossDurationSec: 25,
+    crossDelaySec: -5,
+    cycleMs: 2700,
+    cycleDelayMs: -350,
+    direction: 'ltr',
+  },
+  // Ave distante intermediária
+  {
+    id: 'bird-far-2',
+    variant: 'gold',
     top: '48%',
-    size: 56,
-    opacity: 0.42,
-    durationSec: 38,
-    delaySec: -28,
-    bobDurationSec: 3.9,
+    size: 40,
+    opacity: 0.46,
+    crossDurationSec: 38,
+    crossDelaySec: -27,
+    cycleMs: 3150,
+    cycleDelayMs: -1850,
     direction: 'ltr',
   },
+  // Ave mais próxima inferior
   {
-    id: 'bird-4',
-    src: '/art/fly-blue.webp',
-    top: '74%',
-    size: 62,
-    opacity: 0.62,
-    durationSec: 26,
-    delaySec: -11,
-    bobDurationSec: 3.3,
+    id: 'bird-near-2',
+    variant: 'blue',
+    top: '72%',
+    size: 60,
+    opacity: 0.64,
+    crossDurationSec: 23,
+    crossDelaySec: -11,
+    cycleMs: 2650,
+    cycleDelayMs: -1200,
     direction: 'rtl',
   },
+  // Ave média-próxima na base
   {
-    id: 'bird-5',
-    src: '/art/fly-gold.webp',
-    top: '88%',
-    size: 42,
-    opacity: 0.5,
-    durationSec: 46,
-    delaySec: -34,
-    bobDurationSec: 4.4,
+    id: 'bird-near-3',
+    variant: 'gold',
+    top: '87%',
+    size: 50,
+    opacity: 0.56,
+    crossDurationSec: 29,
+    crossDelaySec: -20,
+    cycleMs: 2950,
+    cycleDelayMs: -2200,
     direction: 'ltr',
   },
 ];
 
 /**
  * Camada viva em aquarela no plano de fundo:
- * 5 aves cruzando lentamente com flutuação senoidal (CSS GPU puro)
+ * 5 aves com profundidade (parallax) fazendo voo em arco (3 batidas + planada)
  * e galhinhos em aquarela emoldurando os cantos em desktop/tablet.
  */
 export const AmbientBirdsLayer: React.FC = () => {
@@ -88,8 +104,8 @@ export const AmbientBirdsLayer: React.FC = () => {
           style={{
             top: bird.top,
             opacity: bird.opacity,
-            animationDuration: `${bird.durationSec}s`,
-            animationDelay: `${bird.delaySec}s`,
+            animationDuration: `${bird.crossDurationSec}s`,
+            animationDelay: `${bird.crossDelaySec}s`,
           }}
           className={
             bird.direction === 'ltr'
@@ -98,21 +114,19 @@ export const AmbientBirdsLayer: React.FC = () => {
           }
         >
           <div
-            className="ambient-bird-bob"
-            style={{ animationDuration: `${bird.bobDurationSec}s` }}
+            className={bird.direction === 'ltr' ? 'ambient-bound-ltr' : 'ambient-bound-rtl'}
+            style={{
+              animationDuration: `${bird.cycleMs}ms`,
+              animationDelay: `${bird.cycleDelayMs}ms`,
+            }}
           >
-            <img
-              src={bird.src}
-              alt=""
-              draggable={false}
-              width={bird.size}
-              height={bird.size}
-              style={{
-                width: bird.size,
-                height: bird.size,
-                transform: bird.direction === 'rtl' ? 'scaleX(-1)' : undefined,
-              }}
-              className="object-contain"
+            <AnimatedBirdSprite
+              variant={bird.variant}
+              size={bird.size}
+              direction={bird.direction === 'rtl' ? 'left' : 'right'}
+              mode="ambient"
+              flapDurationMs={bird.cycleMs}
+              animationDelayMs={bird.cycleDelayMs}
             />
           </div>
         </div>

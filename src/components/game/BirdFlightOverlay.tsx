@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { motion, AnimatePresence } from 'framer-motion';
-import { FlyingBird } from '../birds/FlyingBird';
+import { AnimatedBirdSprite } from '../ui/AnimatedBirdSprite';
 
 export interface FlightSpec {
   id: string;
@@ -141,14 +141,14 @@ export const BirdFlightOverlay: React.FC<BirdFlightOverlayProps> = ({
               pointerEvents: 'none',
             }}
             initial={{
-              x: flight.x1 - 24,
-              y: flight.y1 - 20,
+              x: flight.x1 - 29,
+              y: flight.y1 - 29,
               scale: 0.65,
               opacity: 0,
             }}
             animate={{
-              x: [flight.x1 - 24, flight.midX - 24, flight.x2 - 24],
-              y: [flight.y1 - 20, flight.midY - 20, flight.y2 - 20],
+              x: [flight.x1 - 29, flight.midX - 29, flight.x2 - 29],
+              y: [flight.y1 - 29, flight.midY - 29, flight.y2 - 29],
               scale: [0.65, 1.24, 0.9],
               opacity: [0, 1, 1],
             }}
@@ -161,7 +161,14 @@ export const BirdFlightOverlay: React.FC<BirdFlightOverlayProps> = ({
             }}
             onAnimationComplete={() => handleLand(flight)}
           >
-            <FlyingBird flipX={flight.flipX} size={58} variant="gold" />
+            <AnimatedBirdSprite
+              variant="gold"
+              mode="flight"
+              direction={flight.flipX ? 'left' : 'right'}
+              size={58}
+              flapDurationMs={340}
+              className="drop-shadow-[0_4px_6px_rgba(90,74,66,0.22)]"
+            />
           </motion.div>
         ))}
       </AnimatePresence>

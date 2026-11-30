@@ -6,3 +6,4 @@ export { OfflineBanner } from './OfflineBanner';
 export { LeaveRoomButton } from './LeaveRoomButton';
 export { ThemeToggle } from './ThemeToggle';
 export { AmbientBirdsLayer } from './AmbientBirdsLayer';
+export { AnimatedBirdSprite } from './AnimatedBirdSprite';
