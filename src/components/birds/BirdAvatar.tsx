@@ -72,7 +72,7 @@ export const BirdAvatar: React.FC<BirdAvatarProps> = ({
   const def = BIRD_MAP[birdId] ?? BIRD_LIST[0];
   const px = SIZE_PX[size] ?? 60;
   const showCount = birdCount !== undefined && birdCount > 0;
-  const paddingPx = size === 'xs' ? 2 : size === 'sm' ? 3 : 4;
+  const paddingPx = size === 'xs' ? 1 : size === 'sm' ? 1.5 : 2;
 
   return (
     <div
@@ -91,7 +91,7 @@ export const BirdAvatar: React.FC<BirdAvatarProps> = ({
 
       {/* Medalhão de papel creme aquarelado */}
       <div
-        className="w-full h-full rounded-full bg-surface border-[1.5px] border-sepia shadow-hard-xs overflow-hidden flex items-center justify-center"
+        className="w-full h-full rounded-full bg-surface border border-sepia/80 shadow-hard-xs overflow-hidden flex items-center justify-center"
         style={{
           padding: paddingPx,
           backgroundImage: `radial-gradient(circle at 50% 58%, ${def.bgColor}66 0%, #FFFDF9 78%)`,
@@ -102,7 +102,7 @@ export const BirdAvatar: React.FC<BirdAvatarProps> = ({
           alt={def.name}
           draggable={false}
           loading="eager"
-          className="w-full h-full object-contain drop-shadow-[0_2px_3px_rgba(90,74,66,0.16)]"
+          className="w-full h-full object-contain scale-[1.08] drop-shadow-[0_2px_3px_rgba(90,74,66,0.16)]"
         />
       </div>
 

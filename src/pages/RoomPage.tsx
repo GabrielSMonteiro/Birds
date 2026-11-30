@@ -771,7 +771,7 @@ export const RoomPage: React.FC = () => {
                       ].join(' ')}
                     >
                       <BirdAvatar birdId={bird.id} size="sm" />
-                      <span className="text-[9px] font-display font-bold text-ink truncate max-w-full">
+                      <span className="text-[11px] leading-tight font-display font-semibold text-ink whitespace-nowrap">
                         {bird.name}
                       </span>
                       {owner && (
