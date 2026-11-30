@@ -14,7 +14,11 @@ import { TactileButton } from '../components/ui/TactileButton';
 import { TactileCard } from '../components/ui/TactileCard';
 import { BirdAvatar, BIRD_LIST, type BirdId } from '../components/birds/BirdAvatar';
 import { LobbyView } from '../components/lobby/LobbyView';
+import { AnsweringView } from '../components/game/AnsweringView';
+import { GroupingPlaceholderView } from '../components/game/GroupingPlaceholderView';
 import { useRoomRealtime } from '../hooks/useRoomRealtime';
+import { useRoundRealtime } from '../hooks/useRoundRealtime';
+import { returnToLobby } from '../services/gameActions';
 import { supabase } from '../lib/supabase';
 import {
   getOrCreatePlayerToken,
@@ -23,7 +27,7 @@ import {
   savePlayerBird,
   savePlayerNickname,
 } from '../utils/session';
-import type { Player } from '../types/game';
+import type { Answer, Player, Room } from '../types/game';
 
 export const RoomPage: React.FC = () => {
   const { code = '' } = useParams<{ code: string }>();
@@ -60,6 +64,27 @@ export const RoomPage: React.FC = () => {
     playerToken,
     trackPresence: isMemberFlag,
   });
+
+  const {
+    currentRound,
+    answers,
+    setAnswersOptimistic,
+  } = useRoundRealtime(room);
+
+  const handleRoomOptimisticUpdate = (patch: Partial<Room>) => {
+    setRoomOptimistic((curr) => (curr ? { ...curr, ...patch } : curr));
+  };
+
+  const handleAnswerSaved = (saved: Answer) => {
+    setAnswersOptimistic((prev) => {
+      const exists = prev.some((a) => a.id === saved.id || a.player_id === saved.player_id);
+      return exists
+        ? prev.map((a) =>
+            a.id === saved.id || a.player_id === saved.player_id ? saved : a
+          )
+        : [...prev, saved];
+    });
+  };
 
   const currentPlayer = useMemo(
     () => players.find((p) => p.player_token === playerToken) ?? null,
@@ -221,11 +246,11 @@ export const RoomPage: React.FC = () => {
   };
 
   const handleBackToLobbyFromPlaceholder = async () => {
-    if (!room || !supabase || isReturningLobby) return;
+    if (!room || isReturningLobby) return;
     setIsReturningLobby(true);
     try {
-      await supabase.from('rooms').update({ status: 'LOBBY' }).eq('id', room.id);
-      setRoomOptimistic((curr) => (curr ? { ...curr, status: 'LOBBY' } : curr));
+      await returnToLobby(room.id);
+      setRoomOptimistic((curr) => (curr ? { ...curr, status: 'LOBBY', current_round: 0 } : curr));
     } finally {
       setIsReturningLobby(false);
     }
@@ -333,41 +358,51 @@ export const RoomPage: React.FC = () => {
       );
     }
 
-    // Placeholder da Etapa 3 enquanto status !== 'LOBBY'
+    if (room.status === 'ANSWERING') {
+      return (
+        <AnsweringView
+          room={room}
+          players={players}
+          currentPlayer={currentPlayer}
+          currentRound={currentRound}
+          answers={answers}
+          onlineTokens={onlineTokens}
+          onAnswerSaved={handleAnswerSaved}
+          onRoomOptimisticUpdate={handleRoomOptimisticUpdate}
+        />
+      );
+    }
+
+    if (room.status === 'GROUPING') {
+      return (
+        <GroupingPlaceholderView
+          room={room}
+          players={players}
+          currentPlayer={currentPlayer}
+          currentRound={currentRound}
+          answers={answers}
+          onRoomOptimisticUpdate={handleRoomOptimisticUpdate}
+        />
+      );
+    }
+
+    // Placeholder para etapas futuras (BIRDS_FLYING / FINISHED)
     const isHost = room.host_token === currentPlayer.player_token;
     return (
       <div className="min-h-[100dvh] flex items-center justify-center px-4 py-8">
         <TactileCard className="p-6 max-w-md w-full text-center space-y-5" size="lg">
           <div className="inline-flex items-center gap-1.5 px-3 py-1 bg-flow-green-soft border-2 border-flow-green rounded-full text-xs font-display font-bold text-flow-green">
             <Sparkles size={13} />
-            Partida Iniciada • Sala {room.code}
+            Fase {room.status} • Sala {room.code}
           </div>
 
           <div className="space-y-2">
             <h2 className="font-display font-extrabold text-2xl sm:text-3xl text-ink">
-              Etapa 3: Rodada em construção
+              Próxima etapa em construção
             </h2>
             <p className="text-sm font-sans text-ink-muted leading-relaxed">
-              O bando de <strong>{players.length} jogadores</strong> decolou no modo{' '}
-              <strong>
-                {room.mode === 'POOL'
-                  ? `Bando de Pássaros (${room.birds_pool} no ninho)`
-                  : `Rodadas Fixas (${room.total_rounds} rodadas)`}
-              </strong>{' '}
-              com <strong>{room.timer_seconds}s</strong> por pergunta!
+              Esta fase da partida será construída nas Etapas 4 e 5.
             </p>
-          </div>
-
-          <div className="flex flex-wrap justify-center gap-2 py-2">
-            {players.map((p) => (
-              <div
-                key={p.id}
-                className="flex items-center gap-1.5 px-2.5 py-1 bg-sand border border-ink rounded-full text-xs font-display font-bold text-ink"
-              >
-                <BirdAvatar birdId={p.avatar_bird} size="xs" />
-                <span>{p.name}</span>
-              </div>
-            ))}
           </div>
 
           {isHost ? (

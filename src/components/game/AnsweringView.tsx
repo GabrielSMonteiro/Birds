@@ -1,0 +1,440 @@
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import {
+  FastForward,
+  LogOut,
+  Check,
+  AlertCircle,
+  Loader2,
+  Feather,
+  Users,
+} from 'lucide-react';
+import { CentralNest } from './CentralNest';
+import { QuestionCard } from './QuestionCard';
+import { AnswerSlate } from './AnswerSlate';
+import { PlayerSeat } from './PlayerSeat';
+import { TactileCard } from '../ui/TactileCard';
+import { useRoundTimer } from '../../hooks/useRoundTimer';
+import {
+  advanceToGrouping,
+  returnToLobby,
+  submitAnswer,
+} from '../../services/gameActions';
+import type { Answer, Player, Room, Round } from '../../types/game';
+
+interface AnsweringViewProps {
+  room: Room;
+  players: Player[];
+  currentPlayer: Player;
+  currentRound: Round | null;
+  answers: Answer[];
+  onlineTokens: Set<string>;
+  onAnswerSaved: (saved: Answer) => void;
+  onRoomOptimisticUpdate: (patch: Partial<Room>) => void;
+}
+
+function useIsDesktop(): boolean {
+  const [isDesktop, setIsDesktop] = useState(() =>
+    typeof window !== 'undefined' ? window.matchMedia('(min-width: 768px)').matches : true
+  );
+
+  useEffect(() => {
+    const mq = window.matchMedia('(min-width: 768px)');
+    const onChange = (e: MediaQueryListEvent) => setIsDesktop(e.matches);
+    mq.addEventListener('change', onChange);
+    return () => mq.removeEventListener('change', onChange);
+  }, []);
+
+  return isDesktop;
+}
+
+export const AnsweringView: React.FC<AnsweringViewProps> = ({
+  room,
+  players,
+  currentPlayer,
+  currentRound,
+  answers,
+  onlineTokens,
+  onAnswerSaved,
+  onRoomOptimisticUpdate,
+}) => {
+  const isDesktop = useIsDesktop();
+  const isHost = room.host_token === currentPlayer.player_token;
+
+  const [isEditing, setIsEditing] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [isEndingEarly, setIsEndingEarly] = useState(false);
+  const [confirmLobby, setConfirmLobby] = useState(false);
+  const [isReturningLobby, setIsReturningLobby] = useState(false);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+
+  const advancingRoundIdRef = useRef<string | null>(null);
+
+  // Privacidade: durante ANSWERING, lemos apenas a própria resposta e um Set booleano de quem já respondeu
+  const myAnswer = useMemo(
+    () => answers.find((a) => a.player_id === currentPlayer.id) ?? null,
+    [answers, currentPlayer.id]
+  );
+
+  const answeredPlayerIds = useMemo(() => {
+    const validIds = new Set(players.map((p) => p.id));
+    const set = new Set<string>();
+    answers.forEach((a) => {
+      if (validIds.has(a.player_id)) {
+        set.add(a.player_id);
+      }
+    });
+    return set;
+  }, [answers, players]);
+
+  const answeredCount = answeredPlayerIds.size;
+  const allAnswered = players.length > 0 && answeredCount >= players.length;
+
+  const timer = useRoundTimer(currentRound?.ends_at ?? null, room.timer_seconds);
+
+  // Reseta estado de edição ao iniciar nova rodada
+  useEffect(() => {
+    setIsEditing(false);
+    setErrorMsg(null);
+    setConfirmLobby(false);
+  }, [currentRound?.id]);
+
+  // Avanço automático controlado exclusivamente pelo Host
+  useEffect(() => {
+    if (!isHost || room.status !== 'ANSWERING' || !currentRound) return;
+    if (currentRound.round_number !== room.current_round) return;
+    if (advancingRoundIdRef.current === currentRound.id) return;
+
+    const shouldAdvanceAllReady = allAnswered;
+    const shouldAdvanceExpired = timer.isExpired;
+
+    if (!shouldAdvanceAllReady && !shouldAdvanceExpired) return;
+
+    const delayMs = shouldAdvanceAllReady ? 700 : 400;
+    const targetRoundId = currentRound.id;
+
+    const timeoutId = window.setTimeout(async () => {
+      if (advancingRoundIdRef.current === targetRoundId) return;
+      advancingRoundIdRef.current = targetRoundId;
+      try {
+        await advanceToGrouping(room.id);
+        onRoomOptimisticUpdate({ status: 'GROUPING' });
+      } catch (err) {
+        advancingRoundIdRef.current = null;
+        console.error('Erro ao avançar rodada:', err);
+      }
+    }, delayMs);
+
+    return () => {
+      window.clearTimeout(timeoutId);
+    };
+  }, [
+    isHost,
+    room.id,
+    room.status,
+    room.current_round,
+    currentRound,
+    allAnswered,
+    timer.isExpired,
+    onRoomOptimisticUpdate,
+  ]);
+
+  const handleSubmitAnswer = async (text: string) => {
+    if (!currentRound || isSubmitting || timer.isExpired) return;
+    setErrorMsg(null);
+    setIsSubmitting(true);
+    try {
+      const saved = await submitAnswer(currentRound.id, currentPlayer.id, text);
+      onAnswerSaved(saved);
+      setIsEditing(false);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Erro ao enviar resposta.';
+      setErrorMsg(msg);
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  const handleEndTimeEarly = async () => {
+    if (!isHost || isEndingEarly) return;
+    setIsEndingEarly(true);
+    setErrorMsg(null);
+    try {
+      if (currentRound) {
+        advancingRoundIdRef.current = currentRound.id;
+      }
+      await advanceToGrouping(room.id);
+      onRoomOptimisticUpdate({ status: 'GROUPING' });
+    } catch (err) {
+      advancingRoundIdRef.current = null;
+      const msg = err instanceof Error ? err.message : 'Erro ao encerrar o tempo.';
+      setErrorMsg(msg);
+    } finally {
+      setIsEndingEarly(false);
+    }
+  };
+
+  const handleReturnToLobby = async () => {
+    if (!isHost || isReturningLobby) return;
+    setIsReturningLobby(true);
+    setErrorMsg(null);
+    try {
+      await returnToLobby(room.id);
+      onRoomOptimisticUpdate({ status: 'LOBBY', current_round: 0 });
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Erro ao voltar para o Lobby.';
+      setErrorMsg(msg);
+      setIsReturningLobby(false);
+    }
+  };
+
+  // Enquanto a rodada recém-criada carrega do banco
+  if (!currentRound) {
+    return (
+      <div className="min-h-[100dvh] flex items-center justify-center px-4">
+        <TactileCard className="p-6 max-w-xs w-full flex flex-col items-center gap-3 text-center">
+          <Loader2 size={28} className="animate-spin text-nest" />
+          <p className="font-display font-bold text-base text-ink">
+            Abrindo carta da Rodada {room.current_round || 1}...
+          </p>
+        </TactileCard>
+      </div>
+    );
+  }
+
+  const splitIdx = Math.ceil(players.length / 2);
+  const leftPlayers = players.slice(0, splitIdx);
+  const rightPlayers = players.slice(splitIdx);
+  const lockedText = !isEditing && myAnswer ? myAnswer.raw_text : null;
+
+  return (
+    <div className="min-h-[100dvh] flex flex-col bg-paper">
+      {/* Cabeçalho da Rodada */}
+      <header className="w-full bg-surface border-b-2 border-ink shadow-hard-xs sticky top-0 z-30">
+        <div className="max-w-6xl mx-auto px-3 sm:px-4 py-2 flex flex-wrap items-center justify-between gap-2">
+          {/* Badges de Rodada + Progresso */}
+          <div className="flex items-center gap-2 min-w-0">
+            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 bg-nest text-ink border-2 border-ink rounded-full shadow-hard-xs font-display font-extrabold text-xs">
+              <Feather size={12} strokeWidth={2.5} />
+              <span>
+                Rodada {room.current_round}
+                {room.mode === 'ROUNDS' ? ` / ${room.total_rounds}` : ''}
+              </span>
+            </span>
+
+            <span className="inline-flex items-center gap-1 px-2.5 py-1 bg-sand border-2 border-ink rounded-full font-display font-bold text-xs text-ink tabular-nums">
+              <Users size={12} className="text-flow-green" />
+              <span>
+                {answeredCount} / {players.length} prontos
+              </span>
+            </span>
+
+            {!isDesktop && room.mode === 'POOL' && (
+              <span className="inline-flex items-center gap-1 px-2 py-1 bg-surface border border-ink rounded-full font-display font-bold text-[11px] text-ink-muted tabular-nums">
+                Ninho: {room.birds_pool}
+              </span>
+            )}
+          </div>
+
+          {/* Controles discretos do Host */}
+          {isHost && (
+            <div className="flex items-center gap-1.5 shrink-0">
+              <button
+                type="button"
+                onClick={handleEndTimeEarly}
+                disabled={isEndingEarly || allAnswered}
+                title="Encerrar tempo e revelar respostas agora"
+                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-btn bg-surface hover:bg-nest/30 text-ink border-2 border-ink shadow-hard-xs active:translate-y-[2px] active:shadow-none font-display font-bold text-[11px] transition-all cursor-pointer disabled:opacity-45 disabled:pointer-events-none"
+              >
+                {isEndingEarly ? (
+                  <Loader2 size={12} className="animate-spin" />
+                ) : (
+                  <FastForward size={12} />
+                )}
+                <span>Encerrar tempo</span>
+              </button>
+
+              {confirmLobby ? (
+                <div className="inline-flex items-center gap-1 px-2 py-1 rounded-btn bg-rebel-coral-soft border-2 border-rebel-coral text-[11px] font-display font-bold text-ink">
+                  <span>Lobby?</span>
+                  <button
+                    type="button"
+                    onClick={handleReturnToLobby}
+                    disabled={isReturningLobby}
+                    className="px-1.5 py-0.5 bg-rebel-coral text-white rounded border border-ink cursor-pointer"
+                  >
+                    {isReturningLobby ? '...' : 'Sim'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setConfirmLobby(false)}
+                    className="px-1.5 py-0.5 bg-surface text-ink rounded border border-ink cursor-pointer"
+                  >
+                    Não
+                  </button>
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => setConfirmLobby(true)}
+                  title="Voltar para o Lobby"
+                  className="inline-flex items-center gap-1 px-2 py-1.5 rounded-btn bg-surface hover:bg-rebel-coral-soft text-ink-muted hover:text-rebel-coral border-2 border-ink shadow-hard-xs active:translate-y-[2px] active:shadow-none font-display font-bold text-[11px] transition-all cursor-pointer"
+                >
+                  <LogOut size={12} />
+                  <span className="hidden sm:inline">Lobby</span>
+                </button>
+              )}
+            </div>
+          )}
+        </div>
+      </header>
+
+      {errorMsg && (
+        <div className="max-w-md mx-auto w-full px-3 pt-3">
+          <div className="flex items-center gap-2 p-2.5 bg-rebel-coral-soft border-2 border-rebel-coral rounded-btn text-xs font-sans font-semibold text-ink">
+            <AlertCircle size={14} className="text-rebel-coral shrink-0" />
+            <span>{errorMsg}</span>
+          </div>
+        </div>
+      )}
+
+      {/* ================================================================
+          MESA DESKTOP (>= 768px): colunas laterais + centro
+          ================================================================ */}
+      {isDesktop ? (
+        <div className="flex flex-1 gap-4 p-4 max-w-6xl w-full mx-auto items-center">
+          {/* Coluna Esquerda */}
+          <div className="flex flex-col gap-2 w-36 shrink-0 justify-center">
+            {leftPlayers.map((p) => (
+              <PlayerSeat
+                key={p.id}
+                player={{
+                  id: p.id,
+                  name: p.name,
+                  birdId: p.avatar_bird,
+                  birdCount: p.birds_count,
+                  isHost: p.player_token === room.host_token,
+                  isReady: answeredPlayerIds.has(p.id),
+                  isConnected: p.is_connected,
+                }}
+                isCurrentPlayer={p.id === currentPlayer.id}
+                isOnline={p.id === currentPlayer.id || onlineTokens.has(p.player_token)}
+              />
+            ))}
+          </div>
+
+          {/* Centro: Ninho + Pergunta + Lousinha */}
+          <div className="flex-1 flex flex-col items-center justify-center gap-4 min-w-0">
+            <CentralNest birdCount={room.birds_pool} totalPlayers={players.length} />
+
+            <QuestionCard
+              question={currentRound.question_text}
+              category={currentRound.question_category}
+              durationSeconds={room.timer_seconds}
+              endsAt={currentRound.ends_at}
+              round={currentRound.round_number}
+              totalRounds={room.mode === 'ROUNDS' ? room.total_rounds : undefined}
+              timer={timer}
+            />
+
+            <AnswerSlate
+              resetKey={currentRound.id}
+              onSubmit={handleSubmitAnswer}
+              lockedAnswer={lockedText}
+              onUnlock={() => setIsEditing(true)}
+              canEdit={!allAnswered && !timer.isExpired}
+              timeUp={timer.isExpired}
+              isSubmitting={isSubmitting}
+            />
+
+            {allAnswered && (
+              <div className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-flow-green-soft border-2 border-flow-green rounded-full text-xs font-display font-bold text-flow-green">
+                <Check size={14} strokeWidth={3} />
+                <span>Todo o bando respondeu! Revelando galhos...</span>
+              </div>
+            )}
+          </div>
+
+          {/* Coluna Direita */}
+          <div className="flex flex-col gap-2 w-36 shrink-0 justify-center">
+            {rightPlayers.map((p) => (
+              <PlayerSeat
+                key={p.id}
+                player={{
+                  id: p.id,
+                  name: p.name,
+                  birdId: p.avatar_bird,
+                  birdCount: p.birds_count,
+                  isHost: p.player_token === room.host_token,
+                  isReady: answeredPlayerIds.has(p.id),
+                  isConnected: p.is_connected,
+                }}
+                isCurrentPlayer={p.id === currentPlayer.id}
+                isOnline={p.id === currentPlayer.id || onlineTokens.has(p.player_token)}
+              />
+            ))}
+          </div>
+        </div>
+      ) : (
+        /* ================================================================
+           MESA MOBILE (< 768px): grade compacta no topo + Carta + Lousinha
+           ================================================================ */
+        <div className="flex-1 flex flex-col gap-3 px-3 py-3 pb-6">
+          {/* Grade compacta dos jogadores no topo */}
+          <div
+            className={[
+              'grid gap-1.5',
+              players.length <= 6 ? 'grid-cols-3' : 'grid-cols-4',
+            ].join(' ')}
+          >
+            {players.map((p) => (
+              <PlayerSeat
+                key={p.id}
+                player={{
+                  id: p.id,
+                  name: p.name,
+                  birdId: p.avatar_bird,
+                  birdCount: p.birds_count,
+                  isHost: p.player_token === room.host_token,
+                  isReady: answeredPlayerIds.has(p.id),
+                  isConnected: p.is_connected,
+                }}
+                compact
+                isCurrentPlayer={p.id === currentPlayer.id}
+                isOnline={p.id === currentPlayer.id || onlineTokens.has(p.player_token)}
+              />
+            ))}
+          </div>
+
+          {/* Carta de Pergunta */}
+          <QuestionCard
+            question={currentRound.question_text}
+            category={currentRound.question_category}
+            durationSeconds={room.timer_seconds}
+            endsAt={currentRound.ends_at}
+            round={currentRound.round_number}
+            totalRounds={room.mode === 'ROUNDS' ? room.total_rounds : undefined}
+            timer={timer}
+          />
+
+          {/* Lousinha do Jogador — acessível acima do teclado virtual */}
+          <AnswerSlate
+            resetKey={currentRound.id}
+            onSubmit={handleSubmitAnswer}
+            lockedAnswer={lockedText}
+            onUnlock={() => setIsEditing(true)}
+            canEdit={!allAnswered && !timer.isExpired}
+            timeUp={timer.isExpired}
+            isSubmitting={isSubmitting}
+          />
+
+          {allAnswered && (
+            <div className="mx-auto inline-flex items-center gap-1.5 px-3 py-1.5 bg-flow-green-soft border-2 border-flow-green rounded-full text-xs font-display font-bold text-flow-green">
+              <Check size={14} strokeWidth={3} />
+              <span>Todo o bando respondeu! Revelando...</span>
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  );
+};

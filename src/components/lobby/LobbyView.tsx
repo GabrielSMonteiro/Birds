@@ -19,6 +19,7 @@ import { TactileCard } from '../ui/TactileCard';
 import { BirdAvatar, BIRD_LIST, type BirdId } from '../birds/BirdAvatar';
 import { PlayerSeat } from '../game/PlayerSeat';
 import { supabase } from '../../lib/supabase';
+import { startGame } from '../../services/gameActions';
 import { savePlayerBird } from '../../utils/session';
 import type { GameMode, Player, Room } from '../../types/game';
 
@@ -211,15 +212,12 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
     setActionError(null);
 
     try {
-      const { error } = await supabase
-        .from('rooms')
-        .update({ status: 'ANSWERING' })
-        .eq('id', room.id);
-
-      if (error) throw error;
-      setRoomOptimistic((curr) => (curr ? { ...curr, status: 'ANSWERING' } : curr));
-    } catch {
-      setActionError('Não foi possível iniciar a partida. Tente novamente.');
+      const { room: updatedRoom } = await startGame(room, players);
+      setRoomOptimistic(updatedRoom);
+      setPlayersOptimistic((prev) => prev.map((p) => ({ ...p, birds_count: 0 })));
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Não foi possível iniciar a partida.';
+      setActionError(msg);
     } finally {
       setIsStarting(false);
     }
@@ -563,7 +561,7 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
                 {isStarting ? (
                   <>
                     <Loader2 size={20} className="animate-spin" />
-                    Preparando o voo...
+                    Preparando o ninho...
                   </>
                 ) : (
                   <>
