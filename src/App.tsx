@@ -1,58 +1,103 @@
-import React, { useState, useEffect } from 'react';
-import { useGame } from './context/GameContext';
-import { Header } from './components/Header';
-import { LobbyView } from './components/LobbyView';
-import { AnsweringView } from './components/AnsweringView';
-import { GroupingView } from './components/GroupingView';
-import { FlyingView } from './components/FlyingView';
-import { FinishedView } from './components/FinishedView';
-import { SettingsModal } from './components/SettingsModal';
+import React, { useState } from 'react';
+import { AnimatePresence, motion } from 'framer-motion';
+import { LandingScreen } from './components/screens/LandingScreen';
+import { GameScreen } from './components/screens/GameScreen';
+import type { BirdId } from './components/birds/BirdAvatar';
+import { Monitor, Smartphone } from 'lucide-react';
 
-export const AppContent: React.FC = () => {
-  const { room } = useGame();
-  const [isSettingsOpen, setIsSettingsOpen] = useState(false);
+type Screen = 'landing' | 'game';
 
-  // Lê código da sala pela URL caso o amigo entre pelo link direto ?sala=ABCD
-  useEffect(() => {
-    const params = new URLSearchParams(window.location.search);
-    const roomParam = params.get('sala') || params.get('room');
-    if (roomParam && !room) {
-      // Salva no localStorage para auto-preencher ou entrar
-      localStorage.setItem('flock_pending_room_code', roomParam.toUpperCase());
-    }
-  }, [room]);
+interface PlayerSession {
+  name: string;
+  birdId: BirdId;
+  roomCode?: string;
+}
 
-  const renderCurrentView = () => {
-    if (!room || room.status === 'LOBBY') {
-      return <LobbyView />;
-    }
+export default function App() {
+  const [screen, setScreen] = useState<Screen>('landing');
+  const [session, setSession] = useState<PlayerSession>({ name: 'Gabriel', birdId: 'tucano', roomCode: 'XKYZ' });
+  const [previewMode, setPreviewMode] = useState<Screen>('landing');
 
-    switch (room.status) {
-      case 'ANSWERING':
-        return <AnsweringView />;
-      case 'GROUPING':
-        return <GroupingView />;
-      case 'BIRDS_FLYING':
-        return <FlyingView />;
-      case 'FINISHED':
-        return <FinishedView />;
-      default:
-        return <LobbyView />;
-    }
+  const handleEnterGame = (name: string, birdId: BirdId, roomCode?: string) => {
+    setSession({ name, birdId, roomCode: roomCode || 'XKYZ' });
+    setScreen('game');
+    setPreviewMode('game');
+  };
+
+  const switchPreview = (s: Screen) => {
+    setPreviewMode(s);
+    setScreen(s);
   };
 
   return (
-    <div className="min-h-[100dvh] flex flex-col font-sans">
-      <Header onOpenSettings={() => setIsSettingsOpen(true)} />
-      
-      <main className="flex-1 pb-12">
-        {renderCurrentView()}
-      </main>
+    <div className="relative min-h-[100dvh] bg-paper font-sans">
+      {/* Tela atual */}
+      <AnimatePresence mode="wait">
+        {screen === 'landing' && (
+          <motion.div
+            key="landing"
+            initial={{ opacity: 0, y: 12 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -12 }}
+            transition={{ duration: 0.2 }}
+          >
+            <LandingScreen onEnterGame={handleEnterGame} />
+          </motion.div>
+        )}
 
-      <SettingsModal
-        isOpen={isSettingsOpen}
-        onClose={() => setIsSettingsOpen(false)}
-      />
+        {screen === 'game' && (
+          <motion.div
+            key="game"
+            initial={{ opacity: 0, y: 12 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -12 }}
+            transition={{ duration: 0.2 }}
+            className="flex-1"
+          >
+            <GameScreen
+              playerName={session.name}
+              playerBirdId={session.birdId}
+              roomCode={session.roomCode}
+            />
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* Barra de navegação de Preview Dev */}
+      <div
+        className="fixed bottom-4 left-1/2 -translate-x-1/2 z-[100]
+                   flex items-center gap-1 px-3 py-1.5
+                   bg-ink rounded-full border-2 border-ink
+                   shadow-hard"
+      >
+        <span className="text-sand/70 text-[9px] font-display font-bold uppercase tracking-widest mr-1">
+          Preview Dev
+        </span>
+        <button
+          onClick={() => switchPreview('landing')}
+          className={[
+            'flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-display font-bold transition-all',
+            previewMode === 'landing'
+              ? 'bg-nest text-ink'
+              : 'text-white/70 hover:text-white',
+          ].join(' ')}
+        >
+          <Smartphone size={11} />
+          Entrada
+        </button>
+        <button
+          onClick={() => switchPreview('game')}
+          className={[
+            'flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-display font-bold transition-all',
+            previewMode === 'game'
+              ? 'bg-nest text-ink'
+              : 'text-white/70 hover:text-white',
+          ].join(' ')}
+        >
+          <Monitor size={11} />
+          Mesa de Jogo
+        </button>
+      </div>
     </div>
   );
-};
+}

@@ -2,26 +2,130 @@
 @tailwind components;
 @tailwind utilities;
 
-@layer utilities {
-  /* Animação de tremor quando o pássaro bate no card */
-  @keyframes card-shake {
-    0%, 100% { transform: translateX(0) rotate(0deg); }
-    20% { transform: translateX(-6px) rotate(-2deg); }
-    40% { transform: translateX(6px) rotate(2deg); }
-    60% { transform: translateX(-4px) rotate(-1deg); }
-    80% { transform: translateX(4px) rotate(1deg); }
+/* =========================================================
+   BASE — tokens do DESIGN.md implementados em CSS
+   ========================================================= */
+@layer base {
+  :root {
+    --bg-paper:          #FAF5E9;
+    --bg-surface:        #FFFDF8;
+    --bg-sand:           #EFE6D0;
+    --ink-primary:       #262322;
+    --ink-muted:         #635C56;
+    --flow-green:        #2E8B57;
+    --flow-green-soft:   #DCF2E4;
+    --rebel-coral:       #E05A47;
+    --rebel-coral-soft:  #FCE2DE;
+    --nest-ochre:        #EAB308;
+    --sky-blue:          #4A8FE7;
   }
 
-  .animate-shake {
-    animation: card-shake 0.4s ease-in-out;
+  html {
+    /* Usa dvh para mobile: evita que o teclado quebre o layout */
+    min-height: 100dvh;
+  }
+
+  body {
+    font-family: 'Plus Jakarta Sans', sans-serif;
+    font-weight: 500;
+    background-color: var(--bg-paper);
+    color: var(--ink-primary);
+    min-height: 100dvh;
+    /* Textura sutil de granulação para sensação de papel */
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='300' height='300'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.75' numOctaves='4' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='300' height='300' filter='url(%23noise)' opacity='0.035'/%3E%3C/svg%3E");
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    overflow-x: hidden;
+  }
+
+  /* Seleção de texto temática */
+  ::selection {
+    background-color: var(--nest-ochre);
+    color: var(--ink-primary);
   }
 }
 
-/* Textura sutil de papel de jogo de tabuleiro */
-body {
-  background-color: #FAF5E9;
-  background-image: radial-gradient(#262322 0.75px, transparent 0.75px);
-  background-size: 24px 24px;
-  background-position: 0 0;
-  color: #262322;
+/* =========================================================
+   UTILITÁRIOS TÁTEIS — componentes físicos do jogo
+   ========================================================= */
+@layer components {
+  /* Botão primário — Ocre */
+  .btn-primary {
+    @apply inline-flex items-center justify-center gap-2
+           bg-nest text-ink font-display font-bold
+           border-2 border-ink rounded-btn
+           shadow-hard transition-all duration-75
+           active:translate-y-[3px] active:shadow-hard-press
+           disabled:opacity-50 disabled:pointer-events-none;
+  }
+
+  /* Botão secundário — Branco Quente */
+  .btn-secondary {
+    @apply inline-flex items-center justify-center gap-2
+           bg-surface text-ink font-display font-semibold
+           border-2 border-ink rounded-btn
+           shadow-hard transition-all duration-75
+           active:translate-y-[3px] active:shadow-hard-press
+           disabled:opacity-50 disabled:pointer-events-none;
+  }
+
+  /* Botão success — Verde */
+  .btn-success {
+    @apply inline-flex items-center justify-center gap-2
+           bg-flow-green text-white font-display font-bold
+           border-2 border-ink rounded-btn
+           shadow-hard transition-all duration-75
+           active:translate-y-[3px] active:shadow-hard-press
+           disabled:opacity-50 disabled:pointer-events-none;
+  }
+
+  /* Botão danger — Coral */
+  .btn-danger {
+    @apply inline-flex items-center justify-center gap-2
+           bg-rebel-coral text-white font-display font-bold
+           border-2 border-ink rounded-btn
+           shadow-hard transition-all duration-75
+           active:translate-y-[3px] active:shadow-hard-press
+           disabled:opacity-50 disabled:pointer-events-none;
+  }
+
+  /* Card tátil — base para cartas e modais */
+  .card {
+    @apply bg-surface border-2 border-ink rounded-card shadow-hard-lg;
+  }
+
+  /* Card pequeno — avatares e badges de jogador */
+  .card-sm {
+    @apply bg-surface border-2 border-ink rounded-btn shadow-hard;
+  }
+
+  /* Badge de categoria estilo carimbo */
+  .stamp-badge {
+    @apply inline-flex items-center gap-1.5 px-2.5 py-1
+           bg-sky text-white text-xs font-display font-bold
+           border border-ink rounded-full;
+  }
+
+  /* Label de placar em coral */
+  .bird-count-badge {
+    @apply flex items-center justify-center min-w-[20px] h-5
+           bg-rebel-coral text-white text-xs font-display font-bold
+           border border-ink rounded-full px-1
+           shadow-hard-xs;
+  }
+}
+
+/* =========================================================
+   UTILITÁRIOS EXTRAS
+   ========================================================= */
+@layer utilities {
+  .font-display { font-family: 'Bricolage Grotesque', sans-serif; }
+  .font-hand    { font-family: 'Patrick Hand', cursive; }
+
+  /* Esconde scrollbar mas mantém scroll */
+  .scrollbar-hide {
+    -ms-overflow-style: none;
+    scrollbar-width: none;
+  }
+  .scrollbar-hide::-webkit-scrollbar { display: none; }
 }
