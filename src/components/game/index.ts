@@ -4,6 +4,7 @@ export { AnswerSlate } from './AnswerSlate';
 export { PlayerSeat } from './PlayerSeat';
 export { BirdFlightOverlay } from './BirdFlightOverlay';
 export { AnsweringView } from './AnsweringView';
-export { GroupingPlaceholderView } from './GroupingPlaceholderView';
+export { GroupingView } from './GroupingView';
+export { BirdsFlyingPlaceholderView } from './BirdsFlyingPlaceholderView';
 export type { PlayerSeatData } from './PlayerSeat';
 export type { FlightSpec } from './BirdFlightOverlay';

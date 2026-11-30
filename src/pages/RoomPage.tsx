@@ -15,7 +15,8 @@ import { TactileCard } from '../components/ui/TactileCard';
 import { BirdAvatar, BIRD_LIST, type BirdId } from '../components/birds/BirdAvatar';
 import { LobbyView } from '../components/lobby/LobbyView';
 import { AnsweringView } from '../components/game/AnsweringView';
-import { GroupingPlaceholderView } from '../components/game/GroupingPlaceholderView';
+import { GroupingView } from '../components/game/GroupingView';
+import { BirdsFlyingPlaceholderView } from '../components/game/BirdsFlyingPlaceholderView';
 import { useRoomRealtime } from '../hooks/useRoomRealtime';
 import { useRoundRealtime } from '../hooks/useRoundRealtime';
 import { returnToLobby } from '../services/gameActions';
@@ -375,7 +376,21 @@ export const RoomPage: React.FC = () => {
 
     if (room.status === 'GROUPING') {
       return (
-        <GroupingPlaceholderView
+        <GroupingView
+          room={room}
+          players={players}
+          currentPlayer={currentPlayer}
+          currentRound={currentRound}
+          answers={answers}
+          onAnswersOptimisticUpdate={setAnswersOptimistic}
+          onRoomOptimisticUpdate={handleRoomOptimisticUpdate}
+        />
+      );
+    }
+
+    if (room.status === 'BIRDS_FLYING') {
+      return (
+        <BirdsFlyingPlaceholderView
           room={room}
           players={players}
           currentPlayer={currentPlayer}
@@ -386,7 +401,7 @@ export const RoomPage: React.FC = () => {
       );
     }
 
-    // Placeholder para etapas futuras (BIRDS_FLYING / FINISHED)
+    // Placeholder para etapa futura (FINISHED)
     const isHost = room.host_token === currentPlayer.player_token;
     return (
       <div className="min-h-[100dvh] flex items-center justify-center px-4 py-8">

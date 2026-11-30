@@ -1,5 +1,12 @@
 import { getSupabaseClient } from '../lib/supabase';
 import { pickRandomQuestion } from '../utils/questions';
+import {
+  autoGroupAnswers,
+  calculateRoundScores,
+  isValidAnswer,
+  TIMEOUT_GROUP_ID,
+  type RoundScoreSummary,
+} from '../utils/grouping';
 import type { Answer, Player, Room, Round } from '../types/game';
 
 /**
@@ -21,7 +28,6 @@ export async function startGame(
         : Math.max(30, players.length * 6)
       : room.birds_pool;
 
-  // Zera o placar de pássaros de todos os jogadores da sala
   const { error: resetPlayersError } = await supabase
     .from('players')
     .update({ birds_count: 0 })
@@ -31,7 +37,6 @@ export async function startGame(
     throw new Error(`Erro ao zerar placar dos jogadores: ${resetPlayersError.message}`);
   }
 
-  // Inicia Rodada 1 a partir de current_round = 0
   return startNextRound({
     ...room,
     birds_pool: initialPool,
@@ -53,7 +58,6 @@ export async function startNextRound(
   const timerSeconds = room.timer_seconds > 0 ? room.timer_seconds : 45;
   const endsAt = new Date(Date.now() + timerSeconds * 1000).toISOString();
 
-  // 1. Cria a nova rodada no banco primeiro (evita race condition nos clientes)
   const { data: insertedRound, error: roundError } = await supabase
     .from('rounds')
     .insert({
@@ -72,7 +76,6 @@ export async function startNextRound(
     throw new Error(`Erro ao criar rodada: ${roundError?.message ?? 'resposta vazia'}`);
   }
 
-  // 2. Só após o INSERT da rodada ter sucesso, atualiza o estado da sala
   const { data: updatedRoom, error: roomError } = await supabase
     .from('rooms')
     .update({
@@ -136,20 +139,280 @@ export async function submitAnswer(
 }
 
 /**
- * Avança a sala de ANSWERING para GROUPING de forma idempotente.
+ * Busca as respostas da rodada, aplica pré-agrupamento automático (Levenshtein + normalização)
+ * e só então muda `rooms.status` para `'GROUPING'` de forma idempotente.
  */
-export async function advanceToGrouping(roomId: string): Promise<void> {
+export async function advanceToGrouping(roomId: string, roundId: string): Promise<void> {
   const supabase = getSupabaseClient();
 
-  const { error } = await supabase
+  const { data: roomCheck, error: checkError } = await supabase
+    .from('rooms')
+    .select('status')
+    .eq('id', roomId)
+    .maybeSingle();
+
+  if (checkError) {
+    throw new Error(`Erro ao verificar sala: ${checkError.message}`);
+  }
+  if (!roomCheck || roomCheck.status !== 'ANSWERING') {
+    return;
+  }
+
+  const { data: answersData, error: answersError } = await supabase
+    .from('answers')
+    .select('*')
+    .eq('round_id', roundId);
+
+  if (answersError) {
+    throw new Error(`Erro ao buscar respostas para agrupamento: ${answersError.message}`);
+  }
+
+  const roundAnswers = (answersData ?? []) as Answer[];
+  const groupMap = autoGroupAnswers(roundAnswers);
+
+  const updates = Object.entries(groupMap).map(([answerId, groupId]) =>
+    supabase.from('answers').update({ group_id: groupId }).eq('id', answerId)
+  );
+
+  if (updates.length > 0) {
+    const results = await Promise.all(updates);
+    const failed = results.find((r) => r.error);
+    if (failed?.error) {
+      throw new Error(`Erro ao salvar pré-agrupamento: ${failed.error.message}`);
+    }
+  }
+
+  const { error: statusError } = await supabase
     .from('rooms')
     .update({ status: 'GROUPING' })
     .eq('id', roomId)
     .eq('status', 'ANSWERING');
 
-  if (error) {
-    throw new Error(`Erro ao avançar para revelação: ${error.message}`);
+  if (statusError) {
+    throw new Error(`Erro ao avançar para Mesa de Julgamento: ${statusError.message}`);
   }
+}
+
+/**
+ * Funde todas as respostas de `sourceGroupId` para `targetGroupId` dentro de uma rodada.
+ */
+export async function mergeAnswerGroups(
+  roundId: string,
+  sourceGroupId: string,
+  targetGroupId: string
+): Promise<void> {
+  if (!sourceGroupId || !targetGroupId || sourceGroupId === targetGroupId) return;
+  const supabase = getSupabaseClient();
+
+  const { error } = await supabase
+    .from('answers')
+    .update({ group_id: targetGroupId })
+    .eq('round_id', roundId)
+    .eq('group_id', sourceGroupId);
+
+  if (error) {
+    throw new Error(`Erro ao juntar galhos: ${error.message}`);
+  }
+}
+
+/**
+ * Separa uma resposta específica para um novo grupo exclusivo.
+ */
+export async function splitAnswerFromGroup(answerId: string): Promise<string> {
+  const supabase = getSupabaseClient();
+
+  const suffix =
+    typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+      ? crypto.randomUUID().slice(0, 8)
+      : Math.random().toString(36).slice(2, 10);
+  const newGroupId = `grp_${suffix}`;
+
+  const { error } = await supabase
+    .from('answers')
+    .update({ group_id: newGroupId })
+    .eq('id', answerId);
+
+  if (error) {
+    throw new Error(`Erro ao separar resposta: ${error.message}`);
+  }
+
+  return newGroupId;
+}
+
+/**
+ * Reexecuta o pré-agrupamento automático em todas as respostas válidas da rodada.
+ */
+export async function reapplyAutoGrouping(
+  roundId: string,
+  answers: Answer[]
+): Promise<Record<string, string>> {
+  const supabase = getSupabaseClient();
+  const groupMap = autoGroupAnswers(answers);
+
+  const updates = Object.entries(groupMap).map(([answerId, groupId]) =>
+    supabase
+      .from('answers')
+      .update({ group_id: groupId })
+      .eq('id', answerId)
+      .eq('round_id', roundId)
+  );
+
+  if (updates.length > 0) {
+    const results = await Promise.all(updates);
+    const failed = results.find((r) => r.error);
+    if (failed?.error) {
+      throw new Error(`Erro ao reagrupar automaticamente: ${failed.error.message}`);
+    }
+  }
+
+  return groupMap;
+}
+
+/**
+ * Confirma os galhos da Mesa de Julgamento, calcula a pontuação exata (0 / +1 / +2),
+ * registra timeouts, atualiza placares/ninho e avança a sala para BIRDS_FLYING de forma idempotente.
+ */
+export async function confirmGroupingAndScore(
+  room: Room,
+  round: Round,
+  players: Player[],
+  answers: Answer[]
+): Promise<{
+  scoreSummary: RoundScoreSummary;
+  nextBirdsPool: number;
+  applied: boolean;
+}> {
+  const supabase = getSupabaseClient();
+
+  // Trava idempotente: só pontua se a sala ainda estiver em GROUPING no banco
+  const { data: freshRoom, error: roomCheckErr } = await supabase
+    .from('rooms')
+    .select('status, birds_pool, mode')
+    .eq('id', room.id)
+    .maybeSingle();
+
+  if (roomCheckErr) {
+    throw new Error(`Erro ao validar estado da sala: ${roomCheckErr.message}`);
+  }
+
+  if (!freshRoom || freshRoom.status !== 'GROUPING') {
+    const fallback = calculateRoundScores(players, answers);
+    return {
+      scoreSummary: fallback,
+      nextBirdsPool: freshRoom?.birds_pool ?? room.birds_pool,
+      applied: false,
+    };
+  }
+
+  // Busca respostas mais recentes do banco para pontuar exatamente o estado final dos galhos
+  const { data: latestAnswersData, error: latestAnsErr } = await supabase
+    .from('answers')
+    .select('*')
+    .eq('round_id', round.id);
+
+  if (latestAnsErr) {
+    throw new Error(`Erro ao carregar respostas finais: ${latestAnsErr.message}`);
+  }
+
+  const latestAnswers = (latestAnswersData ?? answers) as Answer[];
+  const scoreSummary = calculateRoundScores(players, latestAnswers);
+
+  const answerByPlayerId = new Map<string, Answer>();
+  latestAnswers.forEach((a) => answerByPlayerId.set(a.player_id, a));
+
+  // 1) Persiste respostas de timeout (+2 pássaros) para histórico completo pós-F5
+  const timeoutPayloads = players
+    .filter((p) => scoreSummary.scoresByPlayerId[p.id]?.category === 'TIMEOUT')
+    .map((p) => ({
+      round_id: round.id,
+      player_id: p.id,
+      raw_text: '',
+      group_id: TIMEOUT_GROUP_ID,
+      birds_received: 2,
+      submitted_at: new Date().toISOString(),
+    }));
+
+  if (timeoutPayloads.length > 0) {
+    const { error: timeoutErr } = await supabase
+      .from('answers')
+      .upsert(timeoutPayloads, { onConflict: 'round_id,player_id' });
+
+    if (timeoutErr) {
+      throw new Error(`Erro ao registrar tempos esgotados: ${timeoutErr.message}`);
+    }
+  }
+
+  // 2) Atualiza birds_received nas respostas válidas
+  const validAnswerUpdates = latestAnswers.filter(isValidAnswer).map((ans) => {
+    const received = scoreSummary.scoresByPlayerId[ans.player_id]?.birdsReceived ?? 0;
+    return supabase
+      .from('answers')
+      .update({ birds_received: received })
+      .eq('id', ans.id);
+  });
+
+  if (validAnswerUpdates.length > 0) {
+    const ansResults = await Promise.all(validAnswerUpdates);
+    const failedAns = ansResults.find((r) => r.error);
+    if (failedAns?.error) {
+      throw new Error(`Erro ao salvar pontuação das respostas: ${failedAns.error.message}`);
+    }
+  }
+
+  // 3) Salva majority_group_ids na rodada
+  const { error: roundUpdateErr } = await supabase
+    .from('rounds')
+    .update({ majority_group_ids: scoreSummary.majorityGroupIds })
+    .eq('id', round.id);
+
+  if (roundUpdateErr) {
+    throw new Error(`Erro ao atualizar grupos vencedores: ${roundUpdateErr.message}`);
+  }
+
+  // 4) Soma birds_received no birds_count dos jogadores penalizados
+  const playerUpdates = players
+    .map((player) => {
+      const received = scoreSummary.scoresByPlayerId[player.id]?.birdsReceived ?? 0;
+      if (received <= 0) return null;
+      return supabase
+        .from('players')
+        .update({ birds_count: player.birds_count + received })
+        .eq('id', player.id);
+    })
+    .filter((p): p is NonNullable<typeof p> => p !== null);
+
+  if (playerUpdates.length > 0) {
+    const pResults = await Promise.all(playerUpdates);
+    const failedPlayer = pResults.find((r) => r.error);
+    if (failedPlayer?.error) {
+      throw new Error(`Erro ao atualizar placar dos jogadores: ${failedPlayer.error.message}`);
+    }
+  }
+
+  // 5) Atualiza birds_pool (no modo POOL) e avança status da sala para BIRDS_FLYING
+  const nextBirdsPool =
+    freshRoom.mode === 'POOL'
+      ? Math.max(0, freshRoom.birds_pool - scoreSummary.totalBirdsAwarded)
+      : freshRoom.birds_pool;
+
+  const { error: roomUpdateErr } = await supabase
+    .from('rooms')
+    .update({
+      status: 'BIRDS_FLYING',
+      birds_pool: nextBirdsPool,
+    })
+    .eq('id', room.id)
+    .eq('status', 'GROUPING');
+
+  if (roomUpdateErr) {
+    throw new Error(`Erro ao iniciar revoada: ${roomUpdateErr.message}`);
+  }
+
+  return {
+    scoreSummary,
+    nextBirdsPool,
+    applied: true,
+  };
 }
 
 /**

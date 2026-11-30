@@ -116,7 +116,7 @@ export const AnsweringView: React.FC<AnsweringViewProps> = ({
       if (advancingRoundIdRef.current === targetRoundId) return;
       advancingRoundIdRef.current = targetRoundId;
       try {
-        await advanceToGrouping(room.id);
+        await advanceToGrouping(room.id, targetRoundId);
         onRoomOptimisticUpdate({ status: 'GROUPING' });
       } catch (err) {
         advancingRoundIdRef.current = null;
@@ -155,14 +155,12 @@ export const AnsweringView: React.FC<AnsweringViewProps> = ({
   };
 
   const handleEndTimeEarly = async () => {
-    if (!isHost || isEndingEarly) return;
+    if (!isHost || isEndingEarly || !currentRound) return;
     setIsEndingEarly(true);
     setErrorMsg(null);
     try {
-      if (currentRound) {
-        advancingRoundIdRef.current = currentRound.id;
-      }
-      await advanceToGrouping(room.id);
+      advancingRoundIdRef.current = currentRound.id;
+      await advanceToGrouping(room.id, currentRound.id);
       onRoomOptimisticUpdate({ status: 'GROUPING' });
     } catch (err) {
       advancingRoundIdRef.current = null;
