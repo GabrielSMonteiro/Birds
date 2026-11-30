@@ -1,0 +1,27 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer utilities {
+  /* Animação de tremor quando o pássaro bate no card */
+  @keyframes card-shake {
+    0%, 100% { transform: translateX(0) rotate(0deg); }
+    20% { transform: translateX(-6px) rotate(-2deg); }
+    40% { transform: translateX(6px) rotate(2deg); }
+    60% { transform: translateX(-4px) rotate(-1deg); }
+    80% { transform: translateX(4px) rotate(1deg); }
+  }
+
+  .animate-shake {
+    animation: card-shake 0.4s ease-in-out;
+  }
+}
+
+/* Textura sutil de papel de jogo de tabuleiro */
+body {
+  background-color: #FAF5E9;
+  background-image: radial-gradient(#262322 0.75px, transparent 0.75px);
+  background-size: 24px 24px;
+  background-position: 0 0;
+  color: #262322;
+}

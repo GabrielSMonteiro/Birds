@@ -1,0 +1,1002 @@
+[
+  {
+    "id": 1,
+    "categoria": "Comida e bebida",
+    "texto": "Melhor sabor de pizza."
+  },
+  {
+    "id": 2,
+    "categoria": "Comida e bebida",
+    "texto": "Um ingrediente que estraga qualquer comida."
+  },
+  {
+    "id": 3,
+    "categoria": "Comida e bebida",
+    "texto": "Melhor salgadinho de festa infantil."
+  },
+  {
+    "id": 4,
+    "categoria": "Comida e bebida",
+    "texto": "Comida obrigatória em um churrasco."
+  },
+  {
+    "id": 5,
+    "categoria": "Comida e bebida",
+    "texto": "Melhor acompanhamento para batata frita."
+  },
+  {
+    "id": 6,
+    "categoria": "Comida e bebida",
+    "texto": "Uma fruta que dá preguiça de descascar."
+  },
+  {
+    "id": 7,
+    "categoria": "Comida e bebida",
+    "texto": "Melhor sabor de sorvete."
+  },
+  {
+    "id": 8,
+    "categoria": "Comida e bebida",
+    "texto": "Comida que fica ainda melhor no dia seguinte."
+  },
+  {
+    "id": 9,
+    "categoria": "Comida e bebida",
+    "texto": "Melhor doce brasileiro."
+  },
+  {
+    "id": 10,
+    "categoria": "Comida e bebida",
+    "texto": "O que nunca pode faltar no café da manhã."
+  },
+  {
+    "id": 11,
+    "categoria": "Comida e bebida",
+    "texto": "Pior sabor de pizza que já inventaram."
+  },
+  {
+    "id": 12,
+    "categoria": "Comida e bebida",
+    "texto": "Melhor bebida para acompanhar um hambúrguer."
+  },
+  {
+    "id": 13,
+    "categoria": "Comida e bebida",
+    "texto": "Uma comida que você comeria todos os dias pelo resto da vida."
+  },
+  {
+    "id": 14,
+    "categoria": "Comida e bebida",
+    "texto": "Melhor recheio de pastel de feira."
+  },
+  {
+    "id": 15,
+    "categoria": "Comida e bebida",
+    "texto": "Comida típica de dia chuvoso."
+  },
+  {
+    "id": 16,
+    "categoria": "Comida e bebida",
+    "texto": "Pior legume ou verdura que existe."
+  },
+  {
+    "id": 17,
+    "categoria": "Comida e bebida",
+    "texto": "Melhor chocolate de supermercado."
+  },
+  {
+    "id": 18,
+    "categoria": "Comida e bebida",
+    "texto": "Um tempero indispensável na cozinha."
+  },
+  {
+    "id": 19,
+    "categoria": "Comida e bebida",
+    "texto": "Melhor comida de rua."
+  },
+  {
+    "id": 20,
+    "categoria": "Comida e bebida",
+    "texto": "Algo que as pessoas colocam no cachorro-quente e gera polêmica."
+  },
+  {
+    "id": 21,
+    "categoria": "Comida e bebida",
+    "texto": "Melhor sabor de suco natural."
+  },
+  {
+    "id": 22,
+    "categoria": "Comida e bebida",
+    "texto": "Comida que todo mundo finge que gosta só para parecer chique."
+  },
+  {
+    "id": 23,
+    "categoria": "Comida e bebida",
+    "texto": "Melhor acompanhamento para o arroz com feijão."
+  },
+  {
+    "id": 24,
+    "categoria": "Comida e bebida",
+    "texto": "Um lanche clássico da madrugada."
+  },
+  {
+    "id": 25,
+    "categoria": "Comida e bebida",
+    "texto": "Melhor sobremesa de almoço de domingo."
+  },
+  {
+    "id": 26,
+    "categoria": "Cultura pop, filmes, séries e jogos",
+    "texto": "Melhor vilão da história do cinema."
+  },
+  {
+    "id": 27,
+    "categoria": "Cultura pop, filmes, séries e jogos",
+    "texto": "Um filme que quase todo mundo já assistiu pelo menos uma vez."
+  },
+  {
+    "id": 28,
+    "categoria": "Cultura pop, filmes, séries e jogos",
+    "texto": "Melhor super-herói de todos os tempos."
+  },
+  {
+    "id": 29,
+    "categoria": "Cultura pop, filmes, séries e jogos",
+    "texto": "Personagem de desenho animado mais irritante."
+  },
+  {
+    "id": 30,
+    "categoria": "Cultura pop, filmes, séries e jogos",
+    "texto": "Melhor franquia de filmes já feita."
+  },
+  {
+    "id": 31,
+    "categoria": "Cultura pop, filmes, séries e jogos",
+    "texto": "Um jogo de videogame que marcou gerações."
+  },
+  {
+    "id": 32,
+    "categoria": "Cultura pop, filmes, séries e jogos",
+    "texto": "Melhor animação da Disney ou Pixar."
+  },
+  {
+    "id": 33,
+    "categoria": "Cultura pop, filmes, séries e jogos",
+    "texto": "Uma série que deveria ter acabado antes."
+  },
+  {
+    "id": 34,
+    "categoria": "Cultura pop, filmes, séries e jogos",
+    "texto": "Personagem fictício que você chamaria para uma festa."
+  },
+  {
+    "id": 35,
+    "categoria": "Cultura pop, filmes, séries e jogos",
+    "texto": "Melhor música para cantar no karaokê."
+  },
+  {
+    "id": 36,
+    "categoria": "Cultura pop, filmes, séries e jogos",
+    "texto": "Um filme clássico da Sessão da Tarde."
+  },
+  {
+    "id": 37,
+    "categoria": "Cultura pop, filmes, séries e jogos",
+    "texto": "Melhor dupla da ficção."
+  },
+  {
+    "id": 38,
+    "categoria": "Cultura pop, filmes, séries e jogos",
+    "texto": "Um personagem de anime que até quem não vê anime conhece."
+  },
+  {
+    "id": 39,
+    "categoria": "Cultura pop, filmes, séries e jogos",
+    "texto": "Melhor banda de rock de todos os tempos."
+  },
+  {
+    "id": 40,
+    "categoria": "Cultura pop, filmes, séries e jogos",
+    "texto": "Um filme de terror que dá medo de verdade."
+  },
+  {
+    "id": 41,
+    "categoria": "Cultura pop, filmes, séries e jogos",
+    "texto": "Melhor jogo de tabuleiro ou cartas clássico."
+  },
+  {
+    "id": 42,
+    "categoria": "Cultura pop, filmes, séries e jogos",
+    "texto": "Um ator ou atriz que sempre parece fazer o mesmo papel."
+  },
+  {
+    "id": 43,
+    "categoria": "Cultura pop, filmes, séries e jogos",
+    "texto": "Melhor desenho animado que passava de manhã na TV."
+  },
+  {
+    "id": 44,
+    "categoria": "Cultura pop, filmes, séries e jogos",
+    "texto": "Uma música que toca e todo mundo sabe o refrão."
+  },
+  {
+    "id": 45,
+    "categoria": "Cultura pop, filmes, séries e jogos",
+    "texto": "Melhor universo fictício para morar."
+  },
+  {
+    "id": 46,
+    "categoria": "Cultura pop, filmes, séries e jogos",
+    "texto": "Personagem que morreu cedo demais em um filme ou série."
+  },
+  {
+    "id": 47,
+    "categoria": "Cultura pop, filmes, séries e jogos",
+    "texto": "Melhor trilogia do cinema."
+  },
+  {
+    "id": 48,
+    "categoria": "Cultura pop, filmes, séries e jogos",
+    "texto": "Um meme brasileiro inesquecível."
+  },
+  {
+    "id": 49,
+    "categoria": "Cultura pop, filmes, séries e jogos",
+    "texto": "Melhor console de videogame da história."
+  },
+  {
+    "id": 50,
+    "categoria": "Cultura pop, filmes, séries e jogos",
+    "texto": "Um livro famoso do qual a maioria só viu o filme."
+  },
+  {
+    "id": 51,
+    "categoria": "Sobrevivência, hipóteses e \"E se...\"",
+    "texto": "Melhor arma para um apocalipse zumbi."
+  },
+  {
+    "id": 52,
+    "categoria": "Sobrevivência, hipóteses e \"E se...\"",
+    "texto": "Melhor superpoder para ter na vida real."
+  },
+  {
+    "id": 53,
+    "categoria": "Sobrevivência, hipóteses e \"E se...\"",
+    "texto": "Primeiro item que você levaria para uma ilha deserta."
+  },
+  {
+    "id": 54,
+    "categoria": "Sobrevivência, hipóteses e \"E se...\"",
+    "texto": "Melhor lugar para se esconder durante um apocalipse."
+  },
+  {
+    "id": 55,
+    "categoria": "Sobrevivência, hipóteses e \"E se...\"",
+    "texto": "Primeira coisa que você compraria se ganhasse na Mega-Sena."
+  },
+  {
+    "id": 56,
+    "categoria": "Sobrevivência, hipóteses e \"E se...\"",
+    "texto": "Pior superpoder que alguém poderia ter."
+  },
+  {
+    "id": 57,
+    "categoria": "Sobrevivência, hipóteses e \"E se...\"",
+    "texto": "Um objeto comum de casa que serviria como arma em uma invasão."
+  },
+  {
+    "id": 58,
+    "categoria": "Sobrevivência, hipóteses e \"E se...\"",
+    "texto": "Melhor veículo para uma fuga de cinema."
+  },
+  {
+    "id": 59,
+    "categoria": "Sobrevivência, hipóteses e \"E se...\"",
+    "texto": "Se você pudesse viajar no tempo, para qual época iria?"
+  },
+  {
+    "id": 60,
+    "categoria": "Sobrevivência, hipóteses e \"E se...\"",
+    "texto": "Um animal que você escolheria para te defender em uma briga."
+  },
+  {
+    "id": 61,
+    "categoria": "Sobrevivência, hipóteses e \"E se...\"",
+    "texto": "O que a maioria faria se ficasse invisível por 24 horas?"
+  },
+  {
+    "id": 62,
+    "categoria": "Sobrevivência, hipóteses e \"E se...\"",
+    "texto": "Profissão mais útil para ter na equipe durante o fim do mundo."
+  },
+  {
+    "id": 63,
+    "categoria": "Sobrevivência, hipóteses e \"E se...\"",
+    "texto": "Uma coisa que ninguém faria nem por 1 milhão de reais."
+  },
+  {
+    "id": 64,
+    "categoria": "Sobrevivência, hipóteses e \"E se...\"",
+    "texto": "Se alienígenas chegassem à Terra, qual celebridade deveria nos representar?"
+  },
+  {
+    "id": 65,
+    "categoria": "Sobrevivência, hipóteses e \"E se...\"",
+    "texto": "Melhor objeto mágico da ficção para ter em casa."
+  },
+  {
+    "id": 66,
+    "categoria": "Sobrevivência, hipóteses e \"E se...\"",
+    "texto": "Um lugar onde ninguém gostaria de passar a noite sozinho."
+  },
+  {
+    "id": 67,
+    "categoria": "Sobrevivência, hipóteses e \"E se...\"",
+    "texto": "Algo bobo que um fantasma faria só para irritar os moradores da casa."
+  },
+  {
+    "id": 68,
+    "categoria": "Sobrevivência, hipóteses e \"E se...\"",
+    "texto": "Melhor jeito de gastar R$ 100 em um único dia."
+  },
+  {
+    "id": 69,
+    "categoria": "Sobrevivência, hipóteses e \"E se...\"",
+    "texto": "Se animais pudessem falar, qual seria o mais fofoqueiro?"
+  },
+  {
+    "id": 70,
+    "categoria": "Sobrevivência, hipóteses e \"E se...\"",
+    "texto": "Um item inútil que alguém levaria para o espaço só por capricho."
+  },
+  {
+    "id": 71,
+    "categoria": "Sobrevivência, hipóteses e \"E se...\"",
+    "texto": "Pior cenário de filme catástrofe para viver na vida real."
+  },
+  {
+    "id": 72,
+    "categoria": "Sobrevivência, hipóteses e \"E se...\"",
+    "texto": "Se você pudesse dominar uma habilidade instantaneamente, qual seria?"
+  },
+  {
+    "id": 73,
+    "categoria": "Sobrevivência, hipóteses e \"E se...\"",
+    "texto": "Melhor disfarce para não ser reconhecido na rua."
+  },
+  {
+    "id": 74,
+    "categoria": "Sobrevivência, hipóteses e \"E se...\"",
+    "texto": "Pior momento para acabar a bateria do celular."
+  },
+  {
+    "id": 75,
+    "categoria": "Sobrevivência, hipóteses e \"E se...\"",
+    "texto": "Um objeto atual que deixaria alguém do século XVIII chocado."
+  },
+  {
+    "id": 76,
+    "categoria": "Cotidiano e vida moderna",
+    "texto": "Pior tarefa doméstica."
+  },
+  {
+    "id": 77,
+    "categoria": "Cotidiano e vida moderna",
+    "texto": "Aplicativo do celular sem o qual ninguém vive."
+  },
+  {
+    "id": 78,
+    "categoria": "Cotidiano e vida moderna",
+    "texto": "Algo que sempre some dentro de casa."
+  },
+  {
+    "id": 79,
+    "categoria": "Cotidiano e vida moderna",
+    "texto": "Pior coisa que pode acontecer no transporte público."
+  },
+  {
+    "id": 80,
+    "categoria": "Cotidiano e vida moderna",
+    "texto": "Uma desculpa clássica para cancelar um compromisso."
+  },
+  {
+    "id": 81,
+    "categoria": "Cotidiano e vida moderna",
+    "texto": "Melhor invenção da humanidade."
+  },
+  {
+    "id": 82,
+    "categoria": "Cotidiano e vida moderna",
+    "texto": "Algo irritante que as pessoas fazem no cinema."
+  },
+  {
+    "id": 83,
+    "categoria": "Cotidiano e vida moderna",
+    "texto": "Um som que acorda qualquer pessoa na hora."
+  },
+  {
+    "id": 84,
+    "categoria": "Cotidiano e vida moderna",
+    "texto": "Pior fila para enfrentar."
+  },
+  {
+    "id": 85,
+    "categoria": "Cotidiano e vida moderna",
+    "texto": "Algo que todo mundo deixa para fazer na última hora."
+  },
+  {
+    "id": 86,
+    "categoria": "Cotidiano e vida moderna",
+    "texto": "Uma compra por impulso clássica da internet."
+  },
+  {
+    "id": 87,
+    "categoria": "Cotidiano e vida moderna",
+    "texto": "Pior lugar para sentir vontade de ir ao banheiro."
+  },
+  {
+    "id": 88,
+    "categoria": "Cotidiano e vida moderna",
+    "texto": "Um objeto que quase todo mundo tem em casa, mas raramente usa."
+  },
+  {
+    "id": 89,
+    "categoria": "Cotidiano e vida moderna",
+    "texto": "Algo simples que dá uma satisfação absurda no dia a dia."
+  },
+  {
+    "id": 90,
+    "categoria": "Cotidiano e vida moderna",
+    "texto": "Pior momento para a internet cair."
+  },
+  {
+    "id": 91,
+    "categoria": "Cotidiano e vida moderna",
+    "texto": "Uma mentira inocente que todo mundo já contou."
+  },
+  {
+    "id": 92,
+    "categoria": "Cotidiano e vida moderna",
+    "texto": "Melhor jeito de passar o tempo quando acaba a luz."
+  },
+  {
+    "id": 93,
+    "categoria": "Cotidiano e vida moderna",
+    "texto": "Algo que as pessoas fazem no elevador para evitar contato visual."
+  },
+  {
+    "id": 94,
+    "categoria": "Cotidiano e vida moderna",
+    "texto": "Pior tipo de notificação para receber no celular."
+  },
+  {
+    "id": 95,
+    "categoria": "Cotidiano e vida moderna",
+    "texto": "Um hábito irritante no trânsito."
+  },
+  {
+    "id": 96,
+    "categoria": "Cotidiano e vida moderna",
+    "texto": "Melhor horário do dia."
+  },
+  {
+    "id": 97,
+    "categoria": "Cotidiano e vida moderna",
+    "texto": "Algo que sempre quebra na hora em que você mais precisa."
+  },
+  {
+    "id": 98,
+    "categoria": "Cotidiano e vida moderna",
+    "texto": "Uma coisa que todo brasileiro tem na cozinha."
+  },
+  {
+    "id": 99,
+    "categoria": "Cotidiano e vida moderna",
+    "texto": "Pior dia da semana."
+  },
+  {
+    "id": 100,
+    "categoria": "Cotidiano e vida moderna",
+    "texto": "Algo que custa caro, mas não deveria."
+  },
+  {
+    "id": 101,
+    "categoria": "Animais e natureza",
+    "texto": "Animal mais perigoso do mundo."
+  },
+  {
+    "id": 102,
+    "categoria": "Animais e natureza",
+    "texto": "Melhor animal de estimação."
+  },
+  {
+    "id": 103,
+    "categoria": "Animais e natureza",
+    "texto": "Inseto mais irritante que existe."
+  },
+  {
+    "id": 104,
+    "categoria": "Animais e natureza",
+    "texto": "Um animal que parece fofo, mas é perigoso."
+  },
+  {
+    "id": 105,
+    "categoria": "Animais e natureza",
+    "texto": "Melhor raça de cachorro."
+  },
+  {
+    "id": 106,
+    "categoria": "Animais e natureza",
+    "texto": "Animal mais preguiçoso da natureza."
+  },
+  {
+    "id": 107,
+    "categoria": "Animais e natureza",
+    "texto": "Um bicho que dá arrepio só de olhar."
+  },
+  {
+    "id": 108,
+    "categoria": "Animais e natureza",
+    "texto": "Animal mais inteligente."
+  },
+  {
+    "id": 109,
+    "categoria": "Animais e natureza",
+    "texto": "Um animal extinto que seria incrível ver vivo."
+  },
+  {
+    "id": 110,
+    "categoria": "Animais e natureza",
+    "texto": "Melhor animal para se ter em uma fazenda."
+  },
+  {
+    "id": 111,
+    "categoria": "Animais e natureza",
+    "texto": "Um bicho que ninguém gostaria de encontrar no banheiro."
+  },
+  {
+    "id": 112,
+    "categoria": "Animais e natureza",
+    "texto": "Animal mais rápido."
+  },
+  {
+    "id": 113,
+    "categoria": "Animais e natureza",
+    "texto": "Melhor estação do ano."
+  },
+  {
+    "id": 114,
+    "categoria": "Animais e natureza",
+    "texto": "Fenômeno da natureza mais bonito de ver."
+  },
+  {
+    "id": 115,
+    "categoria": "Animais e natureza",
+    "texto": "Um animal símbolo do Brasil."
+  },
+  {
+    "id": 116,
+    "categoria": "Animais e natureza",
+    "texto": "Animal mais feio da natureza."
+  },
+  {
+    "id": 117,
+    "categoria": "Animais e natureza",
+    "texto": "Um bicho que tem cara de que está sempre bravo."
+  },
+  {
+    "id": 118,
+    "categoria": "Animais e natureza",
+    "texto": "Fenômeno natural mais assustador."
+  },
+  {
+    "id": 119,
+    "categoria": "Animais e natureza",
+    "texto": "Animal que seria legal ser por um dia."
+  },
+  {
+    "id": 120,
+    "categoria": "Animais e natureza",
+    "texto": "Um animal marinho que dá medo."
+  },
+  {
+    "id": 121,
+    "categoria": "Animais e natureza",
+    "texto": "Melhor lugar na natureza para relaxar."
+  },
+  {
+    "id": 122,
+    "categoria": "Animais e natureza",
+    "texto": "Uma flor famosa."
+  },
+  {
+    "id": 123,
+    "categoria": "Animais e natureza",
+    "texto": "Um animal que quase ninguém sabe exatamente qual som faz."
+  },
+  {
+    "id": 124,
+    "categoria": "Animais e natureza",
+    "texto": "Pior clima para sair de casa."
+  },
+  {
+    "id": 125,
+    "categoria": "Animais e natureza",
+    "texto": "Animal mais fiel."
+  },
+  {
+    "id": 126,
+    "categoria": "Viagens, lugares e cultura geral",
+    "texto": "País que quase todo mundo sonha em conhecer."
+  },
+  {
+    "id": 127,
+    "categoria": "Viagens, lugares e cultura geral",
+    "texto": "Melhor destino de férias no Brasil."
+  },
+  {
+    "id": 128,
+    "categoria": "Viagens, lugares e cultura geral",
+    "texto": "Ponto turístico mais famoso do mundo."
+  },
+  {
+    "id": 129,
+    "categoria": "Viagens, lugares e cultura geral",
+    "texto": "Pior lugar para ficar preso por 5 horas."
+  },
+  {
+    "id": 130,
+    "categoria": "Viagens, lugares e cultura geral",
+    "texto": "Melhor meio de transporte para viajar longe."
+  },
+  {
+    "id": 131,
+    "categoria": "Viagens, lugares e cultura geral",
+    "texto": "Item que todo mundo esquece de colocar na mala."
+  },
+  {
+    "id": 132,
+    "categoria": "Viagens, lugares e cultura geral",
+    "texto": "Uma cidade brasileira famosa pelo calor."
+  },
+  {
+    "id": 133,
+    "categoria": "Viagens, lugares e cultura geral",
+    "texto": "Melhor lembrancinha de viagem para trazer para os amigos."
+  },
+  {
+    "id": 134,
+    "categoria": "Viagens, lugares e cultura geral",
+    "texto": "País com a melhor culinária do mundo."
+  },
+  {
+    "id": 135,
+    "categoria": "Viagens, lugares e cultura geral",
+    "texto": "Melhor lugar para um primeiro encontro."
+  },
+  {
+    "id": 136,
+    "categoria": "Viagens, lugares e cultura geral",
+    "texto": "Um lugar onde é proibido falar alto."
+  },
+  {
+    "id": 137,
+    "categoria": "Viagens, lugares e cultura geral",
+    "texto": "Pior lugar para perder o celular ou a carteira."
+  },
+  {
+    "id": 138,
+    "categoria": "Viagens, lugares e cultura geral",
+    "texto": "Uma língua que parece muito difícil de aprender."
+  },
+  {
+    "id": 139,
+    "categoria": "Viagens, lugares e cultura geral",
+    "texto": "Melhor cômodo da casa."
+  },
+  {
+    "id": 140,
+    "categoria": "Viagens, lugares e cultura geral",
+    "texto": "Um lugar para onde as pessoas vão só para tirar foto."
+  },
+  {
+    "id": 141,
+    "categoria": "Viagens, lugares e cultura geral",
+    "texto": "Uma capital europeia clássica."
+  },
+  {
+    "id": 142,
+    "categoria": "Viagens, lugares e cultura geral",
+    "texto": "Melhor tipo de hospedagem em uma viagem."
+  },
+  {
+    "id": 143,
+    "categoria": "Viagens, lugares e cultura geral",
+    "texto": "Um item de hotel que as pessoas adoram levar para casa."
+  },
+  {
+    "id": 144,
+    "categoria": "Viagens, lugares e cultura geral",
+    "texto": "Melhor lugar da cidade para passar o fim de semana."
+  },
+  {
+    "id": 145,
+    "categoria": "Viagens, lugares e cultura geral",
+    "texto": "Uma maravilha do mundo."
+  },
+  {
+    "id": 146,
+    "categoria": "Viagens, lugares e cultura geral",
+    "texto": "Pior assento em um avião ou ônibus."
+  },
+  {
+    "id": 147,
+    "categoria": "Viagens, lugares e cultura geral",
+    "texto": "Um lugar que sempre tem um cheiro muito característico."
+  },
+  {
+    "id": 148,
+    "categoria": "Viagens, lugares e cultura geral",
+    "texto": "Melhor mês do ano para tirar férias."
+  },
+  {
+    "id": 149,
+    "categoria": "Viagens, lugares e cultura geral",
+    "texto": "Um país famoso pela tecnologia."
+  },
+  {
+    "id": 150,
+    "categoria": "Viagens, lugares e cultura geral",
+    "texto": "Lugar clássico de filme onde sempre acontece uma perseguição."
+  },
+  {
+    "id": 151,
+    "categoria": "Esportes, lazer e festas",
+    "texto": "Melhor esporte para assistir nas Olimpíadas."
+  },
+  {
+    "id": 152,
+    "categoria": "Esportes, lazer e festas",
+    "texto": "Uma música que não pode faltar em uma festa brasileira."
+  },
+  {
+    "id": 153,
+    "categoria": "Esportes, lazer e festas",
+    "texto": "Melhor feriado do ano."
+  },
+  {
+    "id": 154,
+    "categoria": "Esportes, lazer e festas",
+    "texto": "Um presente clássico e sem graça de amigo secreto."
+  },
+  {
+    "id": 155,
+    "categoria": "Esportes, lazer e festas",
+    "texto": "Esporte mais difícil de praticar."
+  },
+  {
+    "id": 156,
+    "categoria": "Esportes, lazer e festas",
+    "texto": "Melhor brinquedo de parque de diversões."
+  },
+  {
+    "id": 157,
+    "categoria": "Esportes, lazer e festas",
+    "texto": "Uma coisa que não pode faltar na praia."
+  },
+  {
+    "id": 158,
+    "categoria": "Esportes, lazer e festas",
+    "texto": "Melhor jeito de comemorar o aniversário."
+  },
+  {
+    "id": 159,
+    "categoria": "Esportes, lazer e festas",
+    "texto": "Um estilo musical que todo mundo acaba dançando em casamento."
+  },
+  {
+    "id": 160,
+    "categoria": "Esportes, lazer e festas",
+    "texto": "Esporte mais entediante de assistir na TV."
+  },
+  {
+    "id": 161,
+    "categoria": "Esportes, lazer e festas",
+    "texto": "Melhor fantasia clássica de Carnaval ou Halloween."
+  },
+  {
+    "id": 162,
+    "categoria": "Esportes, lazer e festas",
+    "texto": "Um item indispensável para acampar."
+  },
+  {
+    "id": 163,
+    "categoria": "Esportes, lazer e festas",
+    "texto": "Melhor passatempo para uma viagem longa."
+  },
+  {
+    "id": 164,
+    "categoria": "Esportes, lazer e festas",
+    "texto": "Algo que sempre acontece no Natal em família."
+  },
+  {
+    "id": 165,
+    "categoria": "Esportes, lazer e festas",
+    "texto": "Melhor instrumento musical para saber tocar."
+  },
+  {
+    "id": 166,
+    "categoria": "Esportes, lazer e festas",
+    "texto": "Um presente que todo mundo gosta de ganhar."
+  },
+  {
+    "id": 167,
+    "categoria": "Esportes, lazer e festas",
+    "texto": "Melhor bebida de festa."
+  },
+  {
+    "id": 168,
+    "categoria": "Esportes, lazer e festas",
+    "texto": "Um jogo de bar ou boteco clássico."
+  },
+  {
+    "id": 169,
+    "categoria": "Esportes, lazer e festas",
+    "texto": "Melhor atividade para fazer no domingo à tarde."
+  },
+  {
+    "id": 170,
+    "categoria": "Esportes, lazer e festas",
+    "texto": "Algo que estraga uma festa na hora."
+  },
+  {
+    "id": 171,
+    "categoria": "Esportes, lazer e festas",
+    "texto": "Melhor roupa para ficar em casa sem fazer nada."
+  },
+  {
+    "id": 172,
+    "categoria": "Esportes, lazer e festas",
+    "texto": "Um exercício de academia que quase ninguém gosta de fazer."
+  },
+  {
+    "id": 173,
+    "categoria": "Esportes, lazer e festas",
+    "texto": "Melhor jeito de passar a virada do ano."
+  },
+  {
+    "id": 174,
+    "categoria": "Esportes, lazer e festas",
+    "texto": "Um esporte radical que parece assustador."
+  },
+  {
+    "id": 175,
+    "categoria": "Esportes, lazer e festas",
+    "texto": "Algo clássico de festa junina."
+  },
+  {
+    "id": 176,
+    "categoria": "Escola, trabalho e infância",
+    "texto": "Pior matéria da escola."
+  },
+  {
+    "id": 177,
+    "categoria": "Escola, trabalho e infância",
+    "texto": "Melhor brincadeira de infância na rua."
+  },
+  {
+    "id": 178,
+    "categoria": "Escola, trabalho e infância",
+    "texto": "Uma profissão que toda criança diz que quer ter."
+  },
+  {
+    "id": 179,
+    "categoria": "Escola, trabalho e infância",
+    "texto": "Melhor matéria da escola."
+  },
+  {
+    "id": 180,
+    "categoria": "Escola, trabalho e infância",
+    "texto": "Um brinquedo clássico dos anos 90 ou 2000."
+  },
+  {
+    "id": 181,
+    "categoria": "Escola, trabalho e infância",
+    "texto": "Pior coisa de trabalhar ou estudar de manhã cedo."
+  },
+  {
+    "id": 182,
+    "categoria": "Escola, trabalho e infância",
+    "texto": "Uma frase que todo professor já falou."
+  },
+  {
+    "id": 183,
+    "categoria": "Escola, trabalho e infância",
+    "texto": "Melhor item de material escolar para comprar novo."
+  },
+  {
+    "id": 184,
+    "categoria": "Escola, trabalho e infância",
+    "texto": "Uma profissão que parece muito estressante."
+  },
+  {
+    "id": 185,
+    "categoria": "Escola, trabalho e infância",
+    "texto": "Melhor momento do dia na escola."
+  },
+  {
+    "id": 186,
+    "categoria": "Escola, trabalho e infância",
+    "texto": "Uma frase clássica de reunião de trabalho."
+  },
+  {
+    "id": 187,
+    "categoria": "Escola, trabalho e infância",
+    "texto": "Algo de que quase toda criança já teve medo."
+  },
+  {
+    "id": 188,
+    "categoria": "Escola, trabalho e infância",
+    "texto": "Melhor profissão para trabalhar viajando."
+  },
+  {
+    "id": 189,
+    "categoria": "Escola, trabalho e infância",
+    "texto": "Um castigo clássico de mãe ou pai."
+  },
+  {
+    "id": 190,
+    "categoria": "Escola, trabalho e infância",
+    "texto": "Pior coisa de fazer trabalho em grupo."
+  },
+  {
+    "id": 191,
+    "categoria": "Escola, trabalho e infância",
+    "texto": "Uma coisa que todo mundo já fez escondido na sala de aula."
+  },
+  {
+    "id": 192,
+    "categoria": "Escola, trabalho e infância",
+    "texto": "Melhor benefício de um emprego."
+  },
+  {
+    "id": 193,
+    "categoria": "Escola, trabalho e infância",
+    "texto": "Um objeto escolar que sempre sumia no estojo."
+  },
+  {
+    "id": 194,
+    "categoria": "Escola, trabalho e infância",
+    "texto": "Algo que parecia muito legal na infância, mas na vida adulta é chato."
+  },
+  {
+    "id": 195,
+    "categoria": "Escola, trabalho e infância",
+    "texto": "Melhor coisa de virar adulto."
+  },
+  {
+    "id": 196,
+    "categoria": "Escola, trabalho e infância",
+    "texto": "Pior pergunta de entrevista de emprego."
+  },
+  {
+    "id": 197,
+    "categoria": "Escola, trabalho e infância",
+    "texto": "Uma mentira clássica que os pais contam para as crianças."
+  },
+  {
+    "id": 198,
+    "categoria": "Escola, trabalho e infância",
+    "texto": "Melhor carreira para quem quer ficar rico."
+  },
+  {
+    "id": 199,
+    "categoria": "Escola, trabalho e infância",
+    "texto": "Algo que todo estudante faz na véspera da prova."
+  },
+  {
+    "id": 200,
+    "categoria": "Escola, trabalho e infância",
+    "texto": "Uma coisa da infância que quase todo mundo sente falta."
+  }
+]
