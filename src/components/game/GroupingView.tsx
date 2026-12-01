@@ -14,16 +14,15 @@ import {
   UserPlus,
   Laugh,
   HelpCircle,
-  Sparkles,
+  Lightbulb,
 } from 'lucide-react';
 import { TactileButton } from '../ui/TactileButton';
 import { TactileCard } from '../ui/TactileCard';
 import { SoundToggle } from '../ui/SoundToggle';
 import { HowToPlayButton } from '../ui/HowToPlayModal';
 import { LeaveRoomButton } from '../ui/LeaveRoomButton';
-import { ThemeToggle } from '../ui/ThemeToggle';
 import { BirdAvatar } from '../birds/BirdAvatar';
-import { ReactionBar } from './ReactionBar';
+import { BirdCallButton, ThrowablePicker } from './ReactionBar';
 import {
   RoundModifierBanner,
   SecretAuthorBadge,
@@ -59,8 +58,8 @@ interface GroupingViewProps {
   currentRound: Round | null;
   answers: Answer[];
   playerStatusBadges?: Record<string, PlayerStatusBadge>;
-  onSendReaction: (key: ReactionKey) => void;
-  isReactionThrottled: boolean;
+  onSendReaction?: (key: ReactionKey) => void;
+  isReactionThrottled?: boolean;
   onSendBirdCall: () => void;
   isBirdCallThrottled: boolean;
   armedThrowItem: ThrowableItem | null;
@@ -98,7 +97,7 @@ function BranchReactionIcon({ kind, size = 11 }: { kind: BranchReactionKind; siz
       return <HelpCircle size={size} strokeWidth={2.4} />;
     case 'genius':
     default:
-      return <Sparkles size={size} strokeWidth={2.4} />;
+      return <Lightbulb size={size} strokeWidth={2.4} />;
   }
 }
 
@@ -119,8 +118,6 @@ export const GroupingView: React.FC<GroupingViewProps> = ({
   currentRound,
   answers,
   playerStatusBadges = {},
-  onSendReaction,
-  isReactionThrottled,
   onSendBirdCall,
   isBirdCallThrottled,
   armedThrowItem,
@@ -385,7 +382,7 @@ export const GroupingView: React.FC<GroupingViewProps> = ({
   };
 
   return (
-    <div className="min-h-[100dvh] bg-paper flex flex-col overflow-x-hidden">
+    <div className="min-h-[100dvh] bg-paper flex flex-col overflow-x-clip">
       {/* Cabeçalho fixo compacto */}
       <header className="w-full bg-surface border-b-2 border-ink shadow-hard-xs sticky top-0 z-30">
         <div className="max-w-4xl mx-auto px-3 sm:px-4 py-2 flex flex-wrap items-center justify-between gap-1.5 sm:gap-2">
@@ -413,7 +410,6 @@ export const GroupingView: React.FC<GroupingViewProps> = ({
                 <span className="sm:hidden">Auto</span>
               </button>
             )}
-            <ThemeToggle />
             <HowToPlayButton />
             <SoundToggle />
             <LeaveRoomButton onConfirmLeave={onLeaveRoom} requireConfirm />
@@ -422,7 +418,7 @@ export const GroupingView: React.FC<GroupingViewProps> = ({
       </header>
 
       {/* Corpo principal */}
-      <main className="flex-1 w-full max-w-4xl mx-auto px-3 sm:px-4 py-4 space-y-4 pb-28">
+      <main className="flex-1 w-full max-w-4xl mx-auto px-3 sm:px-4 py-4 space-y-4 pb-6">
         {/* Pergunta da rodada + Banners Especiais / Desempate / Autor Secreto */}
         <TactileCard className="p-4 sm:p-5 space-y-2.5" size="md">
           {(isSuddenDeath || roundModifier !== 'normal' || currentRound?.author_name) && (
@@ -441,10 +437,10 @@ export const GroupingView: React.FC<GroupingViewProps> = ({
             {currentRound?.question_text ?? 'Mesa de Julgamento'}
           </h1>
 
-          <div className="px-3 py-2 bg-sand/80 border border-ink/25 rounded-btn text-xs font-sans font-semibold text-ink-muted text-center">
+          <div className="px-3 py-2 bg-sand/80 border border-sepia/30 rounded-btn text-xs font-sans font-semibold text-ink-muted text-center">
             {isHost ? (
               <span>
-                Clique em dois galhos para juntar respostas parecidas e depois solte os pássaros.
+                Toque em dois galhos para juntar respostas parecidas e solte os pássaros.
               </span>
             ) : (
               <span>O líder do bando está conferindo os galhos...</span>
@@ -463,7 +459,7 @@ export const GroupingView: React.FC<GroupingViewProps> = ({
             >
               <Wind size={18} className="text-rebel-coral shrink-0" />
               <span>
-                Caos Total! Ninguém concordou com ninguém (+1 pássaro de alívio para todos)
+                Caos total! Ninguém concordou (+1 pássaro pra todos)
               </span>
             </motion.div>
           )}
@@ -759,10 +755,10 @@ export const GroupingView: React.FC<GroupingViewProps> = ({
                             key={answer.id}
                             layout
                             className={[
-                              'flex items-center gap-2.5 bg-surface border-2 rounded-btn shadow-hard-xs px-3 py-2',
+                              'flex items-center gap-2.5 bg-surface rounded-btn px-3 py-2',
                               answer.is_all_in
-                                ? 'border-amber-500 ring-2 ring-amber-400/55'
-                                : 'border-ink',
+                                ? 'border-2 border-amber-500 ring-2 ring-amber-400/55 shadow-hard-xs'
+                                : 'border border-sepia/40',
                             ].join(' ')}
                           >
                             {/* Avatar do jogador: recebe data-player-seat-id e clique seguro para arremessar sem interferir no agrupamento */}
@@ -1027,23 +1023,23 @@ export const GroupingView: React.FC<GroupingViewProps> = ({
           </div>
         )}
 
-        {/* Reações Rápidas + Canto + Arremessáveis ao Vivo */}
-        <div className="pt-1">
-          <ReactionBar
-            onSendReaction={onSendReaction}
-            isThrottled={isReactionThrottled}
-            currentBirdId={currentPlayer.avatar_bird}
-            onSendBirdCall={onSendBirdCall}
-            isBirdCallThrottled={isBirdCallThrottled}
-            armedThrowItem={armedThrowItem}
-            onSelectThrowItem={onSelectThrowItem}
-            isThrowThrottled={isThrowThrottled}
+        {/* Canto + Arremessáveis ao Vivo (sem duplicar as reações por galho) */}
+        <div className="pt-1 flex flex-wrap items-center justify-center gap-2">
+          <BirdCallButton
+            birdId={currentPlayer.avatar_bird}
+            onCall={onSendBirdCall}
+            disabled={isBirdCallThrottled}
+          />
+          <ThrowablePicker
+            armedItem={armedThrowItem}
+            onSelectItem={onSelectThrowItem}
+            isThrottled={isThrowThrottled}
           />
         </div>
       </main>
 
-      {/* Rodapé fixo e acessível */}
-      <footer className="fixed bottom-0 inset-x-0 z-30 bg-paper border-t-2 border-ink px-3 sm:px-4 py-3">
+      {/* Rodapé fixo sólido/fosco */}
+      <footer className="sticky bottom-0 w-full z-30 bg-surface/95 backdrop-blur-sm border-t-2 border-ink shadow-[0_-4px_14px_-6px_rgba(58,47,42,0.14)] px-3 sm:px-4 py-3">
         <div className="max-w-4xl mx-auto">
           {isHost ? (
             <TactileButton

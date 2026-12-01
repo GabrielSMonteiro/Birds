@@ -78,7 +78,7 @@ test.describe('Fluxo Multiplayer Real (Lobby, Cartola {JOGADOR}, Saída + Toast 
 
       // 4. Convidado Beto envia pergunta na Cartola Secreta com {JOGADOR}
       await guest1Page
-        .getByPlaceholder(/Ex\.: Quem do bando/i)
+        .getByPlaceholder(/Ex\.: Quem sobreviveria/i)
         .fill('Qual superpoder combina com {JOGADOR}?');
       await guest1Page.getByRole('button', { name: /Enviar \(0\/2\)/i }).click();
       await expect(guest1Page.getByText(/Pergunta colocada na cartola/i)).toBeVisible();

@@ -1,7 +1,7 @@
 import { isLateJoinAnswer, isValidAnswer, TIMEOUT_GROUP_ID } from './grouping';
 import type { Answer, Player, Round } from '../types/game';
 
-export type AwardIconName = 'Crown' | 'Feather' | 'Compass' | 'Sparkles';
+export type AwardIconName = 'Crown' | 'Feather' | 'Compass' | 'Flame';
 
 export interface MatchAward {
   id: 'leader' | 'pigeon_magnet' | 'free_spirit' | 'hive_mind';
@@ -265,9 +265,12 @@ export function calculateMatchAwards(
       uniqueAnswers: 0,
       maxMajorityStreak: 0,
     };
+    const firstSameScoreIdx = sortedPlayers.findIndex(
+      (p) => p.birds_count === player.birds_count
+    );
     return {
       player,
-      rank: index + 1,
+      rank: firstSameScoreIdx >= 0 ? firstSameScoreIdx + 1 : index + 1,
       majorityRounds: stat.majorityRounds,
       uniqueAnswers: stat.uniqueAnswers,
       maxMajorityStreak: stat.maxMajorityStreak,
@@ -351,7 +354,7 @@ export function calculateMatchAwards(
           ? `${maxStreak} ${maxStreak === 1 ? 'rodada seguida' : 'rodadas seguidas'} no fluxo`
           : 'Sem sequência no fluxo',
       accentColor: '#2E8B57',
-      iconName: 'Sparkles',
+      iconName: 'Flame',
     },
   ];
 

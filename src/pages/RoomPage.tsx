@@ -30,7 +30,13 @@ const FinishedView = lazy(() =>
 import { useRoomRealtime } from '../hooks/useRoomRealtime';
 import { useRoundRealtime } from '../hooks/useRoundRealtime';
 import { useRoomReactions, type ThrowableItem } from '../hooks/useRoomReactions';
-import { claimHost, fetchMatchHistory, leaveRoom } from '../services/gameActions';
+import {
+  claimHost,
+  fetchMatchHistory,
+  leaveRoom,
+  submitAnswer,
+} from '../services/gameActions';
+import { isBotPlayer, pickBotAnswer } from '../utils/bots';
 import { LATE_JOIN_GROUP_ID } from '../utils/grouping';
 import {
   computeCurrentMajorityStreaks,
@@ -86,6 +92,7 @@ export const RoomPage: React.FC = () => {
   const {
     currentRound,
     answers,
+    setCurrentRoundOptimistic,
     setAnswersOptimistic,
   } = useRoundRealtime(room);
 
@@ -93,7 +100,7 @@ export const RoomPage: React.FC = () => {
     setRoomOptimistic((curr) => (curr ? { ...curr, ...patch } : curr));
   };
 
-  const handleAnswerSaved = (saved: Answer) => {
+  const handleAnswerSaved = useCallback((saved: Answer) => {
     setAnswersOptimistic((prev) => {
       const exists = prev.some((a) => a.id === saved.id || a.player_id === saved.player_id);
       return exists
@@ -102,12 +109,68 @@ export const RoomPage: React.FC = () => {
           )
         : [...prev, saved];
     });
-  };
+  }, [setAnswersOptimistic]);
 
   const currentPlayer = useMemo(
     () => players.find((p) => p.player_token === playerToken) ?? null,
     [players, playerToken]
   );
+
+  // Bots de teste respondem automaticamente (controlado exclusivamente pelo Host)
+  const botSubmittingKeysRef = useRef<Set<string>>(new Set());
+
+  useEffect(() => {
+    if (!room || !currentPlayer || room.status !== 'ANSWERING' || !currentRound) return;
+    if (room.host_token !== currentPlayer.player_token) return;
+    if (currentRound.round_number !== room.current_round) return;
+
+    const answeredIds = new Set(answers.map((a) => a.player_id));
+    const pendingBots = players.filter(
+      (p) => isBotPlayer(p) && !answeredIds.has(p.id)
+    );
+    if (pendingBots.length === 0) return;
+
+    const humanAnswered = players.some(
+      (p) => !isBotPlayer(p) && answeredIds.has(p.id)
+    );
+
+    const timers: number[] = [];
+    pendingBots.forEach((bot, idx) => {
+      const submitKey = `${currentRound.id}:${bot.id}`;
+      if (botSubmittingKeysRef.current.has(submitKey)) return;
+
+      const delayMs = humanAnswered ? 750 + idx * 500 : 3400 + idx * 1100;
+      const timerId = window.setTimeout(async () => {
+        if (botSubmittingKeysRef.current.has(submitKey)) return;
+        botSubmittingKeysRef.current.add(submitKey);
+        try {
+          const botText = pickBotAnswer(
+            currentRound.question_text,
+            currentRound.forbidden_word,
+            idx
+          );
+          const saved = await submitAnswer(currentRound.id, bot.id, botText, false);
+          handleAnswerSaved(saved);
+        } catch (err) {
+          botSubmittingKeysRef.current.delete(submitKey);
+          console.error('Erro na resposta automática do bot:', err);
+        }
+      }, delayMs);
+
+      timers.push(timerId);
+    });
+
+    return () => {
+      timers.forEach((id) => window.clearTimeout(id));
+    };
+  }, [
+    room,
+    currentPlayer,
+    currentRound,
+    players,
+    answers,
+    handleAnswerSaved,
+  ]);
 
   // Streaks consecutivos na maioria e Telepatia ao vivo (1 query leve por rodada/revoada)
   const [historyRounds, setHistoryRounds] = useState<Round[]>([]);
@@ -724,6 +787,7 @@ export const RoomPage: React.FC = () => {
               );
             }}
             onLeaveRoom={handleLeaveRoom}
+            onRoundOptimisticUpdate={setCurrentRoundOptimistic}
             onRoomOptimisticUpdate={handleRoomOptimisticUpdate}
           />
         </>
@@ -741,8 +805,6 @@ export const RoomPage: React.FC = () => {
             currentRound={currentRound}
             answers={answers}
             playerStatusBadges={playerStatusBadges}
-            onSendReaction={sendReaction}
-            isReactionThrottled={isReactionThrottled}
             onSendBirdCall={sendBirdCall}
             isBirdCallThrottled={isBirdCallThrottled}
             armedThrowItem={armedThrowItem}

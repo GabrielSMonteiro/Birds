@@ -6,6 +6,7 @@ interface UseRoundRealtimeReturn {
   currentRound: Round | null;
   answers: Answer[];
   loadingRound: boolean;
+  setCurrentRoundOptimistic: React.Dispatch<React.SetStateAction<Round | null>>;
   setAnswersOptimistic: React.Dispatch<React.SetStateAction<Answer[]>>;
   refetchRound: () => Promise<void>;
 }
@@ -221,6 +222,7 @@ export function useRoundRealtime(room: Room | null): UseRoundRealtimeReturn {
     currentRound,
     answers,
     loadingRound,
+    setCurrentRoundOptimistic: setCurrentRound,
     setAnswersOptimistic: setAnswers,
     refetchRound: fetchCurrentRound,
   };

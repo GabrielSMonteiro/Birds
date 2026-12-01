@@ -41,11 +41,19 @@ describe('Componentes de UI e Jogo — cobertura completa de ramos e estados', (
     });
   });
 
-  it('CentralNest anima troca de contagem e singular/plural', () => {
+  it('CentralNest anima troca de contagem, singular/plural e modo ROUNDS', () => {
     const { rerender } = render(<CentralNest birdCount={1} />);
     expect(screen.getByText('pássaro no bando')).toBeInTheDocument();
     rerender(<CentralNest birdCount={5} />);
     expect(screen.getByText('pássaros no bando')).toBeInTheDocument();
+
+    rerender(<CentralNest birdCount={50} mode="ROUNDS" roundNumber={2} totalRounds={8} />);
+    expect(screen.getByText('Rodada')).toBeInTheDocument();
+    expect(screen.getByText('de 8')).toBeInTheDocument();
+    expect(screen.queryByText(/pássaros no bando/i)).not.toBeInTheDocument();
+
+    rerender(<CentralNest birdCount={50} mode="ROUNDS" roundNumber={3} totalRounds={8} />);
+    expect(screen.getByText('3')).toBeInTheDocument();
   });
 
   it('RoundModifierBanner, SuddenDeathBanner e SecretAuthorBadge cobrem todos os modificadores', () => {

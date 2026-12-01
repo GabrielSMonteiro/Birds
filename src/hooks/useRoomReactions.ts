@@ -59,14 +59,45 @@ export interface ReactionDef {
   label: string;
   bgColor: string;
   textColor: string;
+  pillClass: string;
 }
 
 export const REACTION_LIST: ReactionDef[] = [
-  { key: 'que', label: 'QUÊ?!', bgColor: '#E05A47', textColor: '#FFFFFF' },
-  { key: 'obvio', label: 'ÓBVIO', bgColor: '#2E8B57', textColor: '#FFFFFF' },
-  { key: 'traidor', label: 'TRAIDOR', bgColor: '#EAB308', textColor: '#262322' },
-  { key: 'genio', label: 'GÊNIO', bgColor: '#4A8FE7', textColor: '#FFFFFF' },
-  { key: 'nobando', label: 'NO BANDO', bgColor: '#262322', textColor: '#FFFDF8' },
+  {
+    key: 'que',
+    label: 'QUÊ?!',
+    bgColor: '#FCE6E2',
+    textColor: '#B84030',
+    pillClass: 'bg-rebel-coral-soft text-rebel-coral border-rebel-coral/65 hover:bg-rebel-coral hover:text-white',
+  },
+  {
+    key: 'obvio',
+    label: 'ÓBVIO',
+    bgColor: '#E1F3E8',
+    textColor: '#236E45',
+    pillClass: 'bg-flow-green-soft text-flow-green border-flow-green/65 hover:bg-flow-green hover:text-white',
+  },
+  {
+    key: 'traidor',
+    label: 'TRAIDOR',
+    bgColor: '#FDF3D1',
+    textColor: '#8B6508',
+    pillClass: 'bg-nest-soft text-ink border-amber-500/70 hover:bg-nest hover:text-[#262322]',
+  },
+  {
+    key: 'genio',
+    label: 'GÊNIO',
+    bgColor: '#E6F0FD',
+    textColor: '#2D6AB8',
+    pillClass: 'bg-surface text-sky border-sky/65 hover:bg-sky hover:text-white',
+  },
+  {
+    key: 'nobando',
+    label: 'NO BANDO',
+    bgColor: '#F3EEE4',
+    textColor: '#3A2F2A',
+    pillClass: 'bg-sand text-ink border-sepia/65 hover:bg-nest/30',
+  },
 ];
 
 export interface BroadcastReactionPayload {

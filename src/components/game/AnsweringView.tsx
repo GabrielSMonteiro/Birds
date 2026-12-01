@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   FastForward,
   RotateCcw,
+  RefreshCw,
   Check,
   AlertCircle,
   Loader2,
@@ -21,7 +22,6 @@ import { TactileCard } from '../ui/TactileCard';
 import { SoundToggle } from '../ui/SoundToggle';
 import { HowToPlayButton } from '../ui/HowToPlayModal';
 import { LeaveRoomButton } from '../ui/LeaveRoomButton';
-import { ThemeToggle } from '../ui/ThemeToggle';
 import { useRoundTimer } from '../../hooks/useRoundTimer';
 import {
   playCardFlip,
@@ -34,7 +34,9 @@ import {
   advanceToGrouping,
   returnToLobby,
   submitAnswer,
+  swapRoundQuestion,
 } from '../../services/gameActions';
+import { isBotPlayer } from '../../utils/bots';
 import type { PlayerStatusBadge } from '../../utils/playerMood';
 import type { Answer, Player, Room, Round } from '../../types/game';
 
@@ -49,6 +51,7 @@ interface AnsweringViewProps {
   onAnswerSaved: (saved: Answer) => void;
   onAllInUsed?: () => void;
   onLeaveRoom: () => Promise<void>;
+  onRoundOptimisticUpdate?: (round: Round) => void;
   onRoomOptimisticUpdate: (patch: Partial<Room>) => void;
 }
 
@@ -78,6 +81,7 @@ export const AnsweringView: React.FC<AnsweringViewProps> = ({
   onAnswerSaved,
   onAllInUsed,
   onLeaveRoom,
+  onRoundOptimisticUpdate,
   onRoomOptimisticUpdate,
 }) => {
   const isDesktop = useIsDesktop();
@@ -86,6 +90,8 @@ export const AnsweringView: React.FC<AnsweringViewProps> = ({
   const [isEditing, setIsEditing] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isEndingEarly, setIsEndingEarly] = useState(false);
+  const [isSwappingQuestion, setIsSwappingQuestion] = useState(false);
+  const [hasSwappedThisRound, setHasSwappedThisRound] = useState(false);
   const [confirmLobby, setConfirmLobby] = useState(false);
   const [isReturningLobby, setIsReturningLobby] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -133,6 +139,7 @@ export const AnsweringView: React.FC<AnsweringViewProps> = ({
     setIsEditing(false);
     setErrorMsg(null);
     setConfirmLobby(false);
+    setHasSwappedThisRound(false);
     lastTickSecondRef.current = null;
 
     if (currentRound?.id && flippedRoundIdRef.current !== currentRound.id) {
@@ -257,6 +264,37 @@ export const AnsweringView: React.FC<AnsweringViewProps> = ({
     }
   };
 
+  const canSwapQuestion = Boolean(
+    isHost &&
+      currentRound &&
+      answeredCount === 0 &&
+      !isSuddenDeath &&
+      !hasSwappedThisRound &&
+      !timer.isExpired
+  );
+
+  const handleSwapQuestion = async () => {
+    if (!canSwapQuestion || !currentRound || isSwappingQuestion) return;
+    setIsSwappingQuestion(true);
+    setErrorMsg(null);
+    try {
+      const { round: swappedRound, room: updatedRoom } = await swapRoundQuestion(
+        room,
+        currentRound,
+        players
+      );
+      playCardFlip();
+      setHasSwappedThisRound(true);
+      onRoundOptimisticUpdate?.(swappedRound);
+      onRoomOptimisticUpdate({ used_question_ids: updatedRoom.used_question_ids });
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Erro ao trocar a carta.';
+      setErrorMsg(msg);
+    } finally {
+      setIsSwappingQuestion(false);
+    }
+  };
+
   // Enquanto a rodada recém-criada carrega do banco
   if (!currentRound) {
     return (
@@ -361,7 +399,6 @@ export const AnsweringView: React.FC<AnsweringViewProps> = ({
               </>
             )}
 
-            <ThemeToggle />
             <HowToPlayButton />
             <SoundToggle />
             <LeaveRoomButton onConfirmLeave={onLeaveRoom} requireConfirm />
@@ -404,7 +441,7 @@ export const AnsweringView: React.FC<AnsweringViewProps> = ({
                     streakCount: mood?.streak,
                   }}
                   isCurrentPlayer={p.id === currentPlayer.id}
-                  isOnline={p.id === currentPlayer.id || onlineTokens.has(p.player_token)}
+                  isOnline={p.id === currentPlayer.id || isBotPlayer(p) || onlineTokens.has(p.player_token)}
                 />
               );
             })}
@@ -412,7 +449,13 @@ export const AnsweringView: React.FC<AnsweringViewProps> = ({
 
           {/* Centro: Ninho + Banners + Pergunta + Lousinha */}
           <div className="flex-1 flex flex-col items-center justify-center gap-3.5 min-w-0">
-            <CentralNest birdCount={room.birds_pool} totalPlayers={players.length} />
+            <CentralNest
+              birdCount={room.birds_pool}
+              totalPlayers={players.length}
+              mode={room.mode}
+              roundNumber={room.current_round}
+              totalRounds={room.total_rounds}
+            />
 
             {(isSuddenDeath || roundModifier !== 'normal' || currentRound.author_name) && (
               <div className="w-full max-w-md flex flex-col items-center gap-1.5">
@@ -435,6 +478,22 @@ export const AnsweringView: React.FC<AnsweringViewProps> = ({
               totalRounds={room.mode === 'ROUNDS' ? room.total_rounds : undefined}
               timer={timer}
             />
+
+            {canSwapQuestion && (
+              <button
+                type="button"
+                onClick={handleSwapQuestion}
+                disabled={isSwappingQuestion}
+                className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-surface hover:bg-sand text-ink-muted hover:text-ink border border-sepia/50 shadow-hard-xs font-display font-bold text-[11px] transition-all cursor-pointer touch-manipulation disabled:opacity-50"
+              >
+                {isSwappingQuestion ? (
+                  <Loader2 size={12} className="animate-spin" />
+                ) : (
+                  <RefreshCw size={12} />
+                )}
+                <span>Trocar carta</span>
+              </button>
+            )}
 
             <AnswerSlate
               resetKey={currentRound.id}
@@ -478,7 +537,7 @@ export const AnsweringView: React.FC<AnsweringViewProps> = ({
                     streakCount: mood?.streak,
                   }}
                   isCurrentPlayer={p.id === currentPlayer.id}
-                  isOnline={p.id === currentPlayer.id || onlineTokens.has(p.player_token)}
+                  isOnline={p.id === currentPlayer.id || isBotPlayer(p) || onlineTokens.has(p.player_token)}
                 />
               );
             })}
@@ -517,7 +576,7 @@ export const AnsweringView: React.FC<AnsweringViewProps> = ({
                   }}
                   compact
                   isCurrentPlayer={p.id === currentPlayer.id}
-                  isOnline={p.id === currentPlayer.id || onlineTokens.has(p.player_token)}
+                  isOnline={p.id === currentPlayer.id || isBotPlayer(p) || onlineTokens.has(p.player_token)}
                 />
               );
             })}
@@ -546,6 +605,22 @@ export const AnsweringView: React.FC<AnsweringViewProps> = ({
             totalRounds={room.mode === 'ROUNDS' ? room.total_rounds : undefined}
             timer={timer}
           />
+
+          {canSwapQuestion && (
+            <button
+              type="button"
+              onClick={handleSwapQuestion}
+              disabled={isSwappingQuestion}
+              className="mx-auto inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-surface hover:bg-sand text-ink-muted hover:text-ink border border-sepia/50 shadow-hard-xs font-display font-bold text-[11px] transition-all cursor-pointer touch-manipulation disabled:opacity-50"
+            >
+              {isSwappingQuestion ? (
+                <Loader2 size={12} className="animate-spin" />
+              ) : (
+                <RefreshCw size={12} />
+              )}
+              <span>Trocar carta</span>
+            </button>
+          )}
 
           {/* Lousinha do Jogador — acessível acima do teclado virtual */}
           <AnswerSlate

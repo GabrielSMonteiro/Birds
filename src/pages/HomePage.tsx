@@ -362,7 +362,7 @@ export const HomePage: React.FC = () => {
                 No mobile, usa display:contents para manter Identidade -> Vitrine 4x4 -> Ações */}
             <div className="contents md:flex md:flex-col md:gap-3.5">
               {/* 1. Card de Identidade Unificado (Retrato clicável + Nome + Apelido) */}
-              <div className="order-1 home-identity-card rounded-2xl border-[1.5px] p-2.5 md:p-3.5 space-y-2 md:space-y-3">
+              <div className="order-1 md:order-none home-identity-card rounded-2xl border-[1.5px] p-2.5 md:p-3.5 space-y-2 md:space-y-3">
                 {/* Retrato clicável no Desktop (toca canto + pulinho + balãozinho) */}
                 <button
                   type="button"
@@ -420,7 +420,7 @@ export const HomePage: React.FC = () => {
                       </span>
                     </div>
                     <span className="block text-[11px] font-sans text-ink-muted mt-0.5">
-                      Toque no pássaro para ouvir o canto
+                      Toque para ouvir o canto
                     </span>
                   </div>
                 </button>

@@ -271,4 +271,41 @@ test.describe('Fluxos Avançados (Offline, Pacotes, JSON, Kick, Bico Calado, Agr
       await guestCtx.close().catch(() => undefined);
     }
   });
+
+  test('Modo teste solo: adiciona bots no lobby, bots respondem automaticamente e sala é limpa ao sair', async ({
+    page,
+  }) => {
+    test.setTimeout(60_000);
+    await page.goto('/');
+    await page.getByLabel('Seu Apelido').fill('Solo');
+    await page.getByRole('button', { name: 'Pombo', exact: true }).click();
+    await page.getByRole('button', { name: /Criar Nova Sala/i }).click();
+
+    await expect(page).toHaveURL(/\/sala\/([A-Z0-9]{4})$/);
+    await expect(page.getByText('1 / 12')).toBeVisible();
+
+    try {
+      await page.getByRole('button', { name: /Testar sozinho \(adicionar bots\)/i }).click();
+      await expect(page.getByText('3 / 12')).toBeVisible({ timeout: 10_000 });
+      await expect(page.getByText('Pio (Bot)')).toBeVisible();
+      await expect(page.getByText('Zuzu (Bot)')).toBeVisible();
+
+      await page.getByRole('button', { name: /Começar Partida/i }).click();
+      await expect(page.getByPlaceholder('Escreva sua resposta aqui...')).toBeVisible({
+        timeout: 12_000,
+      });
+
+      await page.getByPlaceholder('Escreva sua resposta aqui...').fill('Café');
+      await page.getByRole('button', { name: /Travar Resposta/i }).click();
+
+      // Bots respondem automaticamente após o humano e a rodada avança para GROUPING
+      await expect(page.getByRole('button', { name: /Soltar os Pássaros/i })).toBeVisible({
+        timeout: 15_000,
+      });
+    } finally {
+      // Ao sair sendo o único humano, leaveRoom apaga a sala inteira (mesmo com bots)
+      await safeLeaveRoom(page);
+      await expect(page).toHaveURL(/\/$/, { timeout: 10_000 }).catch(() => undefined);
+    }
+  });
 });

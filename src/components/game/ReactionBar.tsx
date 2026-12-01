@@ -4,7 +4,7 @@ import {
   HelpCircle,
   ThumbsUp,
   AlertTriangle,
-  Sparkles,
+  Lightbulb,
   Users,
   Volume2,
   X,
@@ -41,7 +41,7 @@ function ReactionIcon({ reactionKey, size = 13 }: { reactionKey: ReactionKey; si
     case 'traidor':
       return <AlertTriangle size={size} strokeWidth={2.5} />;
     case 'genio':
-      return <Sparkles size={size} strokeWidth={2.5} />;
+      return <Lightbulb size={size} strokeWidth={2.5} />;
     case 'nobando':
     default:
       return <Users size={size} strokeWidth={2.5} />;
@@ -155,7 +155,7 @@ export const BirdCallButton: React.FC<BirdCallButtonProps> = ({
       onClick={onCall}
       title={`Cantar (${label})`}
       className={[
-        'inline-flex items-center gap-1.5 pl-1.5 pr-2.5 py-1 rounded-btn border-2 border-ink bg-[#FEF5C3] hover:bg-nest/40 text-ink shadow-hard-xs font-display font-extrabold text-[11px] transition-all cursor-pointer touch-manipulation disabled:opacity-55',
+        'inline-flex items-center gap-1.5 pl-1.5 pr-2.5 py-1 rounded-full border-[1.5px] border-sepia bg-[#FEF5C3] hover:bg-nest/40 text-ink shadow-hard-xs font-display font-extrabold text-[11px] transition-all cursor-pointer touch-manipulation disabled:opacity-55',
         className,
       ].join(' ')}
     >
@@ -219,11 +219,10 @@ export const ReactionBar: React.FC<ReactionBarProps> = ({
               playPop();
               onSendReaction(r.key);
             }}
-            style={{
-              backgroundColor: r.bgColor,
-              color: r.textColor,
-            }}
-            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-btn border-2 border-ink shadow-hard-xs font-display font-extrabold text-[11px] tracking-wide transition-opacity cursor-pointer touch-manipulation disabled:opacity-55"
+            className={[
+              'inline-flex items-center gap-1 px-2.5 py-1 rounded-full border-[1.5px] shadow-hard-xs font-display font-extrabold text-[11px] tracking-wide transition-colors cursor-pointer touch-manipulation disabled:opacity-55',
+              r.pillClass,
+            ].join(' ')}
           >
             <ReactionIcon reactionKey={r.key} size={12} />
             <span>{r.label}</span>
@@ -282,11 +281,10 @@ export const FloatingReactions: React.FC<FloatingReactionsProps> = ({ reactions 
                   {item.playerName}
                 </span>
                 <span
-                  style={{
-                    backgroundColor: def.bgColor,
-                    color: def.textColor,
-                  }}
-                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full border border-ink font-display font-extrabold text-[10px] tracking-wide"
+                  className={[
+                    'inline-flex items-center gap-1 px-2 py-0.5 rounded-full border font-display font-extrabold text-[10px] tracking-wide',
+                    def.pillClass,
+                  ].join(' ')}
                 >
                   <ReactionIcon reactionKey={item.reactionKey} size={10} />
                   {def.label}

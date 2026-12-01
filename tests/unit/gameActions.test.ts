@@ -82,6 +82,7 @@ import {
   startNextRound,
   startSuddenDeathRound,
   submitAnswer,
+  swapRoundQuestion,
 } from '../../src/services/gameActions';
 import { pushSecretHatQuestion } from '../../src/utils/secretHat';
 
@@ -317,5 +318,33 @@ describe('gameActions.ts — lógica de serviço e fluxos Supabase', () => {
 
     // clearRoomLocalSession limpa chaves
     clearRoomLocalSession(baseRoom.id, baseRoom.code);
+  });
+
+  it('swapRoundQuestion sorteia nova carta, trata forbidden_word e erros de banco', async () => {
+    mockState.responses.set('rounds:update', { ...round1, question_id: 99, question_text: 'Nova carta' });
+    mockState.responses.set('rooms:update', { ...baseRoom, used_question_ids: [1, 99] });
+
+    const swapped = await swapRoundQuestion(baseRoom, round1, [ana, beto]);
+    expect(swapped.round.question_id).toBe(99);
+    expect(swapped.room.used_question_ids).toContain(99);
+
+    // Modificador forbidden_word e fast_wind
+    const fwRound: Round = { ...round1, modifier: 'forbidden_word', forbidden_word: 'Sol' };
+    const swappedFw = await swapRoundQuestion(baseRoom, fwRound, [ana, beto]);
+    expect(swappedFw.round.id).toBe(round1.id);
+
+    const fastRound: Round = { ...round1, modifier: 'fast_wind' };
+    const swappedFast = await swapRoundQuestion({ ...baseRoom, timer_seconds: 0 }, fastRound);
+    expect(swappedFast.round.id).toBe(round1.id);
+
+    // Erro ao atualizar rounds
+    mockState.errorTables.add('rounds:update');
+    await expect(swapRoundQuestion(baseRoom, round1, [ana, beto])).rejects.toThrow(/trocar a carta/i);
+    mockState.errorTables.clear();
+
+    // Erro ao atualizar rooms
+    mockState.errorTables.add('rooms:update');
+    await expect(swapRoundQuestion(baseRoom, round1, [ana, beto])).rejects.toThrow(/baralho da sala/i);
+    mockState.errorTables.clear();
   });
 });

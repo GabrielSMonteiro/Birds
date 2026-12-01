@@ -69,7 +69,7 @@ export const HowToPlayModal: React.FC<HowToPlayModalProps> = ({ isOpen, onClose 
             {/* 3 passos visuais e curtos */}
             <div className="space-y-3">
               {/* Passo 1 */}
-              <div className="p-3 bg-paper border-2 border-ink rounded-btn shadow-hard-xs flex items-start gap-3">
+              <div className="p-3 bg-sand/55 border border-sepia/35 rounded-btn flex items-start gap-3">
                 <div className="w-8 h-8 rounded-full bg-sky text-white border-2 border-ink flex items-center justify-center shrink-0 mt-0.5">
                   <Users size={15} strokeWidth={2.5} />
                 </div>
@@ -84,7 +84,7 @@ export const HowToPlayModal: React.FC<HowToPlayModalProps> = ({ isOpen, onClose 
               </div>
 
               {/* Passo 2 */}
-              <div className="p-3 bg-paper border-2 border-ink rounded-btn shadow-hard-xs space-y-2">
+              <div className="p-3 bg-sand/55 border border-sepia/35 rounded-btn space-y-2">
                 <div className="flex items-center gap-3">
                   <div className="w-8 h-8 rounded-full bg-rebel-coral text-white border-2 border-ink flex items-center justify-center shrink-0">
                     <Feather size={15} strokeWidth={2.5} />
@@ -125,7 +125,7 @@ export const HowToPlayModal: React.FC<HowToPlayModalProps> = ({ isOpen, onClose 
               </div>
 
               {/* Passo 3 */}
-              <div className="p-3 bg-paper border-2 border-ink rounded-btn shadow-hard-xs flex items-start gap-3">
+              <div className="p-3 bg-sand/55 border border-sepia/35 rounded-btn flex items-start gap-3">
                 <div className="w-8 h-8 rounded-full bg-nest text-ink border-2 border-ink flex items-center justify-center shrink-0 mt-0.5">
                   <Trophy size={15} strokeWidth={2.5} />
                 </div>

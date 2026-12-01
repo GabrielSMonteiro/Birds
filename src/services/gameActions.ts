@@ -1,4 +1,5 @@
 import { getSupabaseClient } from '../lib/supabase';
+import { isBotPlayer } from '../utils/bots';
 import {
   customIdToNumericId,
   getRoomDeckMode,
@@ -344,6 +345,97 @@ export async function startNextRound(
 
   return {
     round: insertedRound as Round,
+    room: updatedRoom as Room,
+  };
+}
+
+/**
+ * Permite ao Host trocar a carta da rodada atual antes de alguém responder,
+ * sorteando uma nova pergunta do baralho ativo e reiniciando o cronômetro.
+ */
+export async function swapRoundQuestion(
+  room: Room,
+  currentRound: Round,
+  players: Player[] = []
+): Promise<{ round: Round; room: Room }> {
+  const supabase = getSupabaseClient();
+
+  const deckMode = getRoomDeckMode(room.code);
+  const usedIds = Array.from(
+    new Set([...(room.used_question_ids ?? []), currentRound.question_id])
+  );
+  const picked = pickQuestionForDeck({
+    mode: deckMode,
+    usedIds,
+    activePacks: getActiveQuestionPacks(),
+    roundNumber: currentRound.round_number,
+  });
+
+  let questionText = picked.question.texto;
+  if (hasPlayerPlaceholder(questionText)) {
+    let roomPlayers: Pick<Player, 'id' | 'name'>[] = players;
+    if (roomPlayers.length === 0) {
+      const { data: fetchedPlayers } = await supabase
+        .from('players')
+        .select('id, name')
+        .eq('room_id', room.id);
+      roomPlayers = (fetchedPlayers ?? []) as Pick<Player, 'id' | 'name'>[];
+    }
+    const lastPickedId = getLastPickedPlaceholderPlayerId(room.id);
+    const resolved = resolveQuestionPlaceholders(questionText, roomPlayers, {
+      lastPickedId,
+    });
+    questionText = resolved.text;
+    saveLastPickedPlaceholderPlayerId(room.id, resolved.pickedPlayerId);
+  }
+
+  let modifier: RoundModifier = currentRound.modifier ?? 'normal';
+  let forbiddenWord: string | null = null;
+  if (modifier === 'forbidden_word') {
+    const candidate = pickForbiddenWordForQuestion(questionText);
+    if (candidate) {
+      forbiddenWord = candidate;
+    } else {
+      modifier = 'normal';
+    }
+  }
+
+  const baseTimer = room.timer_seconds > 0 ? room.timer_seconds : 45;
+  const timerSeconds = modifier === 'fast_wind' ? 12 : baseTimer;
+  const endsAt = new Date(Date.now() + timerSeconds * 1000).toISOString();
+
+  const { data: updatedRound, error: roundError } = await supabase
+    .from('rounds')
+    .update({
+      question_id: picked.question.id,
+      question_text: questionText,
+      question_category: picked.question.categoria,
+      modifier,
+      forbidden_word: forbiddenWord,
+      author_name: null,
+      ends_at: endsAt,
+    })
+    .eq('id', currentRound.id)
+    .select('*')
+    .single();
+
+  if (roundError || !updatedRound) {
+    throw new Error(`Erro ao trocar a carta: ${roundError?.message ?? 'resposta vazia'}`);
+  }
+
+  const { data: updatedRoom, error: roomError } = await supabase
+    .from('rooms')
+    .update({ used_question_ids: picked.nextUsedIds })
+    .eq('id', room.id)
+    .select('*')
+    .single();
+
+  if (roomError || !updatedRoom) {
+    throw new Error(`Erro ao atualizar baralho da sala: ${roomError?.message ?? 'resposta vazia'}`);
+  }
+
+  return {
+    round: updatedRound as Round,
     room: updatedRoom as Room,
   };
 }
@@ -796,8 +888,9 @@ export async function leaveRoom(
 
     const latestPlayers = (latestData ?? players) as Player[];
     const remaining = latestPlayers.filter((p) => p.id !== currentPlayer.id);
+    const remainingHumans = remaining.filter((p) => !isBotPlayer(p));
 
-    if (remaining.length === 0) {
+    if (remainingHumans.length === 0) {
       const { error } = await supabase.from('rooms').delete().eq('id', room.id);
       if (error) {
         throw new Error(`Erro ao encerrar sala vazia: ${error.message}`);
@@ -806,7 +899,7 @@ export async function leaveRoom(
     }
 
     if (room.host_token === currentPlayer.player_token) {
-      const nextHost = remaining[0];
+      const nextHost = remainingHumans[0];
       const { error: hostErr } = await supabase
         .from('rooms')
         .update({ host_token: nextHost.player_token })

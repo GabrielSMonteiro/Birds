@@ -373,10 +373,18 @@ export async function generatePodiumImageBlob({
   ctx.fillText(subText, WIDTH / 2, 181);
   ctx.restore();
 
-  // 3. Pódio Top 3 (ou Top 2)
+  // 3. Pódio Top 3 (ou Top 2 / Empate no Topo sem duplicar vencedores)
   const top1 = awards.ranking[0];
-  const top2 = awards.ranking[1];
-  const top3 = awards.ranking[2];
+  const firstPlaceIds = new Set(
+    awards.hasFirstPlaceTie
+      ? awards.firstPlaceWinners.map((w) => w.id)
+      : top1
+      ? [top1.player.id]
+      : []
+  );
+  const lowerRanks = awards.ranking.filter((r) => !firstPlaceIds.has(r.player.id));
+  const top2 = lowerRanks[0];
+  const top3 = lowerRanks[1];
   const podiumBaseY = 612;
 
   const drawPodiumSlot = (opts: {
@@ -390,6 +398,7 @@ export async function generatePodiumImageBlob({
     accentColor: string;
     stepFill: string;
     isFirst: boolean;
+    tiedWinners?: Player[];
   }) => {
     const stepX = opts.cx - opts.stepW / 2;
     const stepY = podiumBaseY - opts.stepH;
@@ -434,11 +443,32 @@ export async function generatePodiumImageBlob({
     ctx.fillText(fittedName, opts.cx, stepY - 14);
     ctx.restore();
 
-    // Avatar circular + arte real do pássaro
-    const avatarRadius = opts.isFirst ? 76 : 58;
+    // Avatar circular + arte real do pássaro (ou múltiplos avatares se empataram no 1º)
+    const tiedList = opts.isFirst && opts.tiedWinners && opts.tiedWinners.length >= 2
+      ? opts.tiedWinners.slice(0, 3)
+      : null;
+    const avatarRadius = tiedList ? 60 : opts.isFirst ? 76 : 58;
     const avatarCy = stepY - 56 - avatarRadius;
-    const birdImg = imgMap.get(`/art/${opts.birdId}.webp`) ?? null;
-    drawCircularAvatar(ctx, birdImg, opts.cx, avatarCy, avatarRadius, palette, opts.accentColor);
+
+    if (tiedList) {
+      const spacing = tiedList.length === 2 ? 96 : 74;
+      const startAvatarX = opts.cx - ((tiedList.length - 1) * spacing) / 2;
+      tiedList.forEach((winner, idx) => {
+        const wImg = imgMap.get(`/art/${winner.avatar_bird}.webp`) ?? null;
+        drawCircularAvatar(
+          ctx,
+          wImg,
+          startAvatarX + idx * spacing,
+          avatarCy,
+          avatarRadius,
+          palette,
+          winner.color
+        );
+      });
+    } else {
+      const birdImg = imgMap.get(`/art/${opts.birdId}.webp`) ?? null;
+      drawCircularAvatar(ctx, birdImg, opts.cx, avatarCy, avatarRadius, palette, opts.accentColor);
+    }
 
     // Coroa em aquarela no 1º lugar
     if (opts.isFirst) {
@@ -458,7 +488,7 @@ export async function generatePodiumImageBlob({
       cx: 235,
       stepW: 250,
       stepH: 138,
-      rankLabel: '2º',
+      rankLabel: `${top2.rank}º`,
       name: top2.player.name,
       birdsCount: top2.player.birds_count,
       birdId: top2.player.avatar_bird,
@@ -479,12 +509,13 @@ export async function generatePodiumImageBlob({
       accentColor: top1.player.color,
       stepFill: palette.gold,
       isFirst: true,
+      tiedWinners: awards.hasFirstPlaceTie ? awards.firstPlaceWinners : undefined,
     });
     drawPodiumSlot({
       cx: 845,
       stepW: 250,
       stepH: 108,
-      rankLabel: '3º',
+      rankLabel: `${top3.rank}º`,
       name: top3.player.name,
       birdsCount: top3.player.birds_count,
       birdId: top3.player.avatar_bird,
@@ -506,12 +537,13 @@ export async function generatePodiumImageBlob({
       accentColor: top1.player.color,
       stepFill: palette.gold,
       isFirst: true,
+      tiedWinners: awards.hasFirstPlaceTie ? awards.firstPlaceWinners : undefined,
     });
     drawPodiumSlot({
       cx: 705,
       stepW: 260,
       stepH: 134,
-      rankLabel: '2º',
+      rankLabel: `${top2.rank}º`,
       name: top2.player.name,
       birdsCount: top2.player.birds_count,
       birdId: top2.player.avatar_bird,
@@ -522,15 +554,18 @@ export async function generatePodiumImageBlob({
   } else if (top1) {
     drawPodiumSlot({
       cx: 540,
-      stepW: 300,
-      stepH: 180,
+      stepW: 340,
+      stepH: 184,
       rankLabel: '1º',
-      name: top1.player.name,
+      name: awards.hasFirstPlaceTie
+        ? awards.firstPlaceWinners.map((w) => w.name).join(' & ')
+        : top1.player.name,
       birdsCount: top1.player.birds_count,
       birdId: top1.player.avatar_bird,
       accentColor: top1.player.color,
       stepFill: palette.gold,
       isFirst: true,
+      tiedWinners: awards.hasFirstPlaceTie ? awards.firstPlaceWinners : undefined,
     });
   }
 

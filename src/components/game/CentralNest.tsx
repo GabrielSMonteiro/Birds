@@ -1,26 +1,33 @@
 import React, { forwardRef, useEffect, useRef, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
+import type { GameMode } from '../../types/game';
 
 interface CentralNestProps {
   birdCount: number;
   totalPlayers?: number;
+  mode?: GameMode;
+  roundNumber?: number;
+  totalRounds?: number;
   className?: string;
 }
 
-/** Ninho central em aquarela com selo de papelaria para o contador de pássaros */
+/** Ninho central em aquarela com selo de papelaria para o contador do bando ou progresso das rodadas */
 export const CentralNest = forwardRef<HTMLDivElement, CentralNestProps>(
-  ({ birdCount, className = '' }, ref) => {
+  ({ birdCount, mode = 'POOL', roundNumber, totalRounds, className = '' }, ref) => {
+    const isRoundsMode =
+      mode === 'ROUNDS' && typeof roundNumber === 'number' && typeof totalRounds === 'number';
     const [isBouncing, setIsBouncing] = useState(false);
-    const prevCountRef = useRef(birdCount);
+    const prevValueRef = useRef(isRoundsMode ? roundNumber : birdCount);
 
     useEffect(() => {
-      if (birdCount !== prevCountRef.current) {
-        prevCountRef.current = birdCount;
+      const currentValue = isRoundsMode ? roundNumber : birdCount;
+      if (currentValue !== prevValueRef.current) {
+        prevValueRef.current = currentValue;
         setIsBouncing(true);
         const timer = setTimeout(() => setIsBouncing(false), 460);
         return () => clearTimeout(timer);
       }
-    }, [birdCount]);
+    }, [birdCount, roundNumber, isRoundsMode]);
 
     return (
       <div ref={ref} className={`relative inline-flex flex-col items-center select-none ${className}`}>
@@ -48,21 +55,46 @@ export const CentralNest = forwardRef<HTMLDivElement, CentralNestProps>(
 
         {/* Selo de papelaria colado na base do ninho */}
         <div className="-mt-4 relative z-10 inline-flex items-center gap-2 px-3.5 py-1.5 bg-surface border-[1.5px] border-sepia rounded-full shadow-hard">
-          <AnimatePresence mode="popLayout">
-            <motion.span
-              key={birdCount}
-              initial={{ y: -6, opacity: 0, scale: 0.85 }}
-              animate={{ y: 0, opacity: 1, scale: 1 }}
-              exit={{ y: 6, opacity: 0 }}
-              transition={{ type: 'spring', stiffness: 420, damping: 22 }}
-              className="font-display font-extrabold text-xl text-ink tabular-nums leading-none"
-            >
-              {birdCount}
-            </motion.span>
-          </AnimatePresence>
-          <span className="font-display font-bold text-xs text-ink-muted leading-none">
-            {birdCount === 1 ? 'pássaro no bando' : 'pássaros no bando'}
-          </span>
+          {isRoundsMode ? (
+            <>
+              <span className="font-display font-bold text-xs text-ink-muted leading-none">
+                Rodada
+              </span>
+              <AnimatePresence mode="popLayout">
+                <motion.span
+                  key={`round-${roundNumber}`}
+                  initial={{ y: -6, opacity: 0, scale: 0.85 }}
+                  animate={{ y: 0, opacity: 1, scale: 1 }}
+                  exit={{ y: 6, opacity: 0 }}
+                  transition={{ type: 'spring', stiffness: 420, damping: 22 }}
+                  className="font-display font-extrabold text-xl text-ink tabular-nums leading-none"
+                >
+                  {roundNumber}
+                </motion.span>
+              </AnimatePresence>
+              <span className="font-display font-bold text-xs text-ink-muted leading-none tabular-nums">
+                de {totalRounds}
+              </span>
+            </>
+          ) : (
+            <>
+              <AnimatePresence mode="popLayout">
+                <motion.span
+                  key={birdCount}
+                  initial={{ y: -6, opacity: 0, scale: 0.85 }}
+                  animate={{ y: 0, opacity: 1, scale: 1 }}
+                  exit={{ y: 6, opacity: 0 }}
+                  transition={{ type: 'spring', stiffness: 420, damping: 22 }}
+                  className="font-display font-extrabold text-xl text-ink tabular-nums leading-none"
+                >
+                  {birdCount}
+                </motion.span>
+              </AnimatePresence>
+              <span className="font-display font-bold text-xs text-ink-muted leading-none">
+                {birdCount === 1 ? 'pássaro no bando' : 'pássaros no bando'}
+              </span>
+            </>
+          )}
         </div>
       </div>
     );

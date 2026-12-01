@@ -5,7 +5,7 @@ import {
   Crown,
   Feather,
   Compass,
-  Sparkles,
+  Flame,
   RotateCcw,
   Play,
   Trophy,
@@ -23,7 +23,6 @@ import { TactileCard } from '../ui/TactileCard';
 import { SoundToggle } from '../ui/SoundToggle';
 import { HowToPlayButton } from '../ui/HowToPlayModal';
 import { LeaveRoomButton } from '../ui/LeaveRoomButton';
-import { ThemeToggle } from '../ui/ThemeToggle';
 import { BirdAvatar } from '../birds/BirdAvatar';
 import { ReactionBar } from './ReactionBar';
 import { useThemePalette } from '../../hooks/useThemePalette';
@@ -77,9 +76,9 @@ function AwardIcon({ name, color }: { name: AwardIconName; color: string }) {
       return <Feather size={18} style={{ color }} strokeWidth={2.5} />;
     case 'Compass':
       return <Compass size={18} style={{ color }} strokeWidth={2.5} />;
-    case 'Sparkles':
+    case 'Flame':
     default:
-      return <Sparkles size={18} style={{ color }} strokeWidth={2.5} />;
+      return <Flame size={18} style={{ color }} strokeWidth={2.5} />;
   }
 }
 
@@ -236,8 +235,16 @@ export const FinishedView: React.FC<FinishedViewProps> = ({
   ]);
 
   const top1 = result.ranking[0];
-  const top2 = result.ranking[1];
-  const top3 = result.ranking[2];
+  const firstPlaceIds = new Set(
+    result.hasFirstPlaceTie
+      ? result.firstPlaceWinners.map((w) => w.id)
+      : top1
+      ? [top1.player.id]
+      : []
+  );
+  const lowerRanks = result.ranking.filter((r) => !firstPlaceIds.has(r.player.id));
+  const top2 = lowerRanks[0];
+  const top3 = lowerRanks[1];
 
   const handlePlayAgain = async () => {
     if (!isHost || isRematchLoading || isLobbyLoading) return;
@@ -336,7 +343,7 @@ export const FinishedView: React.FC<FinishedViewProps> = ({
   };
 
   return (
-    <div className="min-h-[100dvh] bg-paper flex flex-col overflow-x-hidden">
+    <div className="min-h-[100dvh] bg-paper flex flex-col overflow-x-clip">
       {/* Cabeçalho */}
       <header className="w-full bg-surface border-b-2 border-ink shadow-hard-xs sticky top-0 z-30">
         <div className="max-w-4xl mx-auto px-3 sm:px-4 py-2 flex flex-wrap items-center justify-between gap-1.5 sm:gap-2">
@@ -352,7 +359,6 @@ export const FinishedView: React.FC<FinishedViewProps> = ({
             </span>
           </div>
           <div className="flex items-center gap-1 sm:gap-1.5 shrink-0 ml-auto">
-            <ThemeToggle />
             <HowToPlayButton />
             <SoundToggle />
             <LeaveRoomButton onConfirmLeave={onLeaveRoom} requireConfirm={false} />
@@ -360,7 +366,7 @@ export const FinishedView: React.FC<FinishedViewProps> = ({
         </div>
       </header>
 
-      <main className="flex-1 w-full max-w-4xl mx-auto px-3 sm:px-4 py-5 space-y-5 pb-28">
+      <main className="flex-1 w-full max-w-4xl mx-auto px-3 sm:px-4 py-5 space-y-5 pb-6">
         {/* Banner de Título */}
         <motion.div
           initial={{ opacity: 0, y: -12 }}
@@ -369,7 +375,7 @@ export const FinishedView: React.FC<FinishedViewProps> = ({
         >
           {result.hasFirstPlaceTie && (
             <div className="inline-flex items-center gap-1.5 px-3 py-1 bg-nest border-2 border-ink rounded-full shadow-hard-xs text-xs font-display font-extrabold text-ink">
-              <Sparkles size={13} />
+              <Trophy size={13} />
               <span>
                 Empate no Topo! ({result.firstPlaceWinners.map((w) => w.name).join(' & ')})
               </span>
@@ -380,11 +386,11 @@ export const FinishedView: React.FC<FinishedViewProps> = ({
             Fim de Voo!
           </h1>
           <p className="text-xs sm:text-sm font-sans text-ink-muted">
-            Vence quem terminou com menos pássaros de penalidade no galho.
+            Vence quem terminou com menos pássaros.
           </p>
         </motion.div>
 
-        {/* Pódio Visual Carimbável (Top 3 ou Top 2 se só houver 2 jogadores) */}
+        {/* Pódio Visual Carimbável (sem duplicar campeões empatados no 1º lugar) */}
         {result.ranking.length >= 2 && (
           <div
             ref={podiumAreaRef}
@@ -399,7 +405,11 @@ export const FinishedView: React.FC<FinishedViewProps> = ({
             <div
               className={[
                 'grid items-end gap-2 sm:gap-4 pt-4',
-                top3 ? 'grid-cols-3' : 'grid-cols-2 max-w-sm mx-auto',
+                top3
+                  ? 'grid-cols-3'
+                  : top2
+                  ? 'grid-cols-2 max-w-sm mx-auto'
+                  : 'grid-cols-1 max-w-[260px] mx-auto',
               ].join(' ')}
             >
             {/* 2º Lugar (à esquerda no Top 3) */}
@@ -430,7 +440,9 @@ export const FinishedView: React.FC<FinishedViewProps> = ({
                   {top2.player.name}
                 </span>
                 <div className="w-full h-24 bg-surface border-2 border-ink rounded-t-card shadow-hard flex flex-col items-center justify-center p-2">
-                  <span className="font-display font-extrabold text-xl text-ink">2º</span>
+                  <span className="font-display font-extrabold text-xl text-ink">
+                    {top2.rank}º
+                  </span>
                   <span className="text-[10px] font-sans font-bold text-ink-muted">
                     {top2.player.birds_count} páss.
                   </span>
@@ -438,12 +450,12 @@ export const FinishedView: React.FC<FinishedViewProps> = ({
               </motion.div>
             )}
 
-            {/* 1º Lugar (Centro — mais alto, com coroa dourada SVG) */}
+            {/* 1º Lugar (Centro — mais alto, com coroa e todos os empatados lado a lado) */}
             {top1 && (
               <motion.div
-                data-player-seat-id={top1.player.id}
+                data-player-seat-id={result.hasFirstPlaceTie ? undefined : top1.player.id}
                 onClick={() => {
-                  if (armedThrowItem && top1.player.id !== currentPlayer.id) {
+                  if (!result.hasFirstPlaceTie && armedThrowItem && top1.player.id !== currentPlayer.id) {
                     onThrowItem(top1.player.id, armedThrowItem);
                   }
                 }}
@@ -452,7 +464,7 @@ export const FinishedView: React.FC<FinishedViewProps> = ({
                 transition={{ delay: 0.05, type: 'spring', stiffness: 240, damping: 20 }}
                 className={[
                   'flex flex-col items-center gap-1.5 min-w-0 rounded-card',
-                  armedThrowItem && top1.player.id !== currentPlayer.id
+                  !result.hasFirstPlaceTie && armedThrowItem && top1.player.id !== currentPlayer.id
                     ? 'cursor-crosshair hover:scale-[1.03] transition-transform'
                     : '',
                 ].join(' ')}
@@ -464,12 +476,40 @@ export const FinishedView: React.FC<FinishedViewProps> = ({
                   draggable={false}
                   className="w-10 h-10 object-contain -mb-2 -rotate-6 drop-shadow-[0_3px_4px_rgba(90,74,66,0.22)]"
                 />
-                <BirdAvatar
-                  birdId={top1.player.avatar_bird}
-                  size="lg"
-                  birdCount={top1.player.birds_count}
-                />
-                <span className="font-display font-extrabold text-sm sm:text-base text-ink truncate max-w-full">
+                {result.hasFirstPlaceTie ? (
+                  <div className="flex items-center justify-center -space-x-3">
+                    {result.firstPlaceWinners.slice(0, 3).map((winner) => {
+                      const canThrowWinner = Boolean(
+                        armedThrowItem && winner.id !== currentPlayer.id
+                      );
+                      return (
+                        <div
+                          key={winner.id}
+                          data-player-seat-id={winner.id}
+                          onClick={(e) => {
+                            if (canThrowWinner && armedThrowItem) {
+                              e.stopPropagation();
+                              onThrowItem(winner.id, armedThrowItem);
+                            }
+                          }}
+                          className={[
+                            'rounded-full transition-transform',
+                            canThrowWinner ? 'cursor-crosshair hover:scale-110 z-10' : '',
+                          ].join(' ')}
+                        >
+                          <BirdAvatar birdId={winner.avatar_bird} size="md" />
+                        </div>
+                      );
+                    })}
+                  </div>
+                ) : (
+                  <BirdAvatar
+                    birdId={top1.player.avatar_bird}
+                    size="lg"
+                    birdCount={top1.player.birds_count}
+                  />
+                )}
+                <span className="font-display font-extrabold text-sm sm:text-base text-ink truncate max-w-full text-center">
                   {result.hasFirstPlaceTie
                     ? result.firstPlaceWinners.map((w) => w.name).join(' & ')
                     : top1.player.name}
@@ -489,7 +529,7 @@ export const FinishedView: React.FC<FinishedViewProps> = ({
               </motion.div>
             )}
 
-            {/* 2º Lugar quando só há 2 jogadores */}
+            {/* 2º Lugar (ou 3º após empate no topo) quando só há 2 degraus */}
             {!top3 && top2 && (
               <motion.div
                 data-player-seat-id={top2.player.id}
@@ -517,7 +557,9 @@ export const FinishedView: React.FC<FinishedViewProps> = ({
                   {top2.player.name}
                 </span>
                 <div className="w-full h-24 bg-surface border-2 border-ink rounded-t-card shadow-hard flex flex-col items-center justify-center p-2">
-                  <span className="font-display font-extrabold text-xl text-ink">2º</span>
+                  <span className="font-display font-extrabold text-xl text-ink">
+                    {top2.rank}º
+                  </span>
                   <span className="text-[10px] font-sans font-bold text-ink-muted">
                     {top2.player.birds_count} páss.
                   </span>
@@ -553,7 +595,9 @@ export const FinishedView: React.FC<FinishedViewProps> = ({
                   {top3.player.name}
                 </span>
                 <div className="w-full h-16 bg-sand border-2 border-ink rounded-t-card shadow-hard flex flex-col items-center justify-center p-2">
-                  <span className="font-display font-extrabold text-lg text-ink">3º</span>
+                  <span className="font-display font-extrabold text-lg text-ink">
+                    {top3.rank}º
+                  </span>
                   <span className="text-[10px] font-sans font-bold text-ink-muted">
                     {top3.player.birds_count} páss.
                   </span>
@@ -904,8 +948,10 @@ export const FinishedView: React.FC<FinishedViewProps> = ({
                   role={canThrow ? 'button' : undefined}
                   tabIndex={canThrow ? 0 : undefined}
                   className={[
-                    'flex items-center gap-2.5 px-3 py-2 rounded-btn border-2 border-ink shadow-hard-xs transition-all',
-                    isChamp ? 'bg-[#FEF5C3]' : 'bg-surface',
+                    'flex items-center gap-2.5 px-3 py-2 rounded-btn transition-all',
+                    isChamp
+                      ? 'bg-[#FEF5C3] border-2 border-ink shadow-hard-xs'
+                      : 'bg-surface border border-sepia/45',
                     canThrow
                       ? 'cursor-crosshair ring-2 ring-rebel-coral/80 hover:scale-[1.01]'
                       : '',
@@ -952,7 +998,7 @@ export const FinishedView: React.FC<FinishedViewProps> = ({
       </main>
 
       {/* Rodapé de Ações */}
-      <footer className="fixed bottom-0 inset-x-0 z-30 bg-paper border-t-2 border-ink px-3 sm:px-4 py-3">
+      <footer className="sticky bottom-0 w-full z-30 bg-surface/95 backdrop-blur-sm border-t-2 border-ink shadow-[0_-4px_14px_-6px_rgba(58,47,42,0.14)] px-3 sm:px-4 py-3">
         <div className="max-w-3xl mx-auto">
           {isHost ? (
             <div className="flex flex-col sm:flex-row gap-2">

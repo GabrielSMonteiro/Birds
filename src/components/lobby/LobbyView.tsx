@@ -13,6 +13,8 @@ import {
   Send,
   ChevronDown,
   ChevronUp,
+  MessageCircle,
+  Bot,
 } from 'lucide-react';
 import { TactileButton } from '../ui/TactileButton';
 import { TactileCard } from '../ui/TactileCard';
@@ -29,6 +31,7 @@ import { PlayerSeat } from '../game/PlayerSeat';
 import { BirdCallButton, ThrowablePicker } from '../game/ReactionBar';
 import { supabase } from '../../lib/supabase';
 import { startGame } from '../../services/gameActions';
+import { addTestBotsToRoom, isBotPlayer } from '../../utils/bots';
 import { savePlayerBird } from '../../utils/session';
 import { playPop } from '../../utils/sound';
 import {
@@ -101,6 +104,7 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
   const [birdModalError, setBirdModalError] = useState<string | null>(null);
   const [updatingBird, setUpdatingBird] = useState(false);
   const [isStarting, setIsStarting] = useState(false);
+  const [isAddingBots, setIsAddingBots] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
 
   // Estado visual do Caderno da Sala
@@ -330,6 +334,32 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
     }
   };
 
+  const handleAddBots = async () => {
+    if (!isHost || isAddingBots || isStarting || players.length >= 3) return;
+    setIsAddingBots(true);
+    setActionError(null);
+    try {
+      const inserted = await addTestBotsToRoom(room.id, players, 3);
+      if (inserted.length > 0) {
+        playPop();
+        setPlayersOptimistic((prev) => {
+          const existingIds = new Set(prev.map((p) => p.id));
+          return [...prev, ...inserted.filter((b) => !existingIds.has(b.id))];
+        });
+      }
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : 'Não foi possível adicionar bots.');
+    } finally {
+      setIsAddingBots(false);
+    }
+  };
+
+  const whatsappInviteHref = useMemo(() => {
+    const url = typeof window !== 'undefined' ? window.location.href : '';
+    const text = `Bora jogar Voe Junto! Entra na sala ${room.code}: ${url}`;
+    return `https://wa.me/?text=${encodeURIComponent(text)}`;
+  }, [room.code]);
+
   const emptySlotsCount = Math.max(0, maxPlayers - players.length);
 
   const renderSecretHatContent = () => (
@@ -361,7 +391,7 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
       </div>
 
       <p className="text-xs font-sans text-ink-muted leading-snug">
-        Coloque até {MAX_SECRET_QUESTIONS_PER_PLAYER} perguntas anônimas para surpreender a turma durante o voo.
+        Mande até {MAX_SECRET_QUESTIONS_PER_PLAYER} perguntas anônimas para surpreender a mesa.
       </p>
 
       {secretRemaining > 0 ? (
@@ -374,7 +404,7 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
               setSecretInput(e.target.value);
               if (secretFeedback) setSecretFeedback(null);
             }}
-            placeholder="Ex.: Quem do bando sobreviveria menos numa ilha?"
+            placeholder="Ex.: Quem sobreviveria menos numa ilha?"
             className="w-full h-10 px-3 font-sans text-sm text-ink bg-sand border-[1.5px] border-sepia rounded-btn outline-none placeholder:text-ink-muted/70 focus:ring-2 focus:ring-nest"
           />
           <div className="flex items-center justify-between gap-2">
@@ -487,6 +517,18 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
                 </>
               )}
             </TactileButton>
+
+            <a
+              href={whatsappInviteHref}
+              target="_blank"
+              rel="noopener noreferrer"
+              onClick={() => playPop()}
+              title="Convidar amigos pelo WhatsApp"
+              className="inline-flex items-center justify-center gap-1.5 h-9 px-3 rounded-btn border-2 border-ink bg-flow-green-soft hover:bg-flow-green text-flow-green hover:text-white shadow-hard-xs active:translate-y-[2px] active:shadow-none font-display font-extrabold text-xs sm:text-sm transition-all shrink-0 cursor-pointer touch-manipulation"
+            >
+              <MessageCircle size={14} strokeWidth={2.5} />
+              <span>WhatsApp</span>
+            </a>
           </div>
         </div>
       </header>
@@ -526,7 +568,8 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
               {players.map((p) => {
                 const isMe = p.id === currentPlayer.id;
                 const isPlayerHost = p.player_token === room.host_token;
-                const isPlayerOnline = isMe || onlineTokens.has(p.player_token);
+                const isPlayerOnline =
+                  isMe || isBotPlayer(p) || onlineTokens.has(p.player_token);
                 const canThrowAtPlayer = Boolean(armedThrowItem && !isMe);
 
                 return (
@@ -1066,9 +1109,29 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
                 </TactileButton>
 
                 {players.length < 3 && (
-                  <p className="text-[11px] font-sans text-ink-muted text-center">
-                    Com 3 ou mais jogadores a disputa da maioria fica ainda melhor.
-                  </p>
+                  <div className="flex flex-col items-center gap-1.5 pt-0.5">
+                    <button
+                      type="button"
+                      onClick={handleAddBots}
+                      disabled={isAddingBots || isStarting}
+                      className="w-full inline-flex items-center justify-center gap-1.5 h-9 px-3 rounded-btn bg-surface hover:bg-sand text-ink border-[1.5px] border-sepia/55 shadow-hard-xs active:translate-y-[1px] font-display font-bold text-xs transition-all cursor-pointer touch-manipulation disabled:opacity-50"
+                    >
+                      {isAddingBots ? (
+                        <>
+                          <Loader2 size={14} className="animate-spin" />
+                          <span>Chamando bots...</span>
+                        </>
+                      ) : (
+                        <>
+                          <Bot size={14} className="text-sky" />
+                          <span>Testar sozinho (adicionar bots)</span>
+                        </>
+                      )}
+                    </button>
+                    <p className="text-[11px] font-sans text-ink-muted text-center">
+                      Com 3+ jogadores a disputa da maioria fica melhor.
+                    </p>
+                  </div>
                 )}
               </div>
             ) : (

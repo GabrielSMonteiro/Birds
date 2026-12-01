@@ -5,7 +5,6 @@ import {
   ArrowRight,
   Trophy,
   Feather,
-  Sparkles,
   Check,
   SkipForward,
   AlertCircle,
@@ -20,7 +19,6 @@ import { TactileCard } from '../ui/TactileCard';
 import { SoundToggle } from '../ui/SoundToggle';
 import { HowToPlayButton } from '../ui/HowToPlayModal';
 import { LeaveRoomButton } from '../ui/LeaveRoomButton';
-import { ThemeToggle } from '../ui/ThemeToggle';
 import { CentralNest } from './CentralNest';
 import { PlayerSeat } from './PlayerSeat';
 import { BirdFlightOverlay, type FlightSpec } from './BirdFlightOverlay';
@@ -678,6 +676,9 @@ export const BirdsFlyingView: React.FC<BirdsFlyingViewProps> = ({
         ref={registerNestRef}
         birdCount={displayedNestPool}
         totalPlayers={effectivePlayers.length}
+        mode={room.mode}
+        roundNumber={room.current_round}
+        totalRounds={room.total_rounds}
       />
 
       {/* Aviso discreto para quem entrou com a rodada em andamento */}
@@ -696,7 +697,13 @@ export const BirdsFlyingView: React.FC<BirdsFlyingViewProps> = ({
             animate={{ scale: 1, opacity: 1 }}
             className="w-full p-3.5 bg-flow-green-soft border-2 border-flow-green rounded-card shadow-hard flex items-center justify-center gap-2 text-center"
           >
-            <Sparkles size={18} className="text-flow-green shrink-0" />
+            <img
+              src="/art/icon-special.webp"
+              alt=""
+              aria-hidden="true"
+              draggable={false}
+              className="w-5 h-5 object-contain shrink-0"
+            />
             <span className="font-display font-extrabold text-sm sm:text-base text-flow-green">
               Harmonia Total! Todo mundo seguiu o bando!
             </span>
@@ -897,7 +904,7 @@ export const BirdsFlyingView: React.FC<BirdsFlyingViewProps> = ({
   );
 
   return (
-    <div className="min-h-[100dvh] bg-paper flex flex-col overflow-x-hidden">
+    <div className="min-h-[100dvh] bg-paper flex flex-col overflow-x-clip">
       {/* Cabeçalho */}
       <header className="w-full bg-surface border-b-2 border-ink shadow-hard-xs sticky top-0 z-30">
         <div className="max-w-6xl mx-auto px-3 sm:px-4 py-2 flex flex-wrap items-center justify-between gap-1.5 sm:gap-2">
@@ -923,7 +930,6 @@ export const BirdsFlyingView: React.FC<BirdsFlyingViewProps> = ({
           </div>
 
           <div className="flex items-center gap-1 sm:gap-1.5 shrink-0 ml-auto">
-            <ThemeToggle />
             <HowToPlayButton />
             <SoundToggle />
             <LeaveRoomButton onConfirmLeave={onLeaveRoom} requireConfirm />
@@ -941,7 +947,7 @@ export const BirdsFlyingView: React.FC<BirdsFlyingViewProps> = ({
       )}
 
       {/* Mesa Responsiva (Desktop vs Mobile) */}
-      <main className="flex-1 flex flex-col pb-24">
+      <main className="flex-1 flex flex-col pb-6">
         {isDesktop ? (
           <div className="flex flex-1 gap-4 p-4 max-w-6xl w-full mx-auto items-center">
             <div className="flex flex-col gap-2 w-36 shrink-0 justify-center">
@@ -966,7 +972,7 @@ export const BirdsFlyingView: React.FC<BirdsFlyingViewProps> = ({
                     }}
                     isShaking={shakingIds.has(p.id)}
                     isCurrentPlayer={p.id === currentPlayer.id}
-                    isOnline={p.id === currentPlayer.id || onlineTokens.has(p.player_token)}
+                    isOnline={p.id === currentPlayer.id || p.player_token.startsWith('bot_') || onlineTokens.has(p.player_token)}
                     isThrowTargetable={canThrow}
                     onThrowTargetClick={
                       canThrow && armedThrowItem
@@ -1004,7 +1010,7 @@ export const BirdsFlyingView: React.FC<BirdsFlyingViewProps> = ({
                     }}
                     isShaking={shakingIds.has(p.id)}
                     isCurrentPlayer={p.id === currentPlayer.id}
-                    isOnline={p.id === currentPlayer.id || onlineTokens.has(p.player_token)}
+                    isOnline={p.id === currentPlayer.id || p.player_token.startsWith('bot_') || onlineTokens.has(p.player_token)}
                     isThrowTargetable={canThrow}
                     onThrowTargetClick={
                       canThrow && armedThrowItem
@@ -1041,7 +1047,7 @@ export const BirdsFlyingView: React.FC<BirdsFlyingViewProps> = ({
                     compact
                     isShaking={shakingIds.has(p.id)}
                     isCurrentPlayer={p.id === currentPlayer.id}
-                    isOnline={p.id === currentPlayer.id || onlineTokens.has(p.player_token)}
+                    isOnline={p.id === currentPlayer.id || p.player_token.startsWith('bot_') || onlineTokens.has(p.player_token)}
                     isThrowTargetable={canThrow}
                     onThrowTargetClick={
                       canThrow && armedThrowItem
@@ -1059,7 +1065,7 @@ export const BirdsFlyingView: React.FC<BirdsFlyingViewProps> = ({
       </main>
 
       {/* Rodapé de Ações */}
-      <footer className="fixed bottom-0 inset-x-0 z-30 bg-paper border-t-2 border-ink px-3 sm:px-4 py-3">
+      <footer className="sticky bottom-0 w-full z-30 bg-surface/95 backdrop-blur-sm border-t-2 border-ink shadow-[0_-4px_14px_-6px_rgba(58,47,42,0.14)] px-3 sm:px-4 py-3">
         <div className="max-w-3xl mx-auto">
           {isHost ? (
             isGameOverConditionMet ? (

@@ -90,6 +90,10 @@ test.describe('Partida Completa até Pódio Final, Telepatia (3 rodadas), Foto P
       await expect(hostPage).toHaveURL(/\/sala\/([A-Z0-9]{4})$/);
       const roomCode = hostPage.url().match(/\/sala\/([A-Z0-9]{4})$/)![1];
       await expect(hostPage.getByText('Assentos do Bando')).toBeVisible();
+      await expect(hostPage.getByRole('link', { name: /WhatsApp/i })).toHaveAttribute(
+        'href',
+        /wa\.me/
+      );
 
       // Configura modo ROUNDS com 3 rodadas para completar a partida e acionar Telepatia ao vivo (streak 3)
       await hostPage.getByRole('button', { name: /Rodadas/i }).click();
@@ -113,11 +117,16 @@ test.describe('Partida Completa até Pódio Final, Telepatia (3 rodadas), Foto P
       await expect(hostPage.getByText('Toque num amigo!')).toBeVisible();
       await hostPage.locator('[data-player-seat-id]').nth(1).click();
 
-      // 4. Inicia Rodada 1
+      // 4. Inicia Rodada 1 e testa "Trocar carta" antes de responder
       await hostPage.getByRole('button', { name: /Começar Partida/i }).click();
       await expect(hostPage.getByPlaceholder('Escreva sua resposta aqui...')).toBeVisible();
       await expect(guest1Page.getByPlaceholder('Escreva sua resposta aqui...')).toBeVisible();
       await expect(guest2Page.getByPlaceholder('Escreva sua resposta aqui...')).toBeVisible();
+
+      const swapBtn = hostPage.getByRole('button', { name: /Trocar carta/i });
+      await expect(swapBtn).toBeVisible();
+      await swapBtn.click();
+      await expect(swapBtn).toBeHidden({ timeout: 8_000 });
 
       // Rodada 1: Ana e Beto respondem "Estrela" (maioria = 0), Caio responde "Cacto" (único = +2)
       await hostPage.getByPlaceholder('Escreva sua resposta aqui...').fill('Estrela');
@@ -129,19 +138,19 @@ test.describe('Partida Completa até Pódio Final, Telepatia (3 rodadas), Foto P
       await guest2Page.getByPlaceholder('Escreva sua resposta aqui...').fill('Cacto');
       await guest2Page.getByRole('button', { name: /Travar Resposta/i }).click();
 
-      // GROUPING: Ana envia reação "ÓBVIO", protesta, reage "Haha", taca tomate e solta os pássaros
+      // GROUPING: Ana protesta, reage "Haha", taca tomate e solta os pássaros
       await expect(hostPage.getByRole('button', { name: /Soltar os Pássaros/i })).toBeVisible({
         timeout: 12_000,
       });
-      await hostPage.getByRole('button', { name: /^ÓBVIO$/i }).click();
       await hostPage.getByRole('button', { name: 'Haha', exact: true }).first().click();
       await hostPage.getByRole('button', { name: 'Protestar!' }).first().click();
       await hostPage.getByRole('button', { name: /Tacar tomate em Caio/i }).click();
       await hostPage.getByRole('button', { name: /Soltar os Pássaros/i }).click();
 
-      // BIRDS_FLYING Rodada 1: aguarda voo concluir e clica Próxima Rodada
+      // BIRDS_FLYING Rodada 1: envia reação "ÓBVIO", aguarda voo concluir e clica Próxima Rodada
       const nextRoundBtn = hostPage.getByRole('button', { name: /Próxima Rodada/i });
       await expect(nextRoundBtn).toBeVisible({ timeout: 15_000 });
+      await hostPage.getByRole('button', { name: /^ÓBVIO$/i }).click();
       await expect(nextRoundBtn).toBeEnabled({ timeout: 15_000 });
       await nextRoundBtn.click();
 

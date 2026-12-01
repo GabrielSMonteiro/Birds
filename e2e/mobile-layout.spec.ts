@@ -44,21 +44,25 @@ test.describe('Layout Responsivo (Desktop 1366x768 e Mobile 360x740)', () => {
       );
       expect(lobbyOverflow).toBeLessThanOrEqual(1);
 
-      // Botão do Código da Sala e botão Copiar Link NÃO podem se sobrepor
+      // Botão do Código da Sala, Copiar Link, WhatsApp e Sair
       const codeBtn = page.getByTitle('Clique para copiar o código da sala');
       const copyLinkBtn = page.getByRole('button', { name: /Copiar Link/i });
+      const whatsappLink = page.getByRole('link', { name: /WhatsApp/i });
       const leaveBtn = page.getByRole('button', { name: 'Sair da sala' });
 
       await expect(codeBtn).toBeVisible();
       await expect(copyLinkBtn).toBeVisible();
+      await expect(whatsappLink).toBeVisible();
       await expect(leaveBtn).toBeVisible();
 
       const codeBox = await codeBtn.boundingBox();
       const copyBox = await copyLinkBtn.boundingBox();
+      const waBox = await whatsappLink.boundingBox();
       const leaveBox = await leaveBtn.boundingBox();
 
       expect(codeBox).not.toBeNull();
       expect(copyBox).not.toBeNull();
+      expect(waBox).not.toBeNull();
       expect(leaveBox).not.toBeNull();
 
       // Sem interseção entre código e Copiar Link
@@ -69,7 +73,8 @@ test.describe('Layout Responsivo (Desktop 1366x768 e Mobile 360x740)', () => {
         codeBox!.y + codeBox!.height > copyBox!.y;
       expect(intersects).toBe(false);
 
-      // Botão Sair totalmente dentro dos 360px
+      // Botões WhatsApp e Sair totalmente dentro dos 360px
+      expect(waBox!.x + waBox!.width).toBeLessThanOrEqual(360);
       expect(leaveBox!.x).toBeGreaterThanOrEqual(0);
       expect(leaveBox!.x + leaveBox!.width).toBeLessThanOrEqual(360);
     } finally {
