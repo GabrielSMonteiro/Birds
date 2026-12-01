@@ -1066,3 +1066,79 @@ export function playBranchReact(): void {
     // ignore
   }
 }
+
+/**
+ * 14. Acorde dramático curto com sopro de vento ao abrir uma Rodada Especial
+ */
+export function playSpecialRoundAlert(): void {
+  const ctx = canPlay();
+  if (!ctx) return;
+  try {
+    const now = ctx.currentTime;
+
+    // Brisa rápida de abertura
+    const wind = ctx.createBufferSource();
+    wind.buffer = createNoiseBuffer(ctx, 0.28);
+    const wFilter = ctx.createBiquadFilter();
+    wFilter.type = 'bandpass';
+    wFilter.frequency.setValueAtTime(520, now);
+    wFilter.frequency.exponentialRampToValueAtTime(2100, now + 0.26);
+    wFilter.Q.value = 2.0;
+    const wGain = ctx.createGain();
+    wGain.gain.setValueAtTime(0.001, now);
+    wGain.gain.linearRampToValueAtTime(0.08, now + 0.06);
+    wGain.gain.exponentialRampToValueAtTime(0.001, now + 0.28);
+    wind.connect(wFilter);
+    wFilter.connect(wGain);
+    wGain.connect(ctx.destination);
+    wind.start(now);
+    wind.stop(now + 0.3);
+
+    // Acorde ascendente brilhante (D5 - F#5 - A5 - D6)
+    const notes = [587.33, 739.99, 880.0, 1174.66];
+    notes.forEach((freq, i) => {
+      const start = now + 0.04 + i * 0.055;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(freq, start);
+      gain.gain.setValueAtTime(0.001, start);
+      gain.gain.linearRampToValueAtTime(0.11, start + 0.015);
+      gain.gain.exponentialRampToValueAtTime(0.001, start + 0.36);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(start);
+      osc.stop(start + 0.38);
+    });
+  } catch {
+    // ignore
+  }
+}
+
+/**
+ * 15. Som leve e alegre quando um pássaro volta do jogador para o Ninho Central
+ */
+export function playReturnBirdChime(): void {
+  const ctx = canPlay();
+  if (!ctx) return;
+  try {
+    const now = ctx.currentTime;
+    const notes = [783.99, 987.77, 1174.66]; // G5, B5, D6
+    notes.forEach((freq, i) => {
+      const start = now + i * 0.048;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(freq, start);
+      gain.gain.setValueAtTime(0.001, start);
+      gain.gain.linearRampToValueAtTime(0.105, start + 0.01);
+      gain.gain.exponentialRampToValueAtTime(0.001, start + 0.26);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(start);
+      osc.stop(start + 0.28);
+    });
+  } catch {
+    // ignore
+  }
+}

@@ -177,6 +177,8 @@ export const RoomPage: React.FC = () => {
     floatingBranchStickers,
     sendBranchReaction,
     isBranchReactThrottled,
+    secretPool,
+    submitSecretQuestion,
   } = useRoomReactions({
     roomCode: room?.code ?? null,
     enabled: socialChannelEnabled,
@@ -184,6 +186,8 @@ export const RoomPage: React.FC = () => {
     playerId: currentPlayer?.id,
     playerName: currentPlayer?.name,
     avatarBird: currentPlayer?.avatar_bird,
+    isHost: Boolean(room && currentPlayer && room.host_token === currentPlayer.player_token),
+    playersCount: players.length,
   });
 
   // Recuperação de Host offline (> 15s ausente no Presence)
@@ -592,6 +596,8 @@ export const RoomPage: React.FC = () => {
             onSelectThrowItem={setArmedThrowItem}
             onThrowItem={sendThrow}
             isThrowThrottled={isThrowThrottled}
+            secretPool={secretPool}
+            onSubmitSecretQuestion={submitSecretQuestion}
             onLeaveRoom={handleLeaveRoom}
             setRoomOptimistic={setRoomOptimistic}
             setPlayersOptimistic={setPlayersOptimistic}
@@ -617,6 +623,13 @@ export const RoomPage: React.FC = () => {
             onlineTokens={onlineTokens}
             playerStatusBadges={playerStatusBadges}
             onAnswerSaved={handleAnswerSaved}
+            onAllInUsed={() => {
+              setPlayersOptimistic((prev) =>
+                prev.map((p) =>
+                  p.id === currentPlayer.id ? { ...p, all_in_used: true } : p
+                )
+              );
+            }}
             onLeaveRoom={handleLeaveRoom}
             onRoomOptimisticUpdate={handleRoomOptimisticUpdate}
           />

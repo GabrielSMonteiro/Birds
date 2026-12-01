@@ -199,7 +199,8 @@ export function calculateMatchAwards(
         const isTimeout =
           !ans || ans.group_id === TIMEOUT_GROUP_ID || ans.raw_text.trim() === '';
 
-        if (!isTimeout && ans.birds_received === 0) {
+        // Na v2.2, maioria pode resultar em birds_received <= 0 (0, -1, -2 ou -3)
+        if (!isTimeout && ans.birds_received <= 0) {
           majorityRounds += 1;
           currentStreak += 1;
           if (currentStreak > maxMajorityStreak) {
@@ -209,8 +210,17 @@ export function calculateMatchAwards(
           currentStreak = 0;
         }
 
-        if (!isTimeout && ans.birds_received === 2) {
-          uniqueAnswers += 1;
+        if (!isTimeout && ans.birds_received >= 2) {
+          // Conta como resposta única apenas quando o grupo daquela rodada tinha tamanho 1 e não foi Caos Total
+          const sameGroupCount = players.reduce((acc, other) => {
+            const oAns = answerIndex.get(`${round.id}:${other.id}`);
+            if (isValidAnswer(oAns) && oAns.group_id === ans.group_id) return acc + 1;
+            return acc;
+          }, 0);
+          const hasMajority = (round.majority_group_ids?.length ?? 0) > 0;
+          if (sameGroupCount === 1 && (hasMajority || ans.birds_received === 2)) {
+            uniqueAnswers += 1;
+          }
         }
       });
     } else {
@@ -219,10 +229,10 @@ export function calculateMatchAwards(
         .forEach((ans) => {
           if (isLateJoinAnswer(ans)) return;
           const isTimeout = ans.group_id === TIMEOUT_GROUP_ID || ans.raw_text.trim() === '';
-          if (!isTimeout && ans.birds_received === 0) {
+          if (!isTimeout && ans.birds_received <= 0) {
             majorityRounds += 1;
           }
-          if (!isTimeout && ans.birds_received === 2) {
+          if (!isTimeout && ans.birds_received >= 2) {
             uniqueAnswers += 1;
           }
         });

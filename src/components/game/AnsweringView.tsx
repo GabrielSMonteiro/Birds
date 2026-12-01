@@ -12,13 +12,19 @@ import { CentralNest } from './CentralNest';
 import { QuestionCard } from './QuestionCard';
 import { AnswerSlate } from './AnswerSlate';
 import { PlayerSeat } from './PlayerSeat';
+import { RoundModifierBanner, SecretAuthorBadge } from './RoundModifierBanner';
 import { TactileCard } from '../ui/TactileCard';
 import { SoundToggle } from '../ui/SoundToggle';
 import { HowToPlayButton } from '../ui/HowToPlayModal';
 import { LeaveRoomButton } from '../ui/LeaveRoomButton';
 import { ThemeToggle } from '../ui/ThemeToggle';
 import { useRoundTimer } from '../../hooks/useRoundTimer';
-import { playCardFlip, playPop, playTick } from '../../utils/sound';
+import {
+  playCardFlip,
+  playPop,
+  playSpecialRoundAlert,
+  playTick,
+} from '../../utils/sound';
 import {
   advanceToGrouping,
   returnToLobby,
@@ -36,6 +42,7 @@ interface AnsweringViewProps {
   onlineTokens: Set<string>;
   playerStatusBadges?: Record<string, PlayerStatusBadge>;
   onAnswerSaved: (saved: Answer) => void;
+  onAllInUsed?: () => void;
   onLeaveRoom: () => Promise<void>;
   onRoomOptimisticUpdate: (patch: Partial<Room>) => void;
 }
@@ -64,6 +71,7 @@ export const AnsweringView: React.FC<AnsweringViewProps> = ({
   onlineTokens,
   playerStatusBadges = {},
   onAnswerSaved,
+  onAllInUsed,
   onLeaveRoom,
   onRoomOptimisticUpdate,
 }) => {
@@ -101,9 +109,21 @@ export const AnsweringView: React.FC<AnsweringViewProps> = ({
   const answeredCount = answeredPlayerIds.size;
   const allAnswered = players.length > 0 && answeredCount >= players.length;
 
-  const timer = useRoundTimer(currentRound?.ends_at ?? null, room.timer_seconds);
+  const roundModifier = currentRound?.modifier ?? 'normal';
+  const effectiveTimerSeconds =
+    roundModifier === 'fast_wind' ? 12 : room.timer_seconds;
+  const isSuddenDeath = Boolean(
+    currentRound &&
+      ((room.mode === 'POOL' && room.birds_pool <= 0) ||
+        (room.mode === 'ROUNDS' && currentRound.round_number > room.total_rounds))
+  );
+  const canUseAllIn = Boolean(
+    !isSuddenDeath && !currentPlayer.all_in_used && !myAnswer?.is_all_in
+  );
 
-  // Reseta estado de edição ao iniciar nova rodada e toca som de virar carta
+  const timer = useRoundTimer(currentRound?.ends_at ?? null, effectiveTimerSeconds);
+
+  // Reseta estado de edição ao iniciar nova rodada e toca som de carta / alerta especial
   useEffect(() => {
     setIsEditing(false);
     setErrorMsg(null);
@@ -112,9 +132,13 @@ export const AnsweringView: React.FC<AnsweringViewProps> = ({
 
     if (currentRound?.id && flippedRoundIdRef.current !== currentRound.id) {
       flippedRoundIdRef.current = currentRound.id;
-      playCardFlip();
+      if (currentRound.modifier && currentRound.modifier !== 'normal') {
+        playSpecialRoundAlert();
+      } else {
+        playCardFlip();
+      }
     }
-  }, [currentRound?.id]);
+  }, [currentRound?.id, currentRound?.modifier]);
 
   // Tic-tac nos últimos 5 segundos do cronômetro
   useEffect(() => {
@@ -170,14 +194,22 @@ export const AnsweringView: React.FC<AnsweringViewProps> = ({
     onRoomOptimisticUpdate,
   ]);
 
-  const handleSubmitAnswer = async (text: string) => {
+  const handleSubmitAnswer = async (text: string, isAllIn: boolean) => {
     if (!currentRound || isSubmitting || timer.isExpired) return;
     setErrorMsg(null);
     setIsSubmitting(true);
     try {
-      const saved = await submitAnswer(currentRound.id, currentPlayer.id, text);
+      const saved = await submitAnswer(
+        currentRound.id,
+        currentPlayer.id,
+        text,
+        isAllIn
+      );
       playPop();
       onAnswerSaved(saved);
+      if (isAllIn) {
+        onAllInUsed?.();
+      }
       setIsEditing(false);
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Erro ao enviar resposta.';
@@ -367,14 +399,21 @@ export const AnsweringView: React.FC<AnsweringViewProps> = ({
             })}
           </div>
 
-          {/* Centro: Ninho + Pergunta + Lousinha */}
-          <div className="flex-1 flex flex-col items-center justify-center gap-4 min-w-0">
+          {/* Centro: Ninho + Banners + Pergunta + Lousinha */}
+          <div className="flex-1 flex flex-col items-center justify-center gap-3.5 min-w-0">
             <CentralNest birdCount={room.birds_pool} totalPlayers={players.length} />
+
+            {(roundModifier !== 'normal' || currentRound.author_name) && (
+              <div className="w-full max-w-md flex flex-col items-center gap-1.5">
+                <RoundModifierBanner modifier={roundModifier} compact />
+                <SecretAuthorBadge authorName={currentRound.author_name} revealed={false} />
+              </div>
+            )}
 
             <QuestionCard
               question={currentRound.question_text}
               category={currentRound.question_category}
-              durationSeconds={room.timer_seconds}
+              durationSeconds={effectiveTimerSeconds}
               endsAt={currentRound.ends_at}
               round={currentRound.round_number}
               totalRounds={room.mode === 'ROUNDS' ? room.total_rounds : undefined}
@@ -385,6 +424,8 @@ export const AnsweringView: React.FC<AnsweringViewProps> = ({
               resetKey={currentRound.id}
               onSubmit={handleSubmitAnswer}
               lockedAnswer={lockedText}
+              lockedAllIn={Boolean(myAnswer?.is_all_in)}
+              canUseAllIn={canUseAllIn}
               onUnlock={() => setIsEditing(true)}
               canEdit={!allAnswered && !timer.isExpired}
               timeUp={timer.isExpired}
@@ -465,11 +506,19 @@ export const AnsweringView: React.FC<AnsweringViewProps> = ({
             })}
           </div>
 
+          {/* Banners de Rodada Especial / Pergunta Secreta (Mobile) */}
+          {(roundModifier !== 'normal' || currentRound.author_name) && (
+            <div className="w-full max-w-md mx-auto flex flex-col items-center gap-1.5">
+              <RoundModifierBanner modifier={roundModifier} compact />
+              <SecretAuthorBadge authorName={currentRound.author_name} revealed={false} />
+            </div>
+          )}
+
           {/* Carta de Pergunta */}
           <QuestionCard
             question={currentRound.question_text}
             category={currentRound.question_category}
-            durationSeconds={room.timer_seconds}
+            durationSeconds={effectiveTimerSeconds}
             endsAt={currentRound.ends_at}
             round={currentRound.round_number}
             totalRounds={room.mode === 'ROUNDS' ? room.total_rounds : undefined}
@@ -481,6 +530,8 @@ export const AnsweringView: React.FC<AnsweringViewProps> = ({
             resetKey={currentRound.id}
             onSubmit={handleSubmitAnswer}
             lockedAnswer={lockedText}
+            lockedAllIn={Boolean(myAnswer?.is_all_in)}
+            canUseAllIn={canUseAllIn}
             onUnlock={() => setIsEditing(true)}
             canEdit={!allAnswered && !timer.isExpired}
             timeUp={timer.isExpired}

@@ -9,6 +9,8 @@ export interface FlightSpec {
   toRect: DOMRect;
   delay?: number;
   duration?: number;
+  /** 'to_player' (Ninho -> Jogador) ou 'to_nest' (Jogador -> Ninho Central em devolução) */
+  direction?: 'to_player' | 'to_nest';
 }
 
 interface BirdFlightOverlayProps {

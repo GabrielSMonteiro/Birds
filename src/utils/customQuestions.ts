@@ -1,4 +1,5 @@
 import { ALL_QUESTIONS, type QuestionItem } from './questions';
+import { getActiveQuestionPacks, type QuestionPackId } from '../data/questions';
 
 export const CUSTOM_QUESTIONS_STORAGE_KEY = 'segue_o_bando_custom_questions';
 export const LAST_DECK_MODE_KEY = 'segue_o_bando_last_deck_mode';
@@ -366,6 +367,8 @@ export interface PickQuestionForDeckParams {
   usedIds?: number[];
   customQuestions?: CustomQuestion[];
   standardQuestions?: QuestionItem[];
+  /** Pacotes temáticos ativos para filtrar as perguntas padrão */
+  activePacks?: QuestionPackId[];
   /** Número da próxima rodada (1-based). Usado no modo 'mixed' para priorizar cards pessoais no início. */
   roundNumber?: number;
   rng?: () => number;
@@ -396,11 +399,22 @@ export function pickQuestionForDeck({
   usedIds = [],
   customQuestions,
   standardQuestions = ALL_QUESTIONS,
+  activePacks,
   roundNumber = 1,
   rng = Math.random,
 }: PickQuestionForDeckParams): PickedDeckQuestion {
   const customs = customQuestions ?? getCustomQuestions();
   const usedSet = new Set(usedIds);
+
+  // Filtra perguntas padrão pelos pacotes temáticos ativos (se aplicável)
+  const packs = activePacks ?? getActiveQuestionPacks();
+  const packSet = packs.length > 0 ? new Set(packs) : null;
+  const filteredStandard =
+    packSet && standardQuestions.some((q) => q.category !== undefined)
+      ? standardQuestions.filter((q) => !q.category || packSet.has(q.category))
+      : standardQuestions;
+  const effectiveStandard =
+    filteredStandard.length > 0 ? filteredStandard : standardQuestions;
 
   const pickFrom = <T,>(items: T[]): T => {
     const idx = Math.min(items.length - 1, Math.floor(rng() * items.length));
@@ -412,9 +426,9 @@ export function pickQuestionForDeck({
     mode === 'default' || customs.length === 0 ? 'default' : mode;
 
   if (effectiveMode === 'default') {
-    const available = standardQuestions.filter((q) => !usedSet.has(q.id));
+    const available = effectiveStandard.filter((q) => !usedSet.has(q.id));
     const shouldReset = available.length === 0;
-    const pool = shouldReset ? standardQuestions : available;
+    const pool = shouldReset ? effectiveStandard : available;
     const baseUsed = shouldReset ? usedIds.filter((id) => id < 0) : usedIds;
     const picked = pickFrom(pool);
     return {
@@ -439,10 +453,10 @@ export function pickQuestionForDeck({
     };
   }
 
-  // Modo 'mixed': junta os 200 padrão + cards pessoais, priorizando os pessoais nas primeiras rodadas
+  // Modo 'mixed': junta os padrão ativos + cards pessoais, priorizando os pessoais nas primeiras rodadas
   const mappedCustoms = customs.map((c) => ({ raw: c, item: customToQuestionItem(c) }));
   const availableCustoms = mappedCustoms.filter((m) => !usedSet.has(m.item.id));
-  const availableStandard = standardQuestions.filter((q) => !usedSet.has(q.id));
+  const availableStandard = effectiveStandard.filter((q) => !usedSet.has(q.id));
 
   // Se acabaram todas as perguntas dos dois baralhos, reinicia o ciclo inteiro
   if (availableCustoms.length === 0 && availableStandard.length === 0) {

@@ -1,5 +1,11 @@
 import { getSupabaseClient } from '../lib/supabase';
-import { getRoomDeckMode, pickQuestionForDeck } from '../utils/customQuestions';
+import {
+  customIdToNumericId,
+  getRoomDeckMode,
+  pickQuestionForDeck,
+} from '../utils/customQuestions';
+import { getActiveQuestionPacks } from '../data/questions';
+import { getSecretHatQueue, popNextSecretHatQuestion } from '../utils/secretHat';
 import {
   autoGroupAnswers,
   calculateRoundScores,
@@ -7,7 +13,94 @@ import {
   TIMEOUT_GROUP_ID,
   type RoundScoreSummary,
 } from '../utils/grouping';
-import type { Answer, Player, Room, Round } from '../types/game';
+import type { Answer, Player, Room, Round, RoundModifier } from '../types/game';
+
+const SPECIAL_MODIFIERS: Exclude<RoundModifier, 'normal'>[] = [
+  'golden_nest',
+  'fast_wind',
+  'double_flock',
+];
+
+const SPECIAL_TRACKER_PREFIX = 'segue_o_bando_special_tracker_';
+
+interface SpecialTrackerState {
+  lastModifier: RoundModifier;
+  normalStreak: number;
+}
+
+function getSpecialTracker(roomId: string): SpecialTrackerState {
+  try {
+    const raw = sessionStorage.getItem(`${SPECIAL_TRACKER_PREFIX}${roomId}`);
+    if (!raw) return { lastModifier: 'normal', normalStreak: 0 };
+    const parsed = JSON.parse(raw) as Partial<SpecialTrackerState>;
+    return {
+      lastModifier: parsed.lastModifier ?? 'normal',
+      normalStreak: typeof parsed.normalStreak === 'number' ? parsed.normalStreak : 0,
+    };
+  } catch {
+    return { lastModifier: 'normal', normalStreak: 0 };
+  }
+}
+
+function saveSpecialTracker(roomId: string, state: SpecialTrackerState): void {
+  try {
+    sessionStorage.setItem(`${SPECIAL_TRACKER_PREFIX}${roomId}`, JSON.stringify(state));
+  } catch {
+    // ignore
+  }
+}
+
+/**
+ * Sorteia o modificador da próxima rodada:
+ * - Nunca na Rodada 1, nunca em Morte Súbita, nunca quando desabilitado e nunca 2 especiais seguidas
+ * - A partir da Rodada 2: ~30% de chance ou garantido após 3 rodadas normais seguidas
+ */
+export function pickNextRoundModifier(params: {
+  nextRoundNumber: number;
+  specialRoundsEnabled: boolean;
+  isSuddenDeath?: boolean;
+  lastModifier: RoundModifier;
+  normalStreak: number;
+  rng?: () => number;
+}): { modifier: RoundModifier; nextNormalStreak: number } {
+  const {
+    nextRoundNumber,
+    specialRoundsEnabled,
+    isSuddenDeath = false,
+    lastModifier,
+    normalStreak,
+    rng = Math.random,
+  } = params;
+
+  if (
+    !specialRoundsEnabled ||
+    isSuddenDeath ||
+    nextRoundNumber <= 1 ||
+    lastModifier !== 'normal'
+  ) {
+    return {
+      modifier: 'normal',
+      nextNormalStreak: lastModifier !== 'normal' ? 1 : normalStreak + 1,
+    };
+  }
+
+  const shouldTrigger = normalStreak >= 3 || rng() < 0.3;
+  if (!shouldTrigger) {
+    return {
+      modifier: 'normal',
+      nextNormalStreak: normalStreak + 1,
+    };
+  }
+
+  const idx = Math.min(
+    SPECIAL_MODIFIERS.length - 1,
+    Math.floor(rng() * SPECIAL_MODIFIERS.length)
+  );
+  return {
+    modifier: SPECIAL_MODIFIERS[idx],
+    nextNormalStreak: 0,
+  };
+}
 
 function getRememberedPool(roomId: string): number | null {
   try {
@@ -65,12 +158,14 @@ export async function startGame(
 
   const { error: resetPlayersError } = await supabase
     .from('players')
-    .update({ birds_count: 0 })
+    .update({ birds_count: 0, all_in_used: false })
     .eq('room_id', room.id);
 
   if (resetPlayersError) {
     throw new Error(`Erro ao zerar placar dos jogadores: ${resetPlayersError.message}`);
   }
+
+  saveSpecialTracker(room.id, { lastModifier: 'normal', normalStreak: 0 });
 
   return startNextRound({
     ...room,
@@ -80,22 +175,82 @@ export async function startGame(
 }
 
 /**
- * Sorteia a próxima pergunta e avança a sala para ANSWERING.
+ * Sorteia a próxima pergunta (intercalando a Cartola Secreta quando houver),
+ * define modificador de rodada especial e avança a sala para ANSWERING.
  * Ordem crítica: primeiro INSERT em rounds, e somente após sucesso UPDATE em rooms.
  */
 export async function startNextRound(
-  room: Room
+  room: Room,
+  options?: { isSuddenDeath?: boolean }
 ): Promise<{ round: Round; room: Room }> {
   const supabase = getSupabaseClient();
 
   const nextRoundNumber = (room.current_round ?? 0) + 1;
-  const deckMode = getRoomDeckMode(room.code);
-  const { question, nextUsedIds } = pickQuestionForDeck({
-    mode: deckMode,
-    usedIds: room.used_question_ids ?? [],
-    roundNumber: nextRoundNumber,
+  const isSuddenDeath = Boolean(options?.isSuddenDeath);
+
+  // 1) Verifica se há perguntas na Cartola Secreta (intercala a cada 2 rodadas com alta prioridade)
+  const secretQueue = getSecretHatQueue(room.code);
+  const shouldUseSecretHat =
+    !isSuddenDeath &&
+    secretQueue.length > 0 &&
+    (nextRoundNumber === 1 || nextRoundNumber % 2 === 1);
+
+  let questionId: number;
+  let questionText: string;
+  let questionCategory: string;
+  let authorName: string | null = null;
+  let nextUsedIds = room.used_question_ids ?? [];
+
+  if (shouldUseSecretHat) {
+    const secret = popNextSecretHatQuestion(room.code);
+    if (secret) {
+      questionId = customIdToNumericId(secret.id);
+      questionText = secret.text;
+      questionCategory = 'Cartola Secreta';
+      authorName = secret.authorName;
+    } else {
+      const deckMode = getRoomDeckMode(room.code);
+      const picked = pickQuestionForDeck({
+        mode: deckMode,
+        usedIds: room.used_question_ids ?? [],
+        activePacks: getActiveQuestionPacks(),
+        roundNumber: nextRoundNumber,
+      });
+      questionId = picked.question.id;
+      questionText = picked.question.texto;
+      questionCategory = picked.question.categoria;
+      nextUsedIds = picked.nextUsedIds;
+    }
+  } else {
+    const deckMode = getRoomDeckMode(room.code);
+    const picked = pickQuestionForDeck({
+      mode: deckMode,
+      usedIds: room.used_question_ids ?? [],
+      activePacks: getActiveQuestionPacks(),
+      roundNumber: nextRoundNumber,
+    });
+    questionId = picked.question.id;
+    questionText = picked.question.texto;
+    questionCategory = picked.question.categoria;
+    nextUsedIds = picked.nextUsedIds;
+  }
+
+  // 2) Sorteia modificador de Rodada Especial
+  const tracker = getSpecialTracker(room.id);
+  const { modifier, nextNormalStreak } = pickNextRoundModifier({
+    nextRoundNumber,
+    specialRoundsEnabled: room.special_rounds_enabled !== false,
+    isSuddenDeath,
+    lastModifier: tracker.lastModifier,
+    normalStreak: tracker.normalStreak,
   });
-  const timerSeconds = room.timer_seconds > 0 ? room.timer_seconds : 45;
+  saveSpecialTracker(room.id, {
+    lastModifier: modifier,
+    normalStreak: nextNormalStreak,
+  });
+
+  const baseTimer = room.timer_seconds > 0 ? room.timer_seconds : 45;
+  const timerSeconds = modifier === 'fast_wind' ? 12 : baseTimer;
   const endsAt = new Date(Date.now() + timerSeconds * 1000).toISOString();
 
   const { data: insertedRound, error: roundError } = await supabase
@@ -103,9 +258,11 @@ export async function startNextRound(
     .insert({
       room_id: room.id,
       round_number: nextRoundNumber,
-      question_id: question.id,
-      question_text: question.texto,
-      question_category: question.categoria,
+      question_id: questionId,
+      question_text: questionText,
+      question_category: questionCategory,
+      modifier,
+      author_name: authorName,
       ends_at: endsAt,
       majority_group_ids: [],
     })
@@ -140,11 +297,13 @@ export async function startNextRound(
 
 /**
  * Envia (ou atualiza) a resposta secreta do jogador para a rodada atual.
+ * Quando `isAllIn` é true, grava `answers.is_all_in = true` e consome `players.all_in_used = true`.
  */
 export async function submitAnswer(
   roundId: string,
   playerId: string,
-  rawText: string
+  rawText: string,
+  isAllIn = false
 ): Promise<Answer> {
   const supabase = getSupabaseClient();
 
@@ -164,6 +323,7 @@ export async function submitAnswer(
         raw_text: sanitized,
         group_id: provisionalGroupId,
         birds_received: 0,
+        is_all_in: isAllIn,
         submitted_at: new Date().toISOString(),
       },
       { onConflict: 'round_id,player_id' }
@@ -173,6 +333,16 @@ export async function submitAnswer(
 
   if (error || !data) {
     throw new Error(`Erro ao salvar resposta: ${error?.message ?? 'resposta vazia'}`);
+  }
+
+  if (isAllIn) {
+    const { error: allInErr } = await supabase
+      .from('players')
+      .update({ all_in_used: true })
+      .eq('id', playerId);
+    if (allInErr) {
+      console.error('Erro ao marcar all_in_used:', allInErr);
+    }
   }
 
   return data as Answer;
@@ -335,8 +505,10 @@ export async function confirmGroupingAndScore(
     throw new Error(`Erro ao validar estado da sala: ${roomCheckErr.message}`);
   }
 
+  const roundModifier: RoundModifier = round.modifier ?? 'normal';
+
   if (!freshRoom || freshRoom.status !== 'GROUPING') {
-    const fallback = calculateRoundScores(players, answers);
+    const fallback = calculateRoundScores(players, answers, roundModifier);
     return {
       scoreSummary: fallback,
       nextBirdsPool: freshRoom?.birds_pool ?? room.birds_pool,
@@ -355,12 +527,9 @@ export async function confirmGroupingAndScore(
   }
 
   const latestAnswers = (latestAnswersData ?? answers) as Answer[];
-  const scoreSummary = calculateRoundScores(players, latestAnswers);
+  const scoreSummary = calculateRoundScores(players, latestAnswers, roundModifier);
 
-  const answerByPlayerId = new Map<string, Answer>();
-  latestAnswers.forEach((a) => answerByPlayerId.set(a.player_id, a));
-
-  // 1) Persiste respostas de timeout (+2 pássaros) para histórico completo pós-F5
+  // 1) Persiste respostas de timeout (+2 ou +4 no Bando Dobrado) para histórico completo pós-F5
   const timeoutPayloads = players
     .filter((p) => scoreSummary.scoresByPlayerId[p.id]?.category === 'TIMEOUT')
     .map((p) => ({
@@ -368,7 +537,8 @@ export async function confirmGroupingAndScore(
       player_id: p.id,
       raw_text: '',
       group_id: TIMEOUT_GROUP_ID,
-      birds_received: 2,
+      birds_received: scoreSummary.scoresByPlayerId[p.id]?.birdsReceived ?? 2,
+      is_all_in: false,
       submitted_at: new Date().toISOString(),
     }));
 
@@ -382,7 +552,7 @@ export async function confirmGroupingAndScore(
     }
   }
 
-  // 2) Atualiza birds_received nas respostas válidas
+  // 2) Atualiza birds_received (actualDelta, podendo ser negativo) nas respostas válidas
   const validAnswerUpdates = latestAnswers.filter(isValidAnswer).map((ans) => {
     const received = scoreSummary.scoresByPlayerId[ans.player_id]?.birdsReceived ?? 0;
     return supabase
@@ -409,14 +579,14 @@ export async function confirmGroupingAndScore(
     throw new Error(`Erro ao atualizar grupos vencedores: ${roundUpdateErr.message}`);
   }
 
-  // 4) Soma birds_received no birds_count dos jogadores penalizados
+  // 4) Atualiza birds_count (soma penalidades > 0 e subtrai devoluções < 0, com clamp em 0)
   const playerUpdates = players
     .map((player) => {
-      const received = scoreSummary.scoresByPlayerId[player.id]?.birdsReceived ?? 0;
-      if (received <= 0) return null;
+      const score = scoreSummary.scoresByPlayerId[player.id];
+      if (!score || score.birdsReceived === 0) return null;
       return supabase
         .from('players')
-        .update({ birds_count: player.birds_count + received })
+        .update({ birds_count: score.nextBirdsCount })
         .eq('id', player.id);
     })
     .filter((p): p is NonNullable<typeof p> => p !== null);
@@ -429,7 +599,7 @@ export async function confirmGroupingAndScore(
     }
   }
 
-  // 5) Atualiza birds_pool (no modo POOL) e avança status da sala para BIRDS_FLYING
+  // 5) Atualiza birds_pool (no modo POOL, devoluções somam pássaros de volta ao Ninho Central)
   const nextBirdsPool =
     freshRoom.mode === 'POOL'
       ? Math.max(0, freshRoom.birds_pool - scoreSummary.totalBirdsAwarded)
@@ -455,6 +625,8 @@ export async function confirmGroupingAndScore(
   };
 }
 
+export const finalizeRoundScoring = confirmGroupingAndScore;
+
 /**
  * Encerra a partida e abre o Pódio Final de forma idempotente.
  */
@@ -473,12 +645,12 @@ export async function finishGame(roomId: string): Promise<void> {
 }
 
 /**
- * Dispara uma rodada extra de Morte Súbita para desempatar o 1º lugar.
+ * Dispara uma rodada extra de Morte Súbita para desempatar o 1º lugar (sem modificador especial).
  */
 export async function startSuddenDeathRound(
   room: Room
 ): Promise<{ round: Round; room: Room }> {
-  return startNextRound(room);
+  return startNextRound(room, { isSuddenDeath: true });
 }
 
 /**

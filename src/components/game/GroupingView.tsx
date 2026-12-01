@@ -24,6 +24,7 @@ import { LeaveRoomButton } from '../ui/LeaveRoomButton';
 import { ThemeToggle } from '../ui/ThemeToggle';
 import { BirdAvatar } from '../birds/BirdAvatar';
 import { ReactionBar } from './ReactionBar';
+import { RoundModifierBanner, SecretAuthorBadge } from './RoundModifierBanner';
 import {
   calculateRoundScores,
   isValidAnswer,
@@ -144,9 +145,11 @@ export const GroupingView: React.FC<GroupingViewProps> = ({
     return map;
   }, [players]);
 
+  const roundModifier = currentRound?.modifier ?? 'normal';
+
   const scorePreview = useMemo(
-    () => calculateRoundScores(players, answers),
-    [players, answers]
+    () => calculateRoundScores(players, answers, roundModifier),
+    [players, answers, roundModifier]
   );
 
   // Monta os "Galhos" ordenados do maior grupo para o menor
@@ -310,31 +313,34 @@ export const GroupingView: React.FC<GroupingViewProps> = ({
   };
 
   const getBranchTheme = (category: ScoreCategory) => {
+    const isDouble = roundModifier === 'double_flock';
+    const isGolden = roundModifier === 'golden_nest';
+
     switch (category) {
       case 'MAJORITY':
         return {
           cardBg: 'bg-flow-green-soft',
           badgeBg: 'bg-flow-green text-white',
-          badgeText: 'No Bando (0)',
+          badgeText: isGolden ? 'No Bando (-1)' : 'No Bando (0)',
         };
       case 'MINORITY':
         return {
           cardBg: 'bg-nest-soft',
           badgeBg: 'bg-nest text-[#262322]',
-          badgeText: 'Fora do Bando (+1)',
+          badgeText: isDouble ? 'Fora do Bando (+2)' : 'Fora do Bando (+1)',
         };
       case 'CHAOS':
         return {
           cardBg: 'bg-nest-soft',
           badgeBg: 'bg-rebel-coral text-white',
-          badgeText: 'Caos Total (+1)',
+          badgeText: isDouble ? 'Caos Total (+2)' : 'Caos Total (+1)',
         };
       case 'SOLITARY':
       default:
         return {
           cardBg: 'bg-rebel-coral-soft',
           badgeBg: 'bg-rebel-coral text-white',
-          badgeText: 'Pássaro Solitário (+2)',
+          badgeText: isDouble ? 'Pássaro Solitário (+4)' : 'Pássaro Solitário (+2)',
         };
     }
   };
@@ -378,8 +384,15 @@ export const GroupingView: React.FC<GroupingViewProps> = ({
 
       {/* Corpo principal */}
       <main className="flex-1 w-full max-w-4xl mx-auto px-3 sm:px-4 py-4 space-y-4 pb-28">
-        {/* Pergunta da rodada + Faixa contextual */}
+        {/* Pergunta da rodada + Banners Especiais / Autor Secreto */}
         <TactileCard className="p-4 sm:p-5 space-y-2.5" size="md">
+          {(roundModifier !== 'normal' || currentRound?.author_name) && (
+            <div className="flex flex-col items-center gap-1.5">
+              <RoundModifierBanner modifier={roundModifier} compact />
+              <SecretAuthorBadge authorName={currentRound?.author_name} revealed />
+            </div>
+          )}
+
           <h1 className="font-display font-extrabold text-xl sm:text-2xl text-ink leading-snug tracking-tight text-center">
             {currentRound?.question_text ?? 'Mesa de Julgamento'}
           </h1>
@@ -626,7 +639,12 @@ export const GroupingView: React.FC<GroupingViewProps> = ({
                           <motion.div
                             key={answer.id}
                             layout
-                            className="flex items-center gap-2.5 bg-surface border-2 border-ink rounded-btn shadow-hard-xs px-3 py-2"
+                            className={[
+                              'flex items-center gap-2.5 bg-surface border-2 rounded-btn shadow-hard-xs px-3 py-2',
+                              answer.is_all_in
+                                ? 'border-amber-500 ring-2 ring-amber-400/55'
+                                : 'border-ink',
+                            ].join(' ')}
                           >
                             {/* Avatar do jogador: recebe data-player-seat-id e clique seguro para arremessar sem interferir no agrupamento */}
                             <div
@@ -666,10 +684,23 @@ export const GroupingView: React.FC<GroupingViewProps> = ({
                               <p className="font-hand text-xl sm:text-2xl text-ink leading-tight break-words">
                                 {answer.raw_text}
                               </p>
-                              <span className="font-sans text-[10px] font-semibold text-ink-muted block truncate">
-                                {player.name}
-                                {player.id === currentPlayer.id ? ' (você)' : ''}
-                              </span>
+                              <div className="flex flex-wrap items-center gap-1.5">
+                                <span className="font-sans text-[10px] font-semibold text-ink-muted truncate">
+                                  {player.name}
+                                  {player.id === currentPlayer.id ? ' (você)' : ''}
+                                </span>
+                                {answer.is_all_in && (
+                                  <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full bg-nest text-[#262322] border border-sepia text-[9px] font-display font-extrabold leading-none">
+                                    <img
+                                      src="/art/badge-allin.webp"
+                                      alt=""
+                                      draggable={false}
+                                      className="w-3 h-3 object-contain"
+                                    />
+                                    <span>Apostou Tudo!</span>
+                                  </span>
+                                )}
+                              </div>
                             </div>
 
                             {/* Botão rápido de tomate/item para zoar quem vai levar pássaro sem afetar o clique do galho */}

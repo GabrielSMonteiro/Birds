@@ -19,6 +19,7 @@ create table if not exists rooms (
   total_rounds int not null default 10,          -- Total de rodadas no modo ROUNDS
   current_round int not null default 0,
   timer_seconds int not null default 45,         -- 30, 45 ou 60 segundos
+  special_rounds_enabled boolean not null default true, -- Habilita rodadas especiais (v2.2)
   used_question_ids int[] not null default '{}',
   created_at timestamptz not null default now()
 );
@@ -32,6 +33,7 @@ create table if not exists players (
   avatar_bird text not null,                     -- 'tucano', 'arara', 'bem-te-vi', etc.
   color text not null,                           -- Fundo pastel do pássaro
   birds_count int not null default 0,
+  all_in_used boolean not null default false,    -- Ficha "Aposto Tudo!" (1x por partida, v2.2)
   is_connected boolean not null default true,
   joined_at timestamptz not null default now(),
   unique (room_id, player_token)
@@ -45,6 +47,9 @@ create table if not exists rounds (
   question_id int not null,
   question_text text not null,
   question_category text not null,
+  modifier text not null default 'normal'
+    check (modifier in ('normal', 'golden_nest', 'fast_wind', 'double_flock')),
+  author_name text,                              -- Preenchido quando a pergunta veio da Cartola Secreta
   ends_at timestamptz,
   majority_group_ids text[] not null default '{}',
   created_at timestamptz not null default now()
@@ -57,7 +62,9 @@ create table if not exists answers (
   player_id uuid not null references players(id) on delete cascade,
   raw_text text not null,
   group_id text not null,
+  -- Pode ser negativo (-1, -2, -3) quando o jogador devolve pássaros ao Ninho (Ninho Dourado / Aposto Tudo!)
   birds_received int not null default 0,
+  is_all_in boolean not null default false,      -- Jogador ativou ficha "Aposto Tudo!" nesta rodada
   submitted_at timestamptz not null default now(),
   unique (round_id, player_id)
 );

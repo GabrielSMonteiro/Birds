@@ -13,6 +13,9 @@ import {
   X,
   Loader2,
   Layers,
+  Wand2,
+  Send,
+  Zap,
 } from 'lucide-react';
 import { TactileButton } from '../ui/TactileButton';
 import { TactileCard } from '../ui/TactileCard';
@@ -27,6 +30,7 @@ import { BirdCallButton, ThrowablePicker } from '../game/ReactionBar';
 import { supabase } from '../../lib/supabase';
 import { startGame } from '../../services/gameActions';
 import { savePlayerBird } from '../../utils/session';
+import { playPop } from '../../utils/sound';
 import {
   getCustomQuestions,
   getRoomDeckMode,
@@ -34,7 +38,18 @@ import {
   subscribeCustomQuestions,
   type DeckMode,
 } from '../../utils/customQuestions';
-import type { ThrowableItem } from '../../hooks/useRoomReactions';
+import {
+  getActiveQuestionPacks,
+  PACK_COUNTS,
+  QUESTION_PACKS,
+  setActiveQuestionPacks,
+  type QuestionPackId,
+} from '../../data/questions';
+import {
+  MAX_SECRET_QUESTION_LENGTH,
+  MAX_SECRET_QUESTIONS_PER_PLAYER,
+} from '../../utils/secretHat';
+import type { SecretPoolState, ThrowableItem } from '../../hooks/useRoomReactions';
 import type { GameMode, Player, Room } from '../../types/game';
 
 interface LobbyViewProps {
@@ -48,6 +63,8 @@ interface LobbyViewProps {
   onSelectThrowItem: (item: ThrowableItem | null) => void;
   onThrowItem: (toPlayerId: string, item: ThrowableItem) => void;
   isThrowThrottled: boolean;
+  secretPool: SecretPoolState;
+  onSubmitSecretQuestion: (text: string) => Promise<{ ok: boolean; error?: string }>;
   onLeaveRoom: () => Promise<void>;
   setRoomOptimistic: React.Dispatch<React.SetStateAction<Room | null>>;
   setPlayersOptimistic: React.Dispatch<React.SetStateAction<Player[]>>;
@@ -68,6 +85,8 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
   onSelectThrowItem,
   onThrowItem,
   isThrowThrottled,
+  secretPool,
+  onSubmitSecretQuestion,
   onLeaveRoom,
   setRoomOptimistic,
   setPlayersOptimistic,
@@ -82,6 +101,23 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
 
   const [customCount, setCustomCount] = useState<number>(() => getCustomQuestions().length);
   const [deckMode, setDeckMode] = useState<DeckMode>(() => getRoomDeckMode(room.code));
+  const [activePacks, setActivePacks] = useState<QuestionPackId[]>(() =>
+    getActiveQuestionPacks()
+  );
+
+  // Cartola Secreta do Bando
+  const [secretInput, setSecretInput] = useState('');
+  const [secretFeedback, setSecretFeedback] = useState<{
+    type: 'ok' | 'err';
+    msg: string;
+  } | null>(null);
+  const [isSubmittingSecret, setIsSubmittingSecret] = useState(false);
+
+  const mySecretSentCount = useMemo(
+    () => secretPool.submittedByIds.filter((id) => id === currentPlayer.id).length,
+    [secretPool.submittedByIds, currentPlayer.id]
+  );
+  const secretRemaining = Math.max(0, MAX_SECRET_QUESTIONS_PER_PLAYER - mySecretSentCount);
 
   useEffect(() => {
     setDeckMode(getRoomDeckMode(room.code));
@@ -97,6 +133,46 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
     setDeckMode(mode);
     setRoomDeckMode(room.code, mode);
   };
+
+  const handleTogglePack = (packId: QuestionPackId) => {
+    const isCurrentlyOn = activePacks.includes(packId);
+    if (isCurrentlyOn && activePacks.length <= 1) {
+      return; // Impede desmarcar o último pacote ativo
+    }
+    const next = isCurrentlyOn
+      ? activePacks.filter((id) => id !== packId)
+      : [...activePacks, packId];
+    const saved = setActiveQuestionPacks(next);
+    setActivePacks(saved);
+    playPop();
+  };
+
+  const handleSecretSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!secretInput.trim() || isSubmittingSecret || secretRemaining <= 0) return;
+    setIsSubmittingSecret(true);
+    setSecretFeedback(null);
+    try {
+      const res = await onSubmitSecretQuestion(secretInput);
+      if (res.ok) {
+        playPop();
+        setSecretInput('');
+        setSecretFeedback({
+          type: 'ok',
+          msg: 'Pergunta colocada na cartola! Ninguém sabe o que você escreveu.',
+        });
+      } else {
+        setSecretFeedback({
+          type: 'err',
+          msg: res.error ?? 'Não foi possível enviar a pergunta.',
+        });
+      }
+    } finally {
+      setIsSubmittingSecret(false);
+    }
+  };
+
+  const specialRoundsEnabled = room.special_rounds_enabled !== false;
 
   const isHost = room.host_token === currentPlayer.player_token;
   const maxPlayers = room.max_players || 12;
@@ -222,7 +298,9 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
     try {
       const { room: updatedRoom } = await startGame(room, players);
       setRoomOptimistic(updatedRoom);
-      setPlayersOptimistic((prev) => prev.map((p) => ({ ...p, birds_count: 0 })));
+      setPlayersOptimistic((prev) =>
+        prev.map((p) => ({ ...p, birds_count: 0, all_in_used: false }))
+      );
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Não foi possível iniciar a partida.';
       setActionError(msg);
@@ -386,6 +464,78 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
           <p className="sm:hidden text-[11px] font-sans text-ink-muted text-center">
             Toque no seu pássaro para trocar de avatar no lobby.
           </p>
+        </TactileCard>
+
+        {/* Cartola Secreta do Bando (qualquer jogador envia até 2 perguntas anônimas) */}
+        <TactileCard className="p-4 sm:p-5 space-y-3" size="md">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <Wand2 size={18} className="text-sky shrink-0" />
+              <h2 className="font-display font-extrabold text-base sm:text-lg text-ink leading-none">
+                Cartola Secreta do Bando
+              </h2>
+            </div>
+
+            <span className="px-2.5 py-0.5 rounded-full bg-nest-soft border border-sepia/40 text-xs font-display font-bold text-ink tabular-nums">
+              {secretPool.count === 0
+                ? 'Cartola vazia'
+                : `${secretPool.count} ${
+                    secretPool.count === 1 ? 'pergunta secreta' : 'perguntas secretas'
+                  } na cartola`}
+            </span>
+          </div>
+
+          <p className="text-xs font-sans text-ink-muted leading-snug">
+            Envie até {MAX_SECRET_QUESTIONS_PER_PLAYER} perguntas anônimas para surpreender a turma durante a partida. O autor só é revelado na Mesa de Julgamento!
+          </p>
+
+          {secretRemaining > 0 ? (
+            <form onSubmit={handleSecretSubmit} className="flex flex-col sm:flex-row gap-2">
+              <input
+                type="text"
+                value={secretInput}
+                maxLength={MAX_SECRET_QUESTION_LENGTH}
+                onChange={(e) => {
+                  setSecretInput(e.target.value);
+                  if (secretFeedback) setSecretFeedback(null);
+                }}
+                placeholder="Ex.: Quem do bando sobreviveria menos numa ilha?"
+                className="flex-1 min-w-0 h-10 px-3 font-sans text-sm text-ink bg-sand border-[1.5px] border-sepia rounded-btn outline-none placeholder:text-ink-muted/70 focus:ring-2 focus:ring-nest"
+              />
+              <TactileButton
+                type="submit"
+                variant="primary"
+                size="sm"
+                disabled={secretInput.trim().length < 5 || isSubmittingSecret}
+                className="h-10 px-4 py-0 shrink-0"
+              >
+                <Send size={13} />
+                <span>
+                  Enviar ({mySecretSentCount}/{MAX_SECRET_QUESTIONS_PER_PLAYER})
+                </span>
+              </TactileButton>
+            </form>
+          ) : (
+            <div className="flex items-center gap-2 px-3 py-2 rounded-btn bg-flow-green-soft border border-flow-green text-xs font-display font-bold text-flow-green">
+              <Check size={14} strokeWidth={3} />
+              <span>
+                Você já colocou suas {MAX_SECRET_QUESTIONS_PER_PLAYER} perguntas secretas na cartola!
+              </span>
+            </div>
+          )}
+
+          {secretFeedback && (
+            <div
+              className={[
+                'text-xs font-sans font-semibold px-3 py-1.5 rounded-btn border',
+                secretFeedback.type === 'ok'
+                  ? 'bg-flow-green-soft border-flow-green text-flow-green'
+                  : 'bg-rebel-coral-soft border-rebel-coral text-ink',
+              ].join(' ')}
+            >
+              {secretFeedback.msg}
+            </div>
+          )}
         </TactileCard>
 
         {/* Painel de Regras da Partida */}
@@ -634,12 +784,103 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
                     </button>
                   </div>
                 )}
+
+                {/* Pacotes Temáticos (multi-seleção quando Padrão ou Misturado) */}
+                {(deckMode === 'default' || deckMode === 'mixed') && (
+                  <div className="pt-1 space-y-1.5">
+                    <span className="block text-[11px] font-display font-bold text-ink-muted">
+                      Pacotes temáticos ativos ({activePacks.length}/{QUESTION_PACKS.length}):
+                    </span>
+                    <div className="flex flex-wrap gap-1.5">
+                      {QUESTION_PACKS.map((pack) => {
+                        const active = activePacks.includes(pack.id);
+                        const isLastActive = active && activePacks.length === 1;
+                        return (
+                          <button
+                            key={pack.id}
+                            type="button"
+                            onClick={() => handleTogglePack(pack.id)}
+                            title={
+                              isLastActive
+                                ? 'Mantenha pelo menos 1 pacote ativo'
+                                : pack.description
+                            }
+                            aria-pressed={active}
+                            className={[
+                              'inline-flex items-center gap-1 px-2.5 py-1 rounded-full border-[1.5px] font-display font-bold text-[11px] transition-all cursor-pointer touch-manipulation',
+                              active
+                                ? 'bg-nest/30 border-ink text-ink shadow-hard-xs'
+                                : 'bg-sand/50 border-ink/25 text-ink-muted hover:border-ink/60',
+                              isLastActive ? 'cursor-not-allowed' : '',
+                            ].join(' ')}
+                          >
+                            {active && <Check size={11} strokeWidth={3} className="text-flow-green" />}
+                            <span>{pack.shortLabel}</span>
+                            <span className="text-[10px] opacity-70 tabular-nums">
+                              ({PACK_COUNTS[pack.id]})
+                            </span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
               </div>
             ) : (
               <p className="text-xs font-sans text-ink-muted">
                 O líder escolhe o baralho da partida. Você já pode montar seus próprios cards clicando em{' '}
                 <strong className="text-ink">Meus Cards</strong> para usar quando criar sua sala.
               </p>
+            )}
+          </div>
+
+          {/* Toggle de Rodadas Especiais */}
+          <div className="pt-3 border-t border-ink/15 flex flex-wrap items-center justify-between gap-3">
+            <div className="space-y-0.5 min-w-0 flex-1">
+              <span className="flex items-center gap-1.5 text-xs font-display font-bold uppercase tracking-wide text-ink">
+                <Zap size={13} className="text-nest shrink-0" />
+                Rodadas Especiais
+              </span>
+              <p className="text-[11px] font-sans text-ink-muted leading-snug">
+                Ninho Dourado (devolve 1 pássaro), Vento Forte (12s) e Bando Dobrado (penalidade 2x).
+              </p>
+            </div>
+
+            {isHost ? (
+              <button
+                type="button"
+                role="switch"
+                aria-checked={specialRoundsEnabled}
+                onClick={() => {
+                  playPop();
+                  handleUpdateRoom({ special_rounds_enabled: !specialRoundsEnabled });
+                }}
+                className={[
+                  'inline-flex items-center gap-2 px-3 py-1.5 rounded-full border-2 border-ink shadow-hard-xs font-display font-extrabold text-xs transition-all cursor-pointer touch-manipulation shrink-0',
+                  specialRoundsEnabled
+                    ? 'bg-flow-green text-white'
+                    : 'bg-sand text-ink-muted',
+                ].join(' ')}
+              >
+                <span
+                  className={[
+                    'w-2.5 h-2.5 rounded-full border border-ink',
+                    specialRoundsEnabled ? 'bg-white' : 'bg-ink-muted/40',
+                  ].join(' ')}
+                />
+                <span>{specialRoundsEnabled ? 'Ativadas' : 'Desativadas'}</span>
+              </button>
+            ) : (
+              <span
+                className={[
+                  'px-2.5 py-1 rounded-full border border-ink font-display font-bold text-[11px] shrink-0',
+                  specialRoundsEnabled
+                    ? 'bg-flow-green-soft text-flow-green'
+                    : 'bg-sand text-ink-muted',
+                ].join(' ')}
+              >
+                {specialRoundsEnabled ? 'Ativadas' : 'Desativadas'}
+              </span>
             )}
           </div>
         </TactileCard>

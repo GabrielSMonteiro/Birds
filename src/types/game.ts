@@ -2,6 +2,7 @@ import type { BirdId } from '../components/birds/BirdAvatar';
 
 export type RoomStatus = 'LOBBY' | 'ANSWERING' | 'GROUPING' | 'BIRDS_FLYING' | 'FINISHED';
 export type GameMode = 'POOL' | 'ROUNDS';
+export type RoundModifier = 'normal' | 'golden_nest' | 'fast_wind' | 'double_flock';
 
 export interface Room {
   id: string;
@@ -14,6 +15,7 @@ export interface Room {
   total_rounds: number;
   current_round: number;
   timer_seconds: number;
+  special_rounds_enabled?: boolean;
   used_question_ids: number[];
   created_at: string;
 }
@@ -26,6 +28,7 @@ export interface Player {
   avatar_bird: BirdId;
   color: string;
   birds_count: number;
+  all_in_used?: boolean;
   is_connected: boolean;
   joined_at: string;
 }
@@ -37,6 +40,8 @@ export interface Round {
   question_id: number;
   question_text: string;
   question_category: string;
+  modifier?: RoundModifier;
+  author_name?: string | null;
   ends_at: string | null;
   majority_group_ids: string[];
   created_at?: string;
@@ -49,5 +54,6 @@ export interface Answer {
   raw_text: string;
   group_id: string;
   birds_received: number;
+  is_all_in?: boolean;
   submitted_at: string;
 }

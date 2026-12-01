@@ -125,6 +125,7 @@ export const HomePage: React.FC = () => {
             total_rounds: 10,
             current_round: 0,
             timer_seconds: 45,
+            special_rounds_enabled: true,
           })
           .select('*')
           .single();

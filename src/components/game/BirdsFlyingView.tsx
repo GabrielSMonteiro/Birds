@@ -24,6 +24,7 @@ import { CentralNest } from './CentralNest';
 import { PlayerSeat } from './PlayerSeat';
 import { BirdFlightOverlay, type FlightSpec } from './BirdFlightOverlay';
 import { ReactionBar } from './ReactionBar';
+import { RoundModifierBanner, SecretAuthorBadge } from './RoundModifierBanner';
 import {
   isLateJoinAnswer,
   isValidAnswer,
@@ -33,6 +34,7 @@ import {
   playBirdLand,
   playBirdTakeoff,
   playMajorityCheer,
+  playReturnBirdChime,
 } from '../../utils/sound';
 import {
   finishGame,
@@ -116,7 +118,9 @@ export const BirdsFlyingView: React.FC<BirdsFlyingViewProps> = ({
   // Coleções de nós DOM para sempre filtrar apenas elementos visíveis (width > 0 && height > 0)
   const nestElementsRef = useRef<Set<HTMLElement>>(new Set());
   const seatElementsRef = useRef<Map<string, Set<HTMLElement>>>(new Map());
-  const flightPlayerMapRef = useRef<Map<string, string>>(new Map());
+  const flightMetaMapRef = useRef<
+    Map<string, { playerId: string; direction: 'to_player' | 'to_nest' }>
+  >(new Map());
   const launchedRoundKeyRef = useRef<string | null>(null);
   const safetyTimerRef = useRef<number | null>(null);
 
@@ -178,7 +182,7 @@ export const BirdsFlyingView: React.FC<BirdsFlyingViewProps> = ({
     freshAnswers.forEach((a) => byId.set(a.id, a));
     propAnswers.forEach((a) => {
       const existing = byId.get(a.id);
-      if (!existing || a.birds_received >= existing.birds_received) {
+      if (!existing || Math.abs(a.birds_received) >= Math.abs(existing.birds_received)) {
         byId.set(a.id, a);
       }
     });
@@ -190,14 +194,8 @@ export const BirdsFlyingView: React.FC<BirdsFlyingViewProps> = ({
     const byId = new Map<string, Player>();
     freshPlayers.forEach((p) => byId.set(p.id, p));
     players.forEach((p) => {
-      const existing = byId.get(p.id);
-      if (!existing) {
+      if (!byId.has(p.id)) {
         byId.set(p.id, p);
-      } else {
-        byId.set(p.id, {
-          ...p,
-          birds_count: Math.max(p.birds_count, existing.birds_count),
-        });
       }
     });
     return Array.from(byId.values()).sort(
@@ -220,12 +218,22 @@ export const BirdsFlyingView: React.FC<BirdsFlyingViewProps> = ({
     return map;
   }, [effectivePlayers, answerByPlayerId]);
 
-  const totalRoundBirds = useMemo(
+  const netRoundDelta = useMemo(
     () => Object.values(roundDeltas).reduce((sum, n) => sum + n, 0),
     [roundDeltas]
   );
 
-  const isTotalHarmony = freshDataReady && totalRoundBirds === 0 && effectivePlayers.length > 0;
+  const totalAbsoluteFlights = useMemo(
+    () => Object.values(roundDeltas).reduce((sum, n) => sum + Math.abs(n), 0),
+    [roundDeltas]
+  );
+
+  const hasAnyPenalty = useMemo(
+    () => Object.values(roundDeltas).some((n) => n > 0),
+    [roundDeltas]
+  );
+
+  const isTotalHarmony = freshDataReady && !hasAnyPenalty && effectivePlayers.length > 0;
 
   const finalPlayerBirds = useMemo(() => {
     const map: Record<string, number> = {};
@@ -246,17 +254,19 @@ export const BirdsFlyingView: React.FC<BirdsFlyingViewProps> = ({
 
   const initialNestPool = useMemo(() => {
     if (room.mode === 'POOL') {
-      return room.birds_pool + totalRoundBirds;
+      return Math.max(0, room.birds_pool + netRoundDelta);
     }
     return room.birds_pool;
-  }, [room.mode, room.birds_pool, totalRoundBirds]);
+  }, [room.mode, room.birds_pool, netRoundDelta]);
 
   const [displayedPlayerBirds, setDisplayedPlayerBirds] =
     useState<Record<string, number>>(initialPlayerBirds);
   const [displayedNestPool, setDisplayedNestPool] = useState<number>(initialNestPool);
   const [flights, setFlights] = useState<FlightSpec[]>([]);
   const [shakingIds, setShakingIds] = useState<Set<string>>(new Set());
-  const [scorePops, setScorePops] = useState<{ key: string; rect: DOMRect }[]>([]);
+  const [scorePops, setScorePops] = useState<
+    { key: string; rect: DOMRect; delta: 1 | -1 }[]
+  >([]);
   const [flightComplete, setFlightComplete] = useState<boolean>(false);
 
   const [isNextLoading, setIsNextLoading] = useState(false);
@@ -283,7 +293,7 @@ export const BirdsFlyingView: React.FC<BirdsFlyingViewProps> = ({
       if (
         playCheerIfSaved &&
         !isLateJoinAnswer(myAns) &&
-        (roundDeltas[currentPlayer.id] ?? 0) === 0
+        (roundDeltas[currentPlayer.id] ?? 0) <= 0
       ) {
         playMajorityCheer();
       }
@@ -302,7 +312,7 @@ export const BirdsFlyingView: React.FC<BirdsFlyingViewProps> = ({
   const latestStateRef = useRef({
     effectivePlayers,
     roundDeltas,
-    totalRoundBirds,
+    totalAbsoluteFlights,
     initialPlayerBirds,
     initialNestPool,
     finalPlayerBirds,
@@ -312,7 +322,7 @@ export const BirdsFlyingView: React.FC<BirdsFlyingViewProps> = ({
   latestStateRef.current = {
     effectivePlayers,
     roundDeltas,
-    totalRoundBirds,
+    totalAbsoluteFlights,
     initialPlayerBirds,
     initialNestPool,
     finalPlayerBirds,
@@ -337,8 +347,8 @@ export const BirdsFlyingView: React.FC<BirdsFlyingViewProps> = ({
 
       const snap = latestStateRef.current;
 
-      // Caso especial: Harmonia Total (0 pássaros nesta rodada)
-      if (snap.totalRoundBirds === 0) {
+      // Caso especial: nenhum pássaro voando nesta rodada (Harmonia Total sem devoluções)
+      if (snap.totalAbsoluteFlights === 0) {
         launchedRoundKeyRef.current = roundKey;
         setDisplayedPlayerBirds(snap.finalPlayerBirds);
         setDisplayedNestPool(snap.roomBirdsPool);
@@ -348,43 +358,55 @@ export const BirdsFlyingView: React.FC<BirdsFlyingViewProps> = ({
         return;
       }
 
-      const fromRect = getVisibleRect(nestElementsRef.current);
-      if (!fromRect) {
+      const nestRect = getVisibleRect(nestElementsRef.current);
+      if (!nestRect) {
         if (attempts < 6) {
           attempts += 1;
           retryTimer = window.setTimeout(tryLaunch, 150);
           return;
         }
-        // Fallback se o ninho não estiver mensurável
         launchedRoundKeyRef.current = roundKey;
         snap.finishFlightNow(true);
         return;
       }
 
       const scheduledFlights: FlightSpec[] = [];
-      const fMap = new Map<string, string>();
-      const STAGGER_SEC = 0.26;
+      const metaMap = new Map<
+        string,
+        { playerId: string; direction: 'to_player' | 'to_nest' }
+      >();
+      const STAGGER_SEC = 0.25;
       const DURATION_SEC = 0.76;
       let globalIdx = 0;
       let missingVisibleTarget = false;
 
-      snap.effectivePlayers.forEach((player) => {
-        const penalty = snap.roundDeltas[player.id] ?? 0;
-        if (penalty <= 0) return;
+      // Primeiro disparamos os pássaros devolvidos (Jogador -> Ninho), depois as penalidades (Ninho -> Jogador)
+      const orderedForFlights = [
+        ...snap.effectivePlayers.filter((p) => (snap.roundDeltas[p.id] ?? 0) < 0),
+        ...snap.effectivePlayers.filter((p) => (snap.roundDeltas[p.id] ?? 0) > 0),
+      ];
 
-        const toRect = getVisibleRect(seatElementsRef.current.get(player.id));
-        if (!toRect) {
+      orderedForFlights.forEach((player) => {
+        const delta = snap.roundDeltas[player.id] ?? 0;
+        if (delta === 0) return;
+
+        const seatRect = getVisibleRect(seatElementsRef.current.get(player.id));
+        if (!seatRect) {
           missingVisibleTarget = true;
           return;
         }
 
-        for (let i = 0; i < penalty; i++) {
-          const flightId = `${roundKey}__${player.id}__${i}`;
-          fMap.set(flightId, player.id);
+        const direction: 'to_player' | 'to_nest' = delta < 0 ? 'to_nest' : 'to_player';
+        const count = Math.abs(delta);
+
+        for (let i = 0; i < count; i++) {
+          const flightId = `${roundKey}__${player.id}__${direction}__${i}`;
+          metaMap.set(flightId, { playerId: player.id, direction });
           scheduledFlights.push({
             id: flightId,
-            fromRect,
-            toRect,
+            fromRect: direction === 'to_nest' ? seatRect : nestRect,
+            toRect: direction === 'to_nest' ? nestRect : seatRect,
+            direction,
             delay: globalIdx * STAGGER_SEC,
             duration: DURATION_SEC,
           });
@@ -408,7 +430,7 @@ export const BirdsFlyingView: React.FC<BirdsFlyingViewProps> = ({
       setDisplayedPlayerBirds(snap.initialPlayerBirds);
       setDisplayedNestPool(snap.initialNestPool);
       setFlightComplete(false);
-      flightPlayerMapRef.current = fMap;
+      flightMetaMapRef.current = metaMap;
       setFlights(scheduledFlights);
 
       // Fallback anti-travamento (aba em segundo plano ou prefers-reduced-motion no Windows)
@@ -449,7 +471,27 @@ export const BirdsFlyingView: React.FC<BirdsFlyingViewProps> = ({
   }, [flightComplete, finalPlayerBirds, room.birds_pool]);
 
   const handleTakeoff = useCallback(
-    (_flightId: string) => {
+    (flightId: string) => {
+      const meta = flightMetaMapRef.current.get(flightId);
+      if (meta?.direction === 'to_nest') {
+        // Revoada reversa: pássaro decola do jogador de volta pro Ninho Central
+        setDisplayedPlayerBirds((prev) => ({
+          ...prev,
+          [meta.playerId]: Math.max(0, (prev[meta.playerId] ?? 0) - 1),
+        }));
+        playReturnBirdChime();
+
+        const rect = getVisibleRect(seatElementsRef.current.get(meta.playerId));
+        if (rect) {
+          const popKey = `${flightId}-pop`;
+          setScorePops((prev) => [...prev, { key: popKey, rect, delta: -1 }]);
+          window.setTimeout(() => {
+            setScorePops((prev) => prev.filter((item) => item.key !== popKey));
+          }, 800);
+        }
+        return;
+      }
+
       if (room.mode === 'POOL') {
         setDisplayedNestPool((prev) => Math.max(0, prev - 1));
       }
@@ -458,35 +500,46 @@ export const BirdsFlyingView: React.FC<BirdsFlyingViewProps> = ({
     [room.mode]
   );
 
-  const handleBirdLand = useCallback((flightId: string) => {
-    const playerId = flightPlayerMapRef.current.get(flightId);
-    if (!playerId) return;
+  const handleBirdLand = useCallback(
+    (flightId: string) => {
+      const meta = flightMetaMapRef.current.get(flightId);
+      if (!meta) return;
 
-    playBirdLand();
+      if (meta.direction === 'to_nest') {
+        if (room.mode === 'POOL') {
+          setDisplayedNestPool((prev) => prev + 1);
+        }
+        return;
+      }
 
-    setDisplayedPlayerBirds((prev) => ({
-      ...prev,
-      [playerId]: (prev[playerId] ?? 0) + 1,
-    }));
+      const { playerId } = meta;
+      playBirdLand();
 
-    setShakingIds((prev) => new Set(prev).add(playerId));
-    window.setTimeout(() => {
-      setShakingIds((prev) => {
-        const next = new Set(prev);
-        next.delete(playerId);
-        return next;
-      });
-    }, 450);
+      setDisplayedPlayerBirds((prev) => ({
+        ...prev,
+        [playerId]: (prev[playerId] ?? 0) + 1,
+      }));
 
-    const rect = getVisibleRect(seatElementsRef.current.get(playerId));
-    if (rect) {
-      const popKey = `${flightId}-pop`;
-      setScorePops((prev) => [...prev, { key: popKey, rect }]);
+      setShakingIds((prev) => new Set(prev).add(playerId));
       window.setTimeout(() => {
-        setScorePops((prev) => prev.filter((item) => item.key !== popKey));
-      }, 800);
-    }
-  }, []);
+        setShakingIds((prev) => {
+          const next = new Set(prev);
+          next.delete(playerId);
+          return next;
+        });
+      }, 450);
+
+      const rect = getVisibleRect(seatElementsRef.current.get(playerId));
+      if (rect) {
+        const popKey = `${flightId}-pop`;
+        setScorePops((prev) => [...prev, { key: popKey, rect, delta: 1 }]);
+        window.setTimeout(() => {
+          setScorePops((prev) => prev.filter((item) => item.key !== popKey));
+        }, 800);
+      }
+    },
+    [room.mode]
+  );
 
   const handleAllLanded = useCallback(() => {
     finishFlightNow(true);
@@ -558,6 +611,12 @@ export const BirdsFlyingView: React.FC<BirdsFlyingViewProps> = ({
   const isGameOverConditionMet =
     (room.mode === 'POOL' && room.birds_pool <= 0) ||
     (room.mode === 'ROUNDS' && room.current_round >= room.total_rounds);
+
+  const returnedPlayers = useMemo(() => {
+    return effectivePlayers
+      .filter((p) => (roundDeltas[p.id] ?? 0) < 0)
+      .sort((a, b) => (roundDeltas[a.id] ?? 0) - (roundDeltas[b.id] ?? 0));
+  }, [effectivePlayers, roundDeltas]);
 
   const penalizedPlayers = useMemo(() => {
     return effectivePlayers
@@ -652,6 +711,14 @@ export const BirdsFlyingView: React.FC<BirdsFlyingViewProps> = ({
           >
             <TactileCard className="p-4 space-y-3" size="md">
               <div className="space-y-2">
+                {(currentRound?.modifier && currentRound.modifier !== 'normal') ||
+                currentRound?.author_name ? (
+                  <div className="flex flex-col items-center gap-1.5">
+                    <RoundModifierBanner modifier={currentRound?.modifier} compact />
+                    <SecretAuthorBadge authorName={currentRound?.author_name} revealed />
+                  </div>
+                ) : null}
+
                 <p className="font-display font-extrabold text-base sm:text-lg text-ink leading-snug text-center">
                   {currentRound?.question_text}
                 </p>
@@ -677,6 +744,33 @@ export const BirdsFlyingView: React.FC<BirdsFlyingViewProps> = ({
                   </div>
                 )}
               </div>
+
+              {/* Devolveram pássaros ao Ninho Central (Ninho Dourado / Aposto Tudo!) */}
+              {returnedPlayers.length > 0 && (
+                <div className="flex flex-wrap items-center justify-center gap-1.5 pt-1">
+                  {returnedPlayers.map((p) => {
+                    const delta = roundDeltas[p.id] ?? 0;
+                    const ans = answerByPlayerId.get(p.id);
+                    return (
+                      <span
+                        key={p.id}
+                        className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full border border-flow-green bg-flow-green-soft text-[11px] font-display font-bold text-ink"
+                      >
+                        {ans?.is_all_in && (
+                          <img
+                            src="/art/badge-allin.webp"
+                            alt=""
+                            draggable={false}
+                            className="w-3.5 h-3.5 object-contain"
+                          />
+                        )}
+                        <span className="max-w-[85px] truncate">{p.name}</span>
+                        <span className="text-flow-green font-extrabold">{delta}</span>
+                      </span>
+                    );
+                  })}
+                </div>
+              )}
 
               {/* Penalizados na rodada (botão rápido para zoar quem levou pássaro) */}
               {penalizedPlayers.length > 0 && (
@@ -1028,23 +1122,26 @@ export const BirdsFlyingView: React.FC<BirdsFlyingViewProps> = ({
         </div>
       </footer>
 
-      {/* Pop visual "+1" via Portal no document.body */}
+      {/* Pop visual "+1" (coral) ou "-1" (verde) via Portal no document.body */}
       {typeof document !== 'undefined' &&
         createPortal(
           <AnimatePresence>
-            {scorePops.map(({ key, rect }) => (
+            {scorePops.map(({ key, rect, delta }) => (
               <motion.div
                 key={key}
                 initial={{ opacity: 1, y: 0, scale: 0.8 }}
                 animate={{ opacity: 0, y: -28, scale: 1.25 }}
                 transition={{ duration: 0.75, ease: 'easeOut' }}
-                className="fixed pointer-events-none z-[9999] font-display font-extrabold text-rebel-coral text-lg drop-shadow-[0_1px_0_#262322]"
+                className={[
+                  'fixed pointer-events-none z-[9999] font-display font-extrabold text-lg drop-shadow-[0_1px_0_#262322]',
+                  delta < 0 ? 'text-flow-green' : 'text-rebel-coral',
+                ].join(' ')}
                 style={{
                   left: rect.left + rect.width / 2 - 12,
                   top: rect.top - 6,
                 }}
               >
-                +1
+                {delta < 0 ? '-1' : '+1'}
               </motion.div>
             ))}
           </AnimatePresence>,

@@ -1,4 +1,4 @@
-import type { Answer, Player } from '../types/game';
+import type { Answer, Player, RoundModifier } from '../types/game';
 
 export const TIMEOUT_GROUP_ID = '__TIMEOUT__';
 export const LATE_JOIN_GROUP_ID = '__LATE_JOIN__';
@@ -12,8 +12,14 @@ export type ScoreCategory =
   | 'LATE_JOIN';
 
 export interface PlayerRoundScore {
+  /** Delta efetivo já limitado para o jogador nunca ficar com birds_count < 0 */
   birdsReceived: number;
+  /** Delta teórico da rodada antes do clamp (ex.: -2 ou -3) */
+  rawDelta: number;
+  /** Novo placar do jogador após aplicar a rodada */
+  nextBirdsCount: number;
   category: ScoreCategory;
+  isAllIn: boolean;
 }
 
 export interface RoundScoreSummary {
@@ -251,16 +257,71 @@ export function autoGroupAnswers(answers: Answer[]): Record<string, string> {
 }
 
 /**
- * Calcula a pontuação exata da rodada conforme as regras oficiais do Voe Junto.
- * Jogadores com registro `__LATE_JOIN__` são ignorados no cálculo (recebem 0 pássaros).
+ * Calcula a pontuação exata da rodada conforme as regras oficiais do Segue o Bando,
+ * aplicando modificadores de rodada especial (`golden_nest`, `double_flock`) e a ficha `is_all_in`.
+ * Jogadores com registro `__LATE_JOIN__` são ignorados (sempre 0).
  */
 export function calculateRoundScores(
   players: Player[],
-  answers: Answer[]
+  answers: Answer[],
+  modifier: RoundModifier = 'normal'
 ): RoundScoreSummary {
   const scoresByPlayerId: Record<string, PlayerRoundScore> = {};
+  const playerById = new Map<string, Player>();
+  players.forEach((p) => playerById.set(p.id, p));
+
   const answerByPlayerId = new Map<string, Answer>();
   answers.forEach((a) => answerByPlayerId.set(a.player_id, a));
+
+  const applyModifiersAndClamp = (
+    playerId: string,
+    basePenalty: number,
+    category: ScoreCategory
+  ): PlayerRoundScore => {
+    const player = playerById.get(playerId);
+    const currentBirds = player?.birds_count ?? 0;
+    const ans = answerByPlayerId.get(playerId);
+    const isAllIn = Boolean(isValidAnswer(ans) && ans.is_all_in);
+
+    if (category === 'LATE_JOIN') {
+      return {
+        birdsReceived: 0,
+        rawDelta: 0,
+        nextBirdsCount: currentBirds,
+        category,
+        isAllIn: false,
+      };
+    }
+
+    let rawDelta = basePenalty;
+
+    // 1. Bando Dobrado: multiplica penalidades por 2 (+2 minoria/caos, +4 único/timeout)
+    if (modifier === 'double_flock' && rawDelta > 0) {
+      rawDelta *= 2;
+    }
+
+    // 2. Ninho Dourado: quem fica na maioria devolve 1 pássaro
+    if (modifier === 'golden_nest' && basePenalty === 0) {
+      rawDelta -= 1;
+    }
+
+    // 3. Ficha "Aposto Tudo!": acertou maioria (-2), errou maioria (+2 extras)
+    if (isAllIn) {
+      rawDelta += basePenalty === 0 ? -2 : 2;
+    }
+
+    // Clamp em 0 para ninguém ficar com pássaros negativos
+    const nextBirdsCount = Math.max(0, currentBirds + rawDelta);
+    const actualDelta = nextBirdsCount - currentBirds;
+
+    return {
+      birdsReceived: actualDelta,
+      rawDelta,
+      nextBirdsCount,
+      category,
+      isAllIn,
+    };
+  };
 
   const groups = new Map<string, string[]>();
   let validCount = 0;
@@ -269,12 +330,12 @@ export function calculateRoundScores(
     const ans = answerByPlayerId.get(player.id);
 
     if (isLateJoinAnswer(ans)) {
-      scoresByPlayerId[player.id] = { birdsReceived: 0, category: 'LATE_JOIN' };
+      scoresByPlayerId[player.id] = applyModifiersAndClamp(player.id, 0, 'LATE_JOIN');
       return;
     }
 
     if (!isValidAnswer(ans)) {
-      scoresByPlayerId[player.id] = { birdsReceived: 2, category: 'TIMEOUT' };
+      scoresByPlayerId[player.id] = applyModifiersAndClamp(player.id, 2, 'TIMEOUT');
       return;
     }
 
@@ -300,7 +361,7 @@ export function calculateRoundScores(
 
   if (validCount === 1) {
     const [[onlyGroupId, [onlyPlayerId]]] = Array.from(groups.entries());
-    scoresByPlayerId[onlyPlayerId] = { birdsReceived: 0, category: 'MAJORITY' };
+    scoresByPlayerId[onlyPlayerId] = applyModifiersAndClamp(onlyPlayerId, 0, 'MAJORITY');
 
     const totalBirdsAwarded = Object.values(scoresByPlayerId).reduce(
       (sum, s) => sum + s.birdsReceived,
@@ -324,7 +385,7 @@ export function calculateRoundScores(
   if (maxGroupSize === 1) {
     groups.forEach((memberIds) => {
       memberIds.forEach((playerId) => {
-        scoresByPlayerId[playerId] = { birdsReceived: 1, category: 'CHAOS' };
+        scoresByPlayerId[playerId] = applyModifiersAndClamp(playerId, 1, 'CHAOS');
       });
     });
 
@@ -346,15 +407,15 @@ export function calculateRoundScores(
     if (memberIds.length === maxGroupSize) {
       majorityGroupIds.push(groupId);
       memberIds.forEach((playerId) => {
-        scoresByPlayerId[playerId] = { birdsReceived: 0, category: 'MAJORITY' };
+        scoresByPlayerId[playerId] = applyModifiersAndClamp(playerId, 0, 'MAJORITY');
       });
     } else if (memberIds.length >= 2) {
       memberIds.forEach((playerId) => {
-        scoresByPlayerId[playerId] = { birdsReceived: 1, category: 'MINORITY' };
+        scoresByPlayerId[playerId] = applyModifiersAndClamp(playerId, 1, 'MINORITY');
       });
     } else {
       memberIds.forEach((playerId) => {
-        scoresByPlayerId[playerId] = { birdsReceived: 2, category: 'SOLITARY' };
+        scoresByPlayerId[playerId] = applyModifiersAndClamp(playerId, 2, 'SOLITARY');
       });
     }
   });
@@ -371,3 +432,5 @@ export function calculateRoundScores(
     isChaos: false,
   };
 }
+
+export const calculateRoundBirds = calculateRoundScores;

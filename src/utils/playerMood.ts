@@ -45,7 +45,7 @@ export function computeCurrentMajorityStreaks(
     .filter((round) => {
       if ((round.majority_group_ids?.length ?? 0) > 0) return true;
       const rAnswers = answersByRound.get(round.id) ?? [];
-      return rAnswers.some((a) => a.birds_received > 0);
+      return rAnswers.some((a) => a.birds_received !== 0);
     });
 
   for (const player of players) {
@@ -61,7 +61,8 @@ export function computeCurrentMajorityStreaks(
         ans.group_id === TIMEOUT_GROUP_ID ||
         ans.raw_text.trim().length === 0;
 
-      if (!isTimeout && ans.birds_received === 0) {
+      // Na v2.2, maioria pode devolver pássaros (birds_received <= 0)
+      if (!isTimeout && ans.birds_received <= 0) {
         streak += 1;
       } else {
         break;

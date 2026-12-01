@@ -201,7 +201,9 @@ export const FinishedView: React.FC<FinishedViewProps> = ({
     setErrorMsg(null);
     try {
       const { room: updatedRoom } = await startGame(room, players);
-      onPlayersOptimisticUpdate((prev) => prev.map((p) => ({ ...p, birds_count: 0 })));
+      onPlayersOptimisticUpdate((prev) =>
+        prev.map((p) => ({ ...p, birds_count: 0, all_in_used: false }))
+      );
       onRoomOptimisticUpdate(updatedRoom);
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : 'Erro ao iniciar revanche.');

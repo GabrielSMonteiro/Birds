@@ -8,6 +8,13 @@ import {
   playBranchReact,
   playGavelProtest,
 } from '../utils/sound';
+import {
+  getSecretHatQueue,
+  MAX_SECRET_QUESTION_LENGTH,
+  MAX_SECRET_QUESTIONS_PER_PLAYER,
+  pushSecretHatQuestion,
+  type SecretHatQuestion,
+} from '../utils/secretHat';
 
 export type ReactionKey = 'que' | 'obvio' | 'traidor' | 'genio' | 'nobando';
 export type ThrowableItem = 'tomato' | 'paper' | 'flower';
@@ -79,6 +86,11 @@ export interface FloatingBranchSticker {
   offsetX: number;
 }
 
+export interface SecretPoolState {
+  count: number;
+  submittedByIds: string[];
+}
+
 const REACTION_THROTTLE_MS = 800;
 const BIRD_CALL_THROTTLE_MS = 1100;
 const THROW_THROTTLE_MS = 650;
@@ -105,6 +117,8 @@ interface UseRoomReactionsParams {
   playerId?: string;
   playerName?: string;
   avatarBird?: BirdId;
+  isHost?: boolean;
+  playersCount?: number;
 }
 
 export function useRoomReactions({
@@ -114,6 +128,8 @@ export function useRoomReactions({
   playerId = '',
   playerName = 'Jogador',
   avatarBird = 'pombo',
+  isHost = false,
+  playersCount = 0,
 }: UseRoomReactionsParams) {
   const [floatingReactions, setFloatingReactions] = useState<FloatingReaction[]>([]);
   const [activeBirdCalls, setActiveBirdCalls] = useState<ActiveBirdCall[]>([]);
@@ -123,6 +139,13 @@ export function useRoomReactions({
     Record<string, Record<BranchReactionKind, number>>
   >({});
   const [floatingBranchStickers, setFloatingBranchStickers] = useState<FloatingBranchSticker[]>([]);
+  const [secretPool, setSecretPool] = useState<SecretPoolState>(() => {
+    if (isHost && roomCode) {
+      const q = getSecretHatQueue(roomCode);
+      return { count: q.length, submittedByIds: q.map((item) => item.authorId) };
+    }
+    return { count: 0, submittedByIds: [] };
+  });
 
   const [isThrottled, setIsThrottled] = useState(false);
   const [isBirdCallThrottled, setIsBirdCallThrottled] = useState(false);
@@ -147,6 +170,38 @@ export function useRoomReactions({
     setBranchReactionCounts({});
     setFloatingBranchStickers([]);
   }, [roundKey]);
+
+  const broadcastSecretSync = useCallback(
+    async (queue: SecretHatQuestion[]) => {
+      const state: SecretPoolState = {
+        count: queue.length,
+        submittedByIds: queue.map((q) => q.authorId),
+      };
+      setSecretPool(state);
+      if (channelRef.current) {
+        await channelRef.current.send({
+          type: 'broadcast',
+          event: 'sync_secret_pool',
+          payload: state,
+        });
+      }
+    },
+    []
+  );
+
+  // Sincroniza contador da Cartola Secreta quando o Host carrega ou quando entra um novo jogador no Lobby
+  useEffect(() => {
+    if (!isHost || !roomCode || !enabled) return;
+    const queue = getSecretHatQueue(roomCode);
+    setSecretPool({
+      count: queue.length,
+      submittedByIds: queue.map((q) => q.authorId),
+    });
+    const tid = window.setTimeout(() => {
+      broadcastSecretSync(getSecretHatQueue(roomCode));
+    }, 450);
+    return () => window.clearTimeout(tid);
+  }, [isHost, roomCode, enabled, playersCount, broadcastSecretSync]);
 
   const pushFloating = useCallback((payload: BroadcastReactionPayload) => {
     if (seenIdsRef.current.has(payload.id)) return;
@@ -321,6 +376,19 @@ export function useRoomReactions({
         if (!payload || !payload.id || !payload.groupId || !payload.kind) return;
         triggerBranchReaction(payload as BranchReactionPayload);
       })
+      .on('broadcast', { event: 'submit_secret_question' }, ({ payload }) => {
+        if (!isHost || !roomCode) return;
+        if (!payload || !payload.id || !payload.text || !payload.authorId) return;
+        const { queue } = pushSecretHatQuestion(roomCode, payload as SecretHatQuestion);
+        broadcastSecretSync(queue);
+      })
+      .on('broadcast', { event: 'sync_secret_pool' }, ({ payload }) => {
+        if (!payload || typeof payload.count !== 'number') return;
+        setSecretPool({
+          count: payload.count,
+          submittedByIds: Array.isArray(payload.submittedByIds) ? payload.submittedByIds : [],
+        });
+      })
       .subscribe();
 
     channelRef.current = channel;
@@ -332,11 +400,13 @@ export function useRoomReactions({
   }, [
     roomCode,
     enabled,
+    isHost,
     pushFloating,
     triggerBirdCall,
     triggerThrowItem,
     triggerProtestBranch,
     triggerBranchReaction,
+    broadcastSecretSync,
   ]);
 
   // Limpa timers no unmount
@@ -513,6 +583,61 @@ export function useRoomReactions({
     [playerId, triggerBranchReaction]
   );
 
+  const submitSecretQuestion = useCallback(
+    async (rawText: string): Promise<{ ok: boolean; error?: string }> => {
+      if (!playerId || !roomCode) {
+        return { ok: false, error: 'Sala indisponível.' };
+      }
+      const clean = rawText
+        .replace(/\s+/g, ' ')
+        .trim()
+        .slice(0, MAX_SECRET_QUESTION_LENGTH);
+      if (clean.length < 5) {
+        return { ok: false, error: 'Escreva uma pergunta com pelo menos 5 letras.' };
+      }
+
+      const mySentCount = secretPool.submittedByIds.filter((id) => id === playerId).length;
+      if (mySentCount >= MAX_SECRET_QUESTIONS_PER_PLAYER) {
+        return {
+          ok: false,
+          error: `Você já enviou o limite de ${MAX_SECRET_QUESTIONS_PER_PLAYER} perguntas secretas.`,
+        };
+      }
+
+      const payload: SecretHatQuestion = {
+        id: `secret_${createEventId().slice(0, 10)}`,
+        text: clean,
+        authorId: playerId,
+        authorName: playerName,
+      };
+
+      if (isHost) {
+        const { queue, added } = pushSecretHatQuestion(roomCode, payload);
+        if (!added) {
+          return { ok: false, error: 'Limite de perguntas atingido.' };
+        }
+        await broadcastSecretSync(queue);
+        return { ok: true };
+      }
+
+      // Convidado: atualiza otimisticamente e envia para o Host via Broadcast
+      setSecretPool((prev) => ({
+        count: prev.count + 1,
+        submittedByIds: [...prev.submittedByIds, playerId],
+      }));
+
+      if (channelRef.current) {
+        await channelRef.current.send({
+          type: 'broadcast',
+          event: 'submit_secret_question',
+          payload,
+        });
+      }
+      return { ok: true };
+    },
+    [playerId, playerName, roomCode, isHost, secretPool.submittedByIds, broadcastSecretSync]
+  );
+
   return {
     floatingReactions,
     sendReaction,
@@ -530,5 +655,7 @@ export function useRoomReactions({
     floatingBranchStickers,
     sendBranchReaction,
     isBranchReactThrottled,
+    secretPool,
+    submitSecretQuestion,
   };
 }

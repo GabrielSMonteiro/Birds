@@ -2,39 +2,54 @@ import React, { useState, useRef, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Check, Edit2, Send, Loader2, Clock } from 'lucide-react';
 import { TactileButton } from '../ui/TactileButton';
+import { playPop } from '../../utils/sound';
 
 interface AnswerSlateProps {
-  onSubmit: (text: string) => void | Promise<void>;
+  onSubmit: (text: string, isAllIn: boolean) => void | Promise<void>;
   disabled?: boolean;
   lockedAnswer?: string | null;
+  lockedAllIn?: boolean;
   onUnlock?: () => void;
   timeUp?: boolean;
   canEdit?: boolean;
   isSubmitting?: boolean;
+  /** Permite ativar a ficha "Aposto Tudo!" (1x por partida, fora de Morte Súbita) */
+  canUseAllIn?: boolean;
   /** Altere este valor a cada nova rodada para limpar o input automaticamente */
   resetKey?: string | number;
 }
 
-/** Lousinha tátil onde o jogador escreve e trava a resposta */
+/** Lousinha tátil onde o jogador escreve e trava a resposta (com ficha opcional Aposto Tudo!) */
 export const AnswerSlate: React.FC<AnswerSlateProps> = ({
   onSubmit,
   disabled = false,
   lockedAnswer = null,
+  lockedAllIn = false,
   onUnlock,
   timeUp = false,
   canEdit = true,
   isSubmitting = false,
+  canUseAllIn = false,
   resetKey,
 }) => {
   const [text, setText] = useState('');
+  const [allInArmed, setAllInArmed] = useState(false);
   const slateContainerRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const isLocked = lockedAnswer !== null;
 
-  // Limpa o texto quando muda de rodada
+  // Limpa texto e ficha armada ao mudar de rodada
   useEffect(() => {
     setText('');
+    setAllInArmed(false);
   }, [resetKey]);
+
+  // Se já travou com Aposto Tudo antes e abriu edição, mantém ativo
+  useEffect(() => {
+    if (lockedAllIn) {
+      setAllInArmed(true);
+    }
+  }, [lockedAllIn]);
 
   // Foca automaticamente quando entra em modo de escrita
   useEffect(() => {
@@ -43,10 +58,12 @@ export const AnswerSlate: React.FC<AnswerSlateProps> = ({
     }
   }, [isLocked, disabled, timeUp]);
 
+  const effectiveAllIn = lockedAllIn || (canUseAllIn && allInArmed);
+
   const handleSubmit = () => {
     const trimmed = text.trim();
     if (!trimmed || isLocked || disabled || timeUp || isSubmitting) return;
-    onSubmit(trimmed);
+    onSubmit(trimmed, effectiveAllIn);
   };
 
   const handleUnlockClick = () => {
@@ -65,25 +82,47 @@ export const AnswerSlate: React.FC<AnswerSlateProps> = ({
   };
 
   const handleFocus = () => {
-    // Em celulares, garante que a lousinha e o botão "Travar Resposta" fiquem visíveis acima do teclado virtual
     window.setTimeout(() => {
       slateContainerRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
     }, 180);
   };
 
   return (
-    <div ref={slateContainerRef} className="w-full max-w-md mx-auto">
+    <div ref={slateContainerRef} className="w-full max-w-md mx-auto space-y-2">
       {/* Frame da lousinha */}
       <div
-        className={`relative bg-surface border-2 border-ink rounded-card shadow-hard-lg overflow-hidden transition-all duration-200 ${
-          isLocked ? 'ring-2 ring-flow-green ring-offset-1' : ''
-        }`}
+        className={[
+          'relative bg-surface border-2 rounded-card shadow-hard-lg overflow-hidden transition-all duration-200',
+          effectiveAllIn
+            ? 'border-amber-500 ring-2 ring-amber-400/80 hot-streak-aura'
+            : isLocked
+            ? 'border-ink ring-2 ring-flow-green ring-offset-1'
+            : 'border-ink',
+        ].join(' ')}
       >
         {/* Título da lousinha */}
-        <div className="flex items-center justify-between border-b-2 border-ink bg-sand px-4 py-2">
-          <span className="font-display font-bold text-xs text-ink uppercase tracking-wide">
-            Sua Lousinha
-          </span>
+        <div
+          className={[
+            'flex items-center justify-between border-b-2 px-4 py-2 transition-colors',
+            effectiveAllIn ? 'border-amber-500/70 bg-nest-soft' : 'border-ink bg-sand',
+          ].join(' ')}
+        >
+          <div className="flex items-center gap-1.5">
+            <span className="font-display font-bold text-xs text-ink uppercase tracking-wide">
+              Sua Lousinha
+            </span>
+            {effectiveAllIn && (
+              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-nest text-[#262322] border border-sepia text-[10px] font-display font-extrabold">
+                <img
+                  src="/art/badge-allin.webp"
+                  alt=""
+                  draggable={false}
+                  className="w-3.5 h-3.5 object-contain"
+                />
+                <span>Aposto Tudo!</span>
+              </span>
+            )}
+          </div>
           <span className="text-[11px] font-sans font-semibold text-ink-muted tabular-nums">
             {isLocked ? lockedAnswer?.length : text.length}/40
           </span>
@@ -179,7 +218,7 @@ export const AnswerSlate: React.FC<AnswerSlateProps> = ({
               ) : (
                 <>
                   <Send size={14} />
-                  Travar Resposta
+                  {effectiveAllIn ? 'Travar com Aposto Tudo!' : 'Travar Resposta'}
                 </>
               )}
             </TactileButton>
@@ -187,8 +226,56 @@ export const AnswerSlate: React.FC<AnswerSlateProps> = ({
         </div>
       </div>
 
+      {/* Botão-ficha tátil "Aposto Tudo! (1x)" (disponível antes de travar, fora de Morte Súbita) */}
+      {!isLocked && canUseAllIn && !lockedAllIn && !timeUp && (
+        <motion.button
+          type="button"
+          whileTap={{ scale: 0.98 }}
+          onClick={() => {
+            playPop();
+            setAllInArmed((prev) => !prev);
+          }}
+          aria-pressed={allInArmed}
+          className={[
+            'w-full flex items-center gap-2.5 px-3 py-2 rounded-btn border-2 shadow-hard-xs transition-all cursor-pointer touch-manipulation text-left',
+            allInArmed
+              ? 'bg-nest text-[#262322] border-ink'
+              : 'bg-surface hover:bg-nest-soft border-sepia/60 text-ink',
+          ].join(' ')}
+        >
+          <img
+            src="/art/badge-allin.webp"
+            alt=""
+            aria-hidden="true"
+            draggable={false}
+            className="w-8 h-8 object-contain shrink-0"
+          />
+          <div className="flex-1 min-w-0">
+            <div className="font-display font-extrabold text-xs sm:text-sm leading-tight">
+              {allInArmed ? 'Aposto Tudo! Ativado nesta rodada' : 'Aposto Tudo! (1x na partida)'}
+            </div>
+            <div
+              className={[
+                'text-[11px] font-sans leading-snug',
+                allInArmed ? 'text-[#262322]/85 font-semibold' : 'text-ink-muted',
+              ].join(' ')}
+            >
+              Maioria: devolve 2 pássaros | Errou: +2 extras
+            </div>
+          </div>
+          <span
+            className={[
+              'px-2 py-0.5 rounded-full border border-sepia text-[10px] font-display font-extrabold shrink-0',
+              allInArmed ? 'bg-surface text-ink' : 'bg-nest-soft text-ink',
+            ].join(' ')}
+          >
+            {allInArmed ? 'ATIVO' : 'USAR'}
+          </span>
+        </motion.button>
+      )}
+
       {timeUp && !isLocked && (
-        <div className="mt-2 flex items-center justify-center gap-1.5 px-3 py-1.5 bg-rebel-coral-soft border-2 border-rebel-coral rounded-btn text-rebel-coral text-xs font-display font-bold">
+        <div className="flex items-center justify-center gap-1.5 px-3 py-1.5 bg-rebel-coral-soft border-2 border-rebel-coral rounded-btn text-rebel-coral text-xs font-display font-bold">
           <Clock size={13} />
           <span>Tempo esgotado! Aguardando revelação...</span>
         </div>
