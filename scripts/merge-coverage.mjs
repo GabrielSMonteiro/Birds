@@ -25,9 +25,11 @@ function normalizeEntries(rawMap) {
   return normalized;
 }
 
-function countCoveredStatements(entry) {
-  if (!entry?.s) return 0;
-  return Object.values(entry.s).filter((c) => c > 0).length;
+function getStatementCoverageRatio(entry) {
+  if (!entry?.s) return { covered: 0, total: 0, pct: 0 };
+  const vals = Object.values(entry.s);
+  const covered = vals.filter((c) => c > 0).length;
+  return { covered, total: vals.length, pct: vals.length > 0 ? covered / vals.length : 0 };
 }
 
 function getCoveredLinesSet(entry) {
@@ -67,15 +69,17 @@ function getCoveredFuncLinesSet(entry) {
  * gerados por parsers V8 ligeiramente diferentes.
  */
 function unionEntriesWithoutDuplication(e2eEntry, unitEntry) {
-  const e2eCovered = countCoveredStatements(e2eEntry);
-  const unitCovered = countCoveredStatements(unitEntry);
+  const e2eStat = getStatementCoverageRatio(e2eEntry);
+  const unitStat = getStatementCoverageRatio(unitEntry);
 
-  if (!unitEntry || unitCovered === 0) return e2eEntry;
-  if (!e2eEntry || e2eCovered === 0) return unitEntry;
+  if (!unitEntry || unitStat.covered === 0) return e2eEntry;
+  if (!e2eEntry || e2eStat.covered === 0) return unitEntry;
 
-  // Escolhe a entrada com maior cobertura real como base AST única
-  const [baseRaw, other] =
-    e2eCovered >= unitCovered ? [e2eEntry, unitEntry] : [unitEntry, e2eEntry];
+  // Escolhe a entrada com maior percentual de cobertura real como base AST única
+  const pickE2e =
+    e2eStat.pct > unitStat.pct ||
+    (e2eStat.pct === unitStat.pct && e2eStat.covered >= unitStat.covered);
+  const [baseRaw, other] = pickE2e ? [e2eEntry, unitEntry] : [unitEntry, e2eEntry];
   const base = JSON.parse(JSON.stringify(baseRaw));
 
   const otherCoveredLines = getCoveredLinesSet(other);

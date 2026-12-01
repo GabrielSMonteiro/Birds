@@ -397,7 +397,7 @@ export function getActiveQuestionPacks(): QuestionPackId[] {
       const merged = Array.from(new Set([...valid, ...newlyAdded]));
       localStorage.setItem(ACTIVE_PACKS_STORAGE_KEY, JSON.stringify(merged));
       localStorage.setItem(KNOWN_PACKS_STORAGE_KEY, JSON.stringify(ALL_PACK_IDS));
-      return merged.length > 0 ? merged : [...ALL_PACK_IDS];
+      return merged;
     }
 
     return valid.length > 0 ? Array.from(new Set(valid)) : [...ALL_PACK_IDS];

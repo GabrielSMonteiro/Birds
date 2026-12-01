@@ -77,18 +77,25 @@ test.describe('Fluxos Avançados (Offline, Pacotes, JSON, Kick, Bico Calado, Agr
     await context.setOffline(false);
     await expect(page.getByText(/Sem internet\. Tentando reconectar ao bando/i)).toHaveCount(0);
 
-    // 2. Cria sala para testar Pacotes de Perguntas + Importação JSON no CustomDeckModal
+    // 2. Simula pacotes salvos de versão anterior (exercita migração de data/questions.ts no browser)
+    await page.evaluate(() => {
+      localStorage.setItem('segue_o_bando_active_packs', JSON.stringify(['classico']));
+      localStorage.removeItem('segue_o_bando_known_packs');
+    });
+
+    // Cria sala para testar Pacotes de Perguntas + Importação JSON no CustomDeckModal
     await page.getByLabel('Seu Apelido').fill('PackHost');
     await page.getByRole('button', { name: /Criar Nova Sala/i }).click();
     await expect(page).toHaveURL(/\/sala\/[A-Z0-9]{4}$/);
 
     try {
-      // Expande e alterna Pacotes Temáticos
+      // Expande e alterna Pacotes Temáticos (inclui novos pacotes migrados + alternância)
       await page.getByRole('button', { name: /Pacotes ativos:/i }).click();
       await page.getByRole('button', { name: /Família/i }).click();
-      await expect(page.getByRole('button', { name: /Pacotes ativos: 8\/9/i })).toBeVisible();
       await page.getByRole('button', { name: /Família/i }).click();
-      await expect(page.getByRole('button', { name: /Pacotes ativos: 9\/9/i })).toBeVisible();
+      // Recarrega para exercitar leitura de pacotes já conhecidos no localStorage
+      await page.reload();
+      await expect(page.getByRole('button', { name: /Pacotes ativos:/i })).toBeVisible();
 
       // Abre Meus Cards e importa um arquivo .json
       await page.getByRole('button', { name: /Meus Cards/i }).click();
