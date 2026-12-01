@@ -2,10 +2,16 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import type { RealtimeChannel } from '@supabase/supabase-js';
 import { supabase } from '../lib/supabase';
 import type { BirdId } from '../components/birds/BirdAvatar';
-import { BIRD_CALL_LABELS, playBirdCall } from '../utils/sound';
+import {
+  BIRD_CALL_LABELS,
+  playBirdCall,
+  playBranchReact,
+  playGavelProtest,
+} from '../utils/sound';
 
 export type ReactionKey = 'que' | 'obvio' | 'traidor' | 'genio' | 'nobando';
 export type ThrowableItem = 'tomato' | 'paper' | 'flower';
+export type BranchReactionKind = 'laugh' | 'what' | 'genius';
 
 export interface ReactionDef {
   key: ReactionKey;
@@ -52,11 +58,37 @@ export interface ThrowItemPayload {
   item: ThrowableItem;
 }
 
+export interface ProtestBranchPayload {
+  id: string;
+  groupId: string;
+  playerId: string;
+  playerName: string;
+}
+
+export interface BranchReactionPayload {
+  id: string;
+  groupId: string;
+  playerId: string;
+  kind: BranchReactionKind;
+}
+
+export interface FloatingBranchSticker {
+  id: string;
+  groupId: string;
+  kind: BranchReactionKind;
+  offsetX: number;
+}
+
 const REACTION_THROTTLE_MS = 800;
 const BIRD_CALL_THROTTLE_MS = 1100;
 const THROW_THROTTLE_MS = 650;
+const PROTEST_THROTTLE_MS = 2000;
+const BRANCH_REACT_THROTTLE_MS = 700;
+
 const FLOAT_DURATION_MS = 2200;
 const BIRD_CALL_BUBBLE_MS = 1600;
+const PROTEST_DURATION_MS = 2800;
+const STICKER_DURATION_MS = 1200;
 const MAX_SIMULTANEOUS_THROWS = 12;
 
 function createEventId(): string {
@@ -69,6 +101,7 @@ function createEventId(): string {
 interface UseRoomReactionsParams {
   roomCode: string | null;
   enabled: boolean;
+  roundKey?: string | null;
   playerId?: string;
   playerName?: string;
   avatarBird?: BirdId;
@@ -77,6 +110,7 @@ interface UseRoomReactionsParams {
 export function useRoomReactions({
   roomCode,
   enabled,
+  roundKey = null,
   playerId = '',
   playerName = 'Jogador',
   avatarBird = 'pombo',
@@ -84,18 +118,35 @@ export function useRoomReactions({
   const [floatingReactions, setFloatingReactions] = useState<FloatingReaction[]>([]);
   const [activeBirdCalls, setActiveBirdCalls] = useState<ActiveBirdCall[]>([]);
   const [incomingThrows, setIncomingThrows] = useState<ThrowItemPayload[]>([]);
+  const [activeProtests, setActiveProtests] = useState<Record<string, ProtestBranchPayload>>({});
+  const [branchReactionCounts, setBranchReactionCounts] = useState<
+    Record<string, Record<BranchReactionKind, number>>
+  >({});
+  const [floatingBranchStickers, setFloatingBranchStickers] = useState<FloatingBranchSticker[]>([]);
 
   const [isThrottled, setIsThrottled] = useState(false);
   const [isBirdCallThrottled, setIsBirdCallThrottled] = useState(false);
   const [isThrowThrottled, setIsThrowThrottled] = useState(false);
+  const [isProtestThrottled, setIsProtestThrottled] = useState(false);
+  const [isBranchReactThrottled, setIsBranchReactThrottled] = useState(false);
 
   const channelRef = useRef<RealtimeChannel | null>(null);
   const lastReactionAtRef = useRef<number>(0);
   const lastBirdCallAtRef = useRef<number>(0);
   const lastThrowAtRef = useRef<number>(0);
+  const lastProtestAtRef = useRef<number>(0);
+  const lastBranchReactAtRef = useRef<number>(0);
   const timersRef = useRef<number[]>([]);
   const birdCallTimersRef = useRef<Map<string, number>>(new Map());
+  const protestTimersRef = useRef<Map<string, number>>(new Map());
   const seenIdsRef = useRef<Set<string>>(new Set());
+
+  // Zera contadores efêmeros de galhos ao trocar de rodada
+  useEffect(() => {
+    setActiveProtests({});
+    setBranchReactionCounts({});
+    setFloatingBranchStickers([]);
+  }, [roundKey]);
 
   const pushFloating = useCallback((payload: BroadcastReactionPayload) => {
     if (seenIdsRef.current.has(payload.id)) return;
@@ -163,6 +214,71 @@ export function useRoomReactions({
     timersRef.current.push(cleanupId);
   }, []);
 
+  const triggerProtestBranch = useCallback((payload: ProtestBranchPayload) => {
+    if (seenIdsRef.current.has(payload.id)) return;
+    seenIdsRef.current.add(payload.id);
+
+    playGavelProtest();
+
+    setActiveProtests((prev) => ({
+      ...prev,
+      [payload.groupId]: payload,
+    }));
+
+    const prevTimer = protestTimersRef.current.get(payload.groupId);
+    if (prevTimer !== undefined) {
+      window.clearTimeout(prevTimer);
+    }
+
+    const timerId = window.setTimeout(() => {
+      setActiveProtests((prev) => {
+        if (prev[payload.groupId]?.id !== payload.id) return prev;
+        const next = { ...prev };
+        delete next[payload.groupId];
+        return next;
+      });
+      seenIdsRef.current.delete(payload.id);
+      protestTimersRef.current.delete(payload.groupId);
+    }, PROTEST_DURATION_MS);
+
+    protestTimersRef.current.set(payload.groupId, timerId);
+    timersRef.current.push(timerId);
+  }, []);
+
+  const triggerBranchReaction = useCallback((payload: BranchReactionPayload) => {
+    if (seenIdsRef.current.has(payload.id)) return;
+    seenIdsRef.current.add(payload.id);
+
+    playBranchReact();
+
+    setBranchReactionCounts((prev) => {
+      const curr = prev[payload.groupId] ?? { laugh: 0, what: 0, genius: 0 };
+      return {
+        ...prev,
+        [payload.groupId]: {
+          ...curr,
+          [payload.kind]: (curr[payload.kind] ?? 0) + 1,
+        },
+      };
+    });
+
+    const sticker: FloatingBranchSticker = {
+      id: payload.id,
+      groupId: payload.groupId,
+      kind: payload.kind,
+      offsetX: Math.round((Math.random() - 0.5) * 34),
+    };
+
+    setFloatingBranchStickers((prev) => [...prev.slice(-18), sticker]);
+
+    const timerId = window.setTimeout(() => {
+      setFloatingBranchStickers((prev) => prev.filter((s) => s.id !== payload.id));
+      seenIdsRef.current.delete(payload.id);
+    }, STICKER_DURATION_MS);
+
+    timersRef.current.push(timerId);
+  }, []);
+
   useEffect(() => {
     if (!supabase || !roomCode || !enabled) {
       channelRef.current = null;
@@ -197,6 +313,14 @@ export function useRoomReactions({
         }
         triggerThrowItem(payload as ThrowItemPayload);
       })
+      .on('broadcast', { event: 'protest_branch' }, ({ payload }) => {
+        if (!payload || !payload.id || !payload.groupId || !payload.playerId) return;
+        triggerProtestBranch(payload as ProtestBranchPayload);
+      })
+      .on('broadcast', { event: 'branch_reaction' }, ({ payload }) => {
+        if (!payload || !payload.id || !payload.groupId || !payload.kind) return;
+        triggerBranchReaction(payload as BranchReactionPayload);
+      })
       .subscribe();
 
     channelRef.current = channel;
@@ -205,7 +329,15 @@ export function useRoomReactions({
       channelRef.current = null;
       client.removeChannel(channel);
     };
-  }, [roomCode, enabled, pushFloating, triggerBirdCall, triggerThrowItem]);
+  }, [
+    roomCode,
+    enabled,
+    pushFloating,
+    triggerBirdCall,
+    triggerThrowItem,
+    triggerProtestBranch,
+    triggerBranchReaction,
+  ]);
 
   // Limpa timers no unmount
   useEffect(() => {
@@ -214,6 +346,8 @@ export function useRoomReactions({
       timersRef.current = [];
       birdCallTimersRef.current.forEach((id) => window.clearTimeout(id));
       birdCallTimersRef.current.clear();
+      protestTimersRef.current.forEach((id) => window.clearTimeout(id));
+      protestTimersRef.current.clear();
     };
   }, []);
 
@@ -311,6 +445,74 @@ export function useRoomReactions({
     [playerId, triggerThrowItem]
   );
 
+  const sendProtestBranch = useCallback(
+    async (groupId: string) => {
+      if (!playerId || !groupId) return;
+      const now = Date.now();
+      if (now - lastProtestAtRef.current < PROTEST_THROTTLE_MS) return;
+
+      lastProtestAtRef.current = now;
+      setIsProtestThrottled(true);
+      const cooldownTimer = window.setTimeout(
+        () => setIsProtestThrottled(false),
+        PROTEST_THROTTLE_MS
+      );
+      timersRef.current.push(cooldownTimer);
+
+      const payload: ProtestBranchPayload = {
+        id: createEventId(),
+        groupId,
+        playerId,
+        playerName,
+      };
+
+      triggerProtestBranch(payload);
+
+      if (channelRef.current) {
+        await channelRef.current.send({
+          type: 'broadcast',
+          event: 'protest_branch',
+          payload,
+        });
+      }
+    },
+    [playerId, playerName, triggerProtestBranch]
+  );
+
+  const sendBranchReaction = useCallback(
+    async (groupId: string, kind: BranchReactionKind) => {
+      if (!playerId || !groupId) return;
+      const now = Date.now();
+      if (now - lastBranchReactAtRef.current < BRANCH_REACT_THROTTLE_MS) return;
+
+      lastBranchReactAtRef.current = now;
+      setIsBranchReactThrottled(true);
+      const cooldownTimer = window.setTimeout(
+        () => setIsBranchReactThrottled(false),
+        BRANCH_REACT_THROTTLE_MS
+      );
+      timersRef.current.push(cooldownTimer);
+
+      const payload: BranchReactionPayload = {
+        id: createEventId(),
+        groupId,
+        playerId,
+        kind,
+      };
+
+      triggerBranchReaction(payload);
+
+      if (channelRef.current) {
+        await channelRef.current.send({
+          type: 'broadcast',
+          event: 'branch_reaction',
+          payload,
+        });
+      }
+    },
+    [playerId, triggerBranchReaction]
+  );
+
   return {
     floatingReactions,
     sendReaction,
@@ -321,5 +523,12 @@ export function useRoomReactions({
     incomingThrows,
     sendThrow,
     isThrowThrottled,
+    activeProtests,
+    sendProtestBranch,
+    isProtestThrottled,
+    branchReactionCounts,
+    floatingBranchStickers,
+    sendBranchReaction,
+    isBranchReactThrottled,
   };
 }

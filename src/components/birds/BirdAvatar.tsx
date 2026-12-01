@@ -94,7 +94,7 @@ export const BirdAvatar: React.FC<BirdAvatarProps> = ({
         className="w-full h-full rounded-full bg-surface border border-sepia/80 shadow-hard-xs overflow-hidden flex items-center justify-center"
         style={{
           padding: paddingPx,
-          backgroundImage: `radial-gradient(circle at 50% 58%, ${def.bgColor}66 0%, #FFFDF9 78%)`,
+          backgroundImage: `radial-gradient(circle at 50% 58%, ${def.bgColor}55 0%, var(--bg-surface) 78%)`,
         }}
       >
         <img

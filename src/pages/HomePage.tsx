@@ -315,7 +315,7 @@ export const HomePage: React.FC = () => {
               <div
                 className="hidden md:flex items-center gap-4 px-4 py-3 rounded-2xl border border-sepia/25"
                 style={{
-                  backgroundImage: `radial-gradient(circle at 22% 50%, ${selectedBirdDef.bgColor}90 0%, #FFFDF9 72%)`,
+                  backgroundImage: `radial-gradient(circle at 22% 50%, ${selectedBirdDef.bgColor}55 0%, var(--bg-surface) 74%)`,
                 }}
               >
                 <motion.div
@@ -582,7 +582,7 @@ export const HomePage: React.FC = () => {
           initial={{ opacity: 0, y: 4 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ delay: 0.18 }}
-          className="bg-[#FFFDF9]/90 border border-[#5A4A42]/25 rounded-full px-3.5 py-1.5 shadow-sm flex items-center justify-center gap-2.5 sm:gap-5 text-[11px] sm:text-xs font-display font-bold text-ink shrink-0"
+          className="bg-surface/90 border border-sepia/30 rounded-full px-3.5 py-1.5 shadow-sm flex items-center justify-center gap-2.5 sm:gap-5 text-[11px] sm:text-xs font-display font-bold text-ink shrink-0"
         >
           <span className="inline-flex items-center gap-1 whitespace-nowrap">
             <Trophy size={13} className="text-flow-green shrink-0" />
@@ -590,7 +590,7 @@ export const HomePage: React.FC = () => {
             <span className="text-flow-green font-extrabold">0</span>
           </span>
 
-          <span className="h-3.5 w-px bg-[#5A4A42]/20 shrink-0" aria-hidden="true" />
+          <span className="h-3.5 w-px bg-sepia/25 shrink-0" aria-hidden="true" />
 
           <span className="inline-flex items-center gap-1 whitespace-nowrap">
             <Feather size={13} className="text-nest shrink-0" />
@@ -598,7 +598,7 @@ export const HomePage: React.FC = () => {
             <span className="text-amber-600 font-extrabold">+1</span>
           </span>
 
-          <span className="h-3.5 w-px bg-[#5A4A42]/20 shrink-0" aria-hidden="true" />
+          <span className="h-3.5 w-px bg-sepia/25 shrink-0" aria-hidden="true" />
 
           <span className="inline-flex items-center gap-1 whitespace-nowrap">
             <Wind size={13} className="text-rebel-coral shrink-0" />

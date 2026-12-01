@@ -3,7 +3,8 @@
 @tailwind utilities;
 
 /* =========================================================
-   TEMAS DE PAPELARIA ARTESANAL (Azul Céu / Rosa Chá)
+   TEMAS DE PAPELARIA ARTESANAL
+   (Azul Céu / Rosa Chá / Verde Piquenique / Noite Estrelada)
    ========================================================= */
 @layer base {
   :root,
@@ -12,16 +13,27 @@
     --theme-stripe: rgba(167, 211, 240, 0.28);
     --theme-shadow: #C3DDF0;
     --theme-soft: #E5F2FB;
+    --theme-soft-rgb: 229 242 251;
     --bg-surface: #FFFDF9;
+    --bg-surface-rgb: 255 253 249;
     --ink-primary: #3A2F2A;
+    --ink-primary-rgb: 58 47 42;
     --ink-border: #5A4A42;
+    --ink-border-rgb: 90 74 66;
     --ink-muted: #786860;
+    --ink-muted-rgb: 120 104 96;
     --flow-green: #2E8B57;
+    --flow-green-rgb: 46 139 87;
     --flow-green-soft: #DCF2E4;
+    --flow-green-soft-rgb: 220 242 228;
     --rebel-coral: #E05A47;
+    --rebel-coral-rgb: 224 90 71;
     --rebel-coral-soft: #FCE2DE;
+    --rebel-coral-soft-rgb: 252 226 222;
     --nest-ochre: #EAB308;
+    --nest-soft-rgb: 254 245 195;
     --sky-blue: #4A8FE7;
+    --sky-blue-rgb: 74 143 231;
   }
 
   :root[data-theme='pink'] {
@@ -29,6 +41,46 @@
     --theme-stripe: rgba(243, 183, 201, 0.28);
     --theme-shadow: #EBC4D1;
     --theme-soft: #FCE9EF;
+    --theme-soft-rgb: 252 233 239;
+  }
+
+  :root[data-theme='green'] {
+    --theme-bg: #F3FAF5;
+    --theme-stripe: rgba(166, 214, 179, 0.28);
+    --theme-shadow: #C2DFCA;
+    --theme-soft: #E6F5EA;
+    --theme-soft-rgb: 230 245 234;
+    --ink-border: #4D4A42;
+    --ink-border-rgb: 77 74 66;
+  }
+
+  :root[data-theme='night'] {
+    color-scheme: dark;
+    --theme-bg: #1C2333;
+    --theme-stripe: rgba(60, 76, 112, 0.28);
+    --theme-shadow: #131824;
+    --theme-soft: #2E3A54;
+    --theme-soft-rgb: 46 58 84;
+    --bg-surface: #252E42;
+    --bg-surface-rgb: 37 46 66;
+    --ink-primary: #F3EDE2;
+    --ink-primary-rgb: 243 237 226;
+    --ink-border: #4B5B7C;
+    --ink-border-rgb: 75 91 124;
+    --ink-muted: #B8C3D9;
+    --ink-muted-rgb: 184 195 217;
+    --flow-green: #4ABD7C;
+    --flow-green-rgb: 74 189 124;
+    --flow-green-soft: #1F3B30;
+    --flow-green-soft-rgb: 31 59 48;
+    --rebel-coral: #F07462;
+    --rebel-coral-rgb: 240 116 98;
+    --rebel-coral-soft: #44262B;
+    --rebel-coral-soft-rgb: 68 38 43;
+    --nest-ochre: #EAB308;
+    --nest-soft-rgb: 61 52 34;
+    --sky-blue: #74B1FA;
+    --sky-blue-rgb: 116 177 250;
   }
 
   html {
@@ -69,10 +121,72 @@
     background-color: transparent !important;
   }
 
-  /* Bordas em marrom-sépia quente (#5A4A42) em vez de preto pesado */
+  /* Bordas usando o token do tema ativo */
   .border-ink {
     border-color: var(--ink-border);
   }
+}
+
+/* =========================================================
+   CONTRASTE GARANTIDO NO TEMA NOITE ESTRELADA (DARK MODE)
+   ========================================================= */
+:root[data-theme='night'] .bg-nest {
+  color: #262322 !important;
+}
+
+:root[data-theme='night'] .bg-nest .text-ink,
+:root[data-theme='night'] .bg-nest .text-ink\/80 {
+  color: #262322 !important;
+}
+
+:root[data-theme='night'] .bg-\[\#FEF5C3\] {
+  background-color: #3D3422 !important;
+  color: #F3EDE2 !important;
+}
+
+:root[data-theme='night'] .bg-\[\#DCF2E4\] {
+  background-color: #1F3B30 !important;
+  color: #F3EDE2 !important;
+}
+
+:root[data-theme='night'] .bg-\[\#FCE2DE\] {
+  background-color: #44262B !important;
+  color: #F3EDE2 !important;
+}
+
+:root[data-theme='night'] .bg-ink\/55 {
+  background-color: rgba(10, 14, 24, 0.72) !important;
+}
+
+:root[data-theme='night'] .bg-ink {
+  background-color: #151C2B !important;
+  color: #F3EDE2 !important;
+}
+
+:root[data-theme='night'] .text-amber-600 {
+  color: #FACC15 !important;
+}
+
+/* Estrelinhas suaves no tema Noite Estrelada */
+.night-star {
+  animation-name: night-star-twinkle;
+  animation-timing-function: ease-in-out;
+  animation-iteration-count: infinite;
+  will-change: opacity, transform;
+}
+
+@keyframes night-star-twinkle {
+  0%, 100% {
+    opacity: 0.22;
+    transform: scale(0.85);
+  }
+  50% {
+    opacity: 0.9;
+    transform: scale(1.18);
+  }
+}
+
+@layer utilities {
 
   .font-display { font-family: 'Bricolage Grotesque', sans-serif; }
   .font-hand    { font-family: 'Patrick Hand', cursive; }
@@ -240,7 +354,8 @@
   .ambient-fly-rtl,
   .ambient-bound-ltr,
   .ambient-bound-rtl,
-  .bird-sprite-ambient {
+  .bird-sprite-ambient,
+  .night-star {
     animation: none !important;
   }
   .ambient-bird-track {

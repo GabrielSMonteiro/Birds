@@ -983,3 +983,86 @@ export function playFlowerChime(): void {
     // ignore
   }
 }
+
+/**
+ * 12. Dois golpes curtos e amadeirados de martelo de juiz ao clicar em "Protestar!"
+ */
+export function playGavelProtest(): void {
+  const ctx = canPlay();
+  if (!ctx) return;
+  try {
+    const now = ctx.currentTime;
+    [0.0, 0.155].forEach((offset, idx) => {
+      const t0 = now + offset;
+      const pitchMult = idx === 0 ? 1.0 : 1.08;
+
+      // Golpe grave de madeira
+      const body = ctx.createOscillator();
+      const bodyGain = ctx.createGain();
+      body.type = 'triangle';
+      body.frequency.setValueAtTime(310 * pitchMult, t0);
+      body.frequency.exponentialRampToValueAtTime(92, t0 + 0.085);
+
+      bodyGain.gain.setValueAtTime(0.19, t0);
+      bodyGain.gain.exponentialRampToValueAtTime(0.001, t0 + 0.095);
+
+      body.connect(bodyGain);
+      bodyGain.connect(ctx.destination);
+      body.start(t0);
+      body.stop(t0 + 0.105);
+
+      // Estalo seco amadeirado
+      const knock = ctx.createBufferSource();
+      knock.buffer = createNoiseBuffer(ctx, 0.06);
+      const filter = ctx.createBiquadFilter();
+      filter.type = 'bandpass';
+      filter.frequency.value = 720 * pitchMult;
+      filter.Q.value = 4.2;
+
+      const kGain = ctx.createGain();
+      kGain.gain.setValueAtTime(0.18, t0);
+      kGain.gain.exponentialRampToValueAtTime(0.001, t0 + 0.06);
+
+      knock.connect(filter);
+      filter.connect(kGain);
+      kGain.connect(ctx.destination);
+      knock.start(t0);
+      knock.stop(t0 + 0.065);
+    });
+  } catch {
+    // ignore
+  }
+}
+
+/**
+ * 13. Pop/risadinha curta ao reagir a uma resposta na Mesa de Julgamento
+ */
+export function playBranchReact(): void {
+  const ctx = canPlay();
+  if (!ctx) return;
+  try {
+    const now = ctx.currentTime;
+    [
+      { start: 0.0, f0: 540, f1: 860, dur: 0.06 },
+      { start: 0.065, f0: 760, f1: 1120, dur: 0.075 },
+    ].forEach((p) => {
+      const t0 = now + p.start;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(p.f0, t0);
+      osc.frequency.exponentialRampToValueAtTime(p.f1, t0 + p.dur);
+
+      gain.gain.setValueAtTime(0.001, t0);
+      gain.gain.linearRampToValueAtTime(0.1, t0 + 0.01);
+      gain.gain.exponentialRampToValueAtTime(0.001, t0 + p.dur);
+
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(t0);
+      osc.stop(t0 + p.dur + 0.015);
+    });
+  } catch {
+    // ignore
+  }
+}

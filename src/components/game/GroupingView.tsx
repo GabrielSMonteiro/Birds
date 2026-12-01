@@ -12,6 +12,9 @@ import {
   Wind,
   X,
   UserPlus,
+  Laugh,
+  HelpCircle,
+  Sparkles,
 } from 'lucide-react';
 import { TactileButton } from '../ui/TactileButton';
 import { TactileCard } from '../ui/TactileCard';
@@ -33,7 +36,13 @@ import {
   reapplyAutoGrouping,
   splitAnswerFromGroup,
 } from '../../services/gameActions';
-import type { ReactionKey, ThrowableItem } from '../../hooks/useRoomReactions';
+import type {
+  BranchReactionKind,
+  FloatingBranchSticker,
+  ProtestBranchPayload,
+  ReactionKey,
+  ThrowableItem,
+} from '../../hooks/useRoomReactions';
 import type { Answer, Player, Room, Round } from '../../types/game';
 
 interface GroupingViewProps {
@@ -50,9 +59,38 @@ interface GroupingViewProps {
   onSelectThrowItem: (item: ThrowableItem | null) => void;
   onThrowItem: (toPlayerId: string, item: ThrowableItem) => void;
   isThrowThrottled: boolean;
+  activeProtests: Record<string, ProtestBranchPayload>;
+  onProtestBranch: (groupId: string) => void;
+  isProtestThrottled: boolean;
+  branchReactionCounts: Record<string, Record<BranchReactionKind, number>>;
+  floatingBranchStickers: FloatingBranchSticker[];
+  onSendBranchReaction: (groupId: string, kind: BranchReactionKind) => void;
+  isBranchReactThrottled: boolean;
   onLeaveRoom: () => Promise<void>;
   onAnswersOptimisticUpdate: React.Dispatch<React.SetStateAction<Answer[]>>;
   onRoomOptimisticUpdate: (patch: Partial<Room>) => void;
+}
+
+const BRANCH_REACTION_DEFS: {
+  kind: BranchReactionKind;
+  label: string;
+  activeBg: string;
+}[] = [
+  { kind: 'laugh', label: 'Haha', activeBg: 'bg-nest text-[#262322]' },
+  { kind: 'what', label: 'Quê?!', activeBg: 'bg-rebel-coral text-white' },
+  { kind: 'genius', label: 'Gênio', activeBg: 'bg-sky text-white' },
+];
+
+function BranchReactionIcon({ kind, size = 11 }: { kind: BranchReactionKind; size?: number }) {
+  switch (kind) {
+    case 'laugh':
+      return <Laugh size={size} strokeWidth={2.4} />;
+    case 'what':
+      return <HelpCircle size={size} strokeWidth={2.4} />;
+    case 'genius':
+    default:
+      return <Sparkles size={size} strokeWidth={2.4} />;
+  }
 }
 
 interface BranchGroup {
@@ -79,6 +117,13 @@ export const GroupingView: React.FC<GroupingViewProps> = ({
   onSelectThrowItem,
   onThrowItem,
   isThrowThrottled,
+  activeProtests,
+  onProtestBranch,
+  isProtestThrottled,
+  branchReactionCounts,
+  floatingBranchStickers,
+  onSendBranchReaction,
+  isBranchReactThrottled,
   onLeaveRoom,
   onAnswersOptimisticUpdate,
   onRoomOptimisticUpdate,
@@ -265,27 +310,27 @@ export const GroupingView: React.FC<GroupingViewProps> = ({
     switch (category) {
       case 'MAJORITY':
         return {
-          cardBg: 'bg-[#DCF2E4]',
-          badgeBg: 'bg-[#2E8B57] text-white',
+          cardBg: 'bg-flow-green-soft',
+          badgeBg: 'bg-flow-green text-white',
           badgeText: 'No Bando (0)',
         };
       case 'MINORITY':
         return {
-          cardBg: 'bg-[#FEF5C3]',
-          badgeBg: 'bg-[#EAB308] text-ink',
+          cardBg: 'bg-nest-soft',
+          badgeBg: 'bg-nest text-[#262322]',
           badgeText: 'Fora do Bando (+1)',
         };
       case 'CHAOS':
         return {
-          cardBg: 'bg-[#FEF5C3]',
-          badgeBg: 'bg-[#E05A47] text-white',
+          cardBg: 'bg-nest-soft',
+          badgeBg: 'bg-rebel-coral text-white',
           badgeText: 'Caos Total (+1)',
         };
       case 'SOLITARY':
       default:
         return {
-          cardBg: 'bg-[#FCE2DE]',
-          badgeBg: 'bg-[#E05A47] text-white',
+          cardBg: 'bg-rebel-coral-soft',
+          badgeBg: 'bg-rebel-coral text-white',
           badgeText: 'Pássaro Solitário (+2)',
         };
     }
@@ -406,14 +451,102 @@ export const GroupingView: React.FC<GroupingViewProps> = ({
               const isSelected = selectedGroupId === branch.groupId;
               const isMergeCandidate = Boolean(selectedGroupId && !isSelected);
               const microRotate = idx % 2 === 0 ? -0.6 : 0.5;
+              const activeProtest = activeProtests[branch.groupId];
+              const hasMyAnswer = branch.items.some(
+                (item) => item.player.id === currentPlayer.id
+              );
+              const isAbsoluteMajority =
+                branch.category === 'MAJORITY' &&
+                scorePreview.majorityGroupIds.length === 1 &&
+                branches.length === 1;
+              const canProtest = hasMyAnswer && branches.length > 1 && !isAbsoluteMajority;
+              const counts = branchReactionCounts[branch.groupId] ?? {
+                laugh: 0,
+                what: 0,
+                genius: 0,
+              };
+              const branchStickers = floatingBranchStickers.filter(
+                (s) => s.groupId === branch.groupId
+              );
 
               return (
                 <motion.div
                   key={branch.groupId}
                   layout
-                  transition={{ type: 'spring', stiffness: 320, damping: 28 }}
-                  style={{ rotate: isSelected ? 0 : microRotate }}
+                  animate={
+                    activeProtest
+                      ? { x: [0, -6, 6, -4, 4, -2, 2, 0] }
+                      : { x: 0 }
+                  }
+                  transition={
+                    activeProtest
+                      ? { duration: 0.45, ease: 'easeInOut' }
+                      : { type: 'spring', stiffness: 320, damping: 28 }
+                  }
+                  style={{ rotate: isSelected || activeProtest ? 0 : microRotate }}
+                  className="relative"
                 >
+                  {/* Balão de protesto estilo papelaria ("É A MESMA COISA!") */}
+                  <AnimatePresence>
+                    {activeProtest && (
+                      <motion.div
+                        key={activeProtest.id}
+                        initial={{ opacity: 0, y: 10, scale: 0.78 }}
+                        animate={{ opacity: 1, y: 0, scale: 1 }}
+                        exit={{ opacity: 0, y: -10, scale: 0.85 }}
+                        transition={{ type: 'spring', stiffness: 420, damping: 22 }}
+                        className="absolute -top-4 left-1/2 -translate-x-1/2 z-20 pointer-events-none"
+                      >
+                        <div className="relative flex items-center gap-1.5 px-3 py-1 rounded-full bg-surface border-2 border-rebel-coral shadow-hard whitespace-nowrap">
+                          <img
+                            src="/art/badge-gavel.webp"
+                            alt=""
+                            draggable={false}
+                            className="w-5 h-5 object-contain shrink-0"
+                          />
+                          <span className="font-display font-extrabold text-xs text-rebel-coral">
+                            É A MESMA COISA!
+                          </span>
+                          <span className="font-sans text-[10px] font-bold text-ink-muted max-w-[85px] truncate">
+                            ({activeProtest.playerName})
+                          </span>
+                          <span
+                            className="absolute left-1/2 -bottom-[6px] -translate-x-1/2 w-2.5 h-2.5 bg-surface border-r-2 border-b-2 border-rebel-coral rotate-45"
+                            aria-hidden="true"
+                          />
+                        </div>
+                      </motion.div>
+                    )}
+                  </AnimatePresence>
+
+                  {/* Mini adesivos flutuantes saindo do próprio galho */}
+                  <div className="pointer-events-none absolute inset-x-0 bottom-8 z-20 flex justify-end pr-4 overflow-visible">
+                    <AnimatePresence>
+                      {branchStickers.map((sticker) => {
+                        const def =
+                          BRANCH_REACTION_DEFS.find((d) => d.kind === sticker.kind) ??
+                          BRANCH_REACTION_DEFS[0];
+                        return (
+                          <motion.div
+                            key={sticker.id}
+                            initial={{ opacity: 0, y: 6, x: sticker.offsetX, scale: 0.7 }}
+                            animate={{
+                              opacity: [0, 1, 1, 0],
+                              y: -58,
+                              scale: [0.7, 1.08, 0.96],
+                            }}
+                            exit={{ opacity: 0 }}
+                            transition={{ duration: 1.15, ease: 'easeOut' }}
+                            className={`absolute inline-flex items-center gap-1 px-2 py-0.5 rounded-full border border-sepia shadow-hard-xs font-display font-extrabold text-[10px] whitespace-nowrap ${def.activeBg}`}
+                          >
+                            <BranchReactionIcon kind={sticker.kind} size={10} />
+                            <span>{def.label}</span>
+                          </motion.div>
+                        );
+                      })}
+                    </AnimatePresence>
+                  </div>
+
                   <div
                     role={isHost ? 'button' : undefined}
                     tabIndex={isHost ? 0 : undefined}
@@ -427,7 +560,9 @@ export const GroupingView: React.FC<GroupingViewProps> = ({
                     className={[
                       'h-full rounded-card border-2 shadow-hard-lg p-4 flex flex-col gap-3 transition-all touch-manipulation',
                       theme.cardBg,
-                      isSelected
+                      activeProtest
+                        ? 'border-rebel-coral ring-4 ring-rebel-coral/55'
+                        : isSelected
                         ? 'border-sky ring-4 ring-sky/40 scale-[1.01]'
                         : isMergeCandidate
                         ? 'border-sky border-dashed cursor-pointer hover:scale-[1.01]'
@@ -578,6 +713,66 @@ export const GroupingView: React.FC<GroupingViewProps> = ({
                           </motion.div>
                         );
                       })}
+                    </div>
+
+                    {/* Rodapé discreto do galho: botão "Protestar!" (própria resposta) + Reagir à Resposta */}
+                    <div
+                      onClick={(e) => e.stopPropagation()}
+                      className="mt-auto pt-2 border-t border-ink/15 flex flex-wrap items-center justify-between gap-2"
+                    >
+                      {canProtest ? (
+                        <motion.button
+                          type="button"
+                          whileTap={isProtestThrottled ? {} : { scale: 0.94 }}
+                          disabled={isProtestThrottled}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            onProtestBranch(branch.groupId);
+                          }}
+                          className="inline-flex items-center gap-1.5 pl-1.5 pr-2.5 py-1 rounded-full bg-surface hover:bg-rebel-coral-soft border border-rebel-coral/65 shadow-hard-xs font-display font-extrabold text-[11px] text-rebel-coral transition-all cursor-pointer touch-manipulation disabled:opacity-50"
+                        >
+                          <img
+                            src="/art/badge-gavel.webp"
+                            alt=""
+                            aria-hidden="true"
+                            draggable={false}
+                            className="w-4 h-4 object-contain shrink-0"
+                          />
+                          <span>Protestar!</span>
+                        </motion.button>
+                      ) : (
+                        <span />
+                      )}
+
+                      <div className="flex items-center gap-1 ml-auto">
+                        {BRANCH_REACTION_DEFS.map((def) => {
+                          const count = counts[def.kind] ?? 0;
+                          return (
+                            <motion.button
+                              key={def.kind}
+                              type="button"
+                              whileTap={isBranchReactThrottled ? {} : { scale: 0.9 }}
+                              disabled={isBranchReactThrottled}
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                onSendBranchReaction(branch.groupId, def.kind);
+                              }}
+                              className={[
+                                'inline-flex items-center gap-1 px-2 py-0.5 rounded-full border border-sepia/40 font-display font-bold text-[10px] transition-all cursor-pointer touch-manipulation disabled:opacity-55',
+                                count > 0
+                                  ? `${def.activeBg} border-sepia shadow-hard-xs`
+                                  : 'bg-surface/90 hover:bg-surface text-ink-muted hover:text-ink',
+                              ].join(' ')}
+                            >
+                              <BranchReactionIcon kind={def.kind} size={10} />
+                              <span>{def.label}</span>
+                              {count > 0 && (
+                                <span className="font-extrabold tabular-nums">{count}</span>
+                              )}
+                            </motion.button>
+                          );
+                        })}
+                      </div>
                     </div>
                   </div>
                 </motion.div>

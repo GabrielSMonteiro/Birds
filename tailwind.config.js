@@ -7,25 +7,28 @@ export default {
   theme: {
     extend: {
       colors: {
-        // Paleta Papelaria Artesanal em Aquarela (dinâmica por tema Azul Céu / Rosa Chá)
+        // Paleta Papelaria Artesanal em Aquarela (dinâmica por tema Azul / Rosa / Verde / Noite)
         paper:   'var(--theme-bg)',
-        surface: '#FFFDF9',
-        sand:    'var(--theme-soft)',
-        sepia:   '#5A4A42',
+        surface: 'rgb(var(--bg-surface-rgb) / <alpha-value>)',
+        sand:    'rgb(var(--theme-soft-rgb) / <alpha-value>)',
+        sepia:   'rgb(var(--ink-border-rgb) / <alpha-value>)',
         ink: {
-          DEFAULT: '#3A2F2A',
-          muted:   '#786860',
+          DEFAULT: 'rgb(var(--ink-primary-rgb) / <alpha-value>)',
+          muted:   'rgb(var(--ink-muted-rgb) / <alpha-value>)',
         },
         flow: {
-          green:        '#2E8B57',
-          'green-soft': '#DCF2E4',
+          green:        'rgb(var(--flow-green-rgb) / <alpha-value>)',
+          'green-soft': 'rgb(var(--flow-green-soft-rgb) / <alpha-value>)',
         },
         rebel: {
-          coral:        '#E05A47',
-          'coral-soft': '#FCE2DE',
+          coral:        'rgb(var(--rebel-coral-rgb) / <alpha-value>)',
+          'coral-soft': 'rgb(var(--rebel-coral-soft-rgb) / <alpha-value>)',
         },
-        nest: '#EAB308',
-        sky:  '#4A8FE7',
+        nest: {
+          DEFAULT: '#EAB308',
+          soft:    'rgb(var(--nest-soft-rgb) / <alpha-value>)',
+        },
+        sky: 'rgb(var(--sky-blue-rgb) / <alpha-value>)',
       },
       fontFamily: {
         display: ['"Bricolage Grotesque"', 'sans-serif'],
@@ -33,11 +36,11 @@ export default {
         hand:    ['"Patrick Hand"', 'cursive'],
       },
       boxShadow: {
-        // Sombras suaves no tom do tema pastel (substituem o preto chapado)
+        // Sombras suaves no tom do tema pastel
         'hard-xs':    '0 2px 0 var(--theme-shadow)',
-        'hard':       '0 4px 0 var(--theme-shadow), 0 6px 14px -6px rgba(90, 74, 66, 0.14)',
-        'hard-lg':    '0 6px 0 var(--theme-shadow), 0 12px 24px -10px rgba(90, 74, 66, 0.16)',
-        'hard-xl':    '0 8px 0 var(--theme-shadow), 0 16px 30px -12px rgba(90, 74, 66, 0.18)',
+        'hard':       '0 4px 0 var(--theme-shadow), 0 6px 14px -6px rgba(20, 24, 38, 0.16)',
+        'hard-lg':    '0 6px 0 var(--theme-shadow), 0 12px 24px -10px rgba(20, 24, 38, 0.18)',
+        'hard-xl':    '0 8px 0 var(--theme-shadow), 0 16px 30px -12px rgba(20, 24, 38, 0.22)',
         'hard-press': '0 1px 0 var(--theme-shadow)',
       },
       borderRadius: {

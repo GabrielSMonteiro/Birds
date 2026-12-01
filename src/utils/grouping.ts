@@ -23,15 +23,101 @@ export interface RoundScoreSummary {
   isChaos: boolean;
 }
 
-const LEADING_ARTICLE_REGEX = /^(o|a|os|as|um|uma|uns|umas)\s+/;
+const LEADING_ARTICLES = new Set([
+  'o',
+  'a',
+  'os',
+  'as',
+  'um',
+  'uma',
+  'uns',
+  'umas',
+]);
+
+const PLURAL_EXCEPTIONS = new Set([
+  'onibus',
+  'lapis',
+  'tenis',
+  'virus',
+  'pais',
+  'cais',
+  'oasis',
+  'atlas',
+  'deus',
+  'caos',
+  'mais',
+  'pois',
+  'dois',
+  'tres',
+  'seis',
+  'apos',
+  'menos',
+  'antes',
+  'depois',
+  'apenas',
+  'gratis',
+  'campus',
+  'status',
+  'bonus',
+  'ferias',
+  'oculos',
+  'cosmos',
+  'pires',
+]);
 
 /**
- * Normaliza uma resposta para comparação justa:
- * - minúsculas e trim
- * - remove acentos (NFD)
- * - remove pontuação e símbolos especiais (mantém letras, números e espaços)
- * - colapsa espaços duplicados
- * - remove artigos iniciais comuns em PT-BR apenas no início da frase
+ * Normaliza plurais simples comuns em português de forma conservadora
+ * (apenas tokens com 4+ letras fora da lista de exceções).
+ */
+export function singularizePortugueseToken(token: string): string {
+  if (token.length < 4 || PLURAL_EXCEPTIONS.has(token)) {
+    return token;
+  }
+
+  // ões / ães / ãos (já sem acento após NFD) -> ao
+  if (/(oes|aes|aos)$/.test(token)) {
+    return `${token.slice(0, -3)}ao`;
+  }
+
+  // eis / ais / ois -> el / al / ol (ex.: animais -> animal, papeis -> papel, farois -> farol)
+  if (token.length >= 5) {
+    if (token.endsWith('eis')) return `${token.slice(0, -3)}el`;
+    if (token.endsWith('ais')) return `${token.slice(0, -3)}al`;
+    if (token.endsWith('ois')) return `${token.slice(0, -3)}ol`;
+  }
+
+  // ns -> m (ex.: nuvens -> nuvem, homens -> homem)
+  if (token.endsWith('ns')) {
+    return `${token.slice(0, -2)}m`;
+  }
+
+  // res / zes -> r / z (ex.: flores -> flor, luzes -> luz)
+  if (token.length >= 5 && (token.endsWith('res') || token.endsWith('zes'))) {
+    return token.slice(0, -2);
+  }
+
+  // s final simples (evita ss, us, is e palavras curtas terminadas em os)
+  if (token.endsWith('s')) {
+    if (
+      token.endsWith('ss') ||
+      token.endsWith('us') ||
+      token.endsWith('is') ||
+      (token.endsWith('os') && token.length <= 4)
+    ) {
+      return token;
+    }
+    return token.slice(0, -1);
+  }
+
+  return token;
+}
+
+/**
+ * Normaliza uma resposta para chave de agrupamento justa (preservando raw_text na tela):
+ * - minúsculas, trim e remoção de acentos (NFD)
+ * - remove pontuação e colapsa espaços
+ * - remove artigos iniciais quando houver mais de uma palavra
+ * - normaliza plurais simples comuns em PT-BR de forma conservadora
  */
 export function normalizeAnswerText(raw: string): string {
   if (!raw) return '';
@@ -45,7 +131,15 @@ export function normalizeAnswerText(raw: string): string {
     .replace(/\s+/g, ' ')
     .trim();
 
-  return cleaned.replace(LEADING_ARTICLE_REGEX, '').trim();
+  if (!cleaned) return '';
+
+  const tokens = cleaned.split(' ');
+  const withoutArticle =
+    tokens.length > 1 && LEADING_ARTICLES.has(tokens[0])
+      ? tokens.slice(1)
+      : tokens;
+
+  return withoutArticle.map(singularizePortugueseToken).join(' ').trim();
 }
 
 /**

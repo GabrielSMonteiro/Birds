@@ -1,49 +1,72 @@
 import React from 'react';
-import { useThemePalette } from '../../hooks/useThemePalette';
+import { useThemePalette, type ThemePalette } from '../../hooks/useThemePalette';
 import { playPop } from '../../utils/sound';
 
 interface ThemeToggleProps {
   className?: string;
 }
 
+const SWATCHES: {
+  id: ThemePalette;
+  label: string;
+  color: string;
+  isNight?: boolean;
+}[] = [
+  { id: 'blue', label: 'Tema Azul Céu', color: '#A7D3F0' },
+  { id: 'pink', label: 'Tema Rosa Chá', color: '#F3B7C9' },
+  { id: 'green', label: 'Tema Verde Piquenique', color: '#A6D6B3' },
+  { id: 'night', label: 'Tema Noite Estrelada', color: '#2C3B5E', isNight: true },
+];
+
 /**
- * Botão tátil discreto com duas bolinhas pastel (Azul Céu / Rosa Chá)
- * para alternar o fundo quadriculado em tempo real.
+ * Seletor tátil compacto com as 4 bolinhas de tema de papelaria
+ * (Azul Céu, Rosa Chá, Verde Piquenique e Noite Estrelada Pastel).
  */
 export const ThemeToggle: React.FC<ThemeToggleProps> = ({ className = '' }) => {
-  const { theme, toggleTheme } = useThemePalette();
-  const isBlue = theme === 'blue';
+  const { theme, selectTheme } = useThemePalette();
 
   return (
-    <button
-      type="button"
-      onClick={() => {
-        playPop();
-        toggleTheme();
-      }}
-      title={isBlue ? 'Trocar fundo para Rosa Chá' : 'Trocar fundo para Azul Céu'}
-      aria-label={isBlue ? 'Trocar fundo para Rosa Chá' : 'Trocar fundo para Azul Céu'}
+    <div
+      role="group"
+      aria-label="Escolher tema de papelaria"
       className={[
-        'inline-flex items-center justify-center gap-1 h-9 px-2 rounded-btn',
-        'bg-surface hover:bg-sand border-[1.5px] border-sepia shadow-hard-xs',
-        'active:translate-y-[2px] active:shadow-none transition-all cursor-pointer shrink-0 touch-manipulation',
+        'inline-flex items-center justify-center gap-1 h-9 px-1.5 rounded-btn',
+        'bg-surface border-[1.5px] border-sepia shadow-hard-xs shrink-0',
         className,
       ].join(' ')}
     >
-      <span
-        className={[
-          'w-3.5 h-3.5 rounded-full border border-sepia transition-transform',
-          isBlue ? 'scale-110 ring-2 ring-sepia/30' : 'opacity-65 scale-90',
-        ].join(' ')}
-        style={{ backgroundColor: '#A7D3F0' }}
-      />
-      <span
-        className={[
-          'w-3.5 h-3.5 rounded-full border border-sepia transition-transform',
-          !isBlue ? 'scale-110 ring-2 ring-sepia/30' : 'opacity-65 scale-90',
-        ].join(' ')}
-        style={{ backgroundColor: '#F3B7C9' }}
-      />
-    </button>
+      {SWATCHES.map((swatch) => {
+        const active = theme === swatch.id;
+        return (
+          <button
+            key={swatch.id}
+            type="button"
+            onClick={() => {
+              if (!active) {
+                playPop();
+                selectTheme(swatch.id);
+              }
+            }}
+            title={swatch.label}
+            aria-label={swatch.label}
+            aria-pressed={active}
+            style={{ backgroundColor: swatch.color }}
+            className={[
+              'relative w-3.5 h-3.5 sm:w-4 sm:h-4 rounded-full border border-sepia transition-transform cursor-pointer touch-manipulation flex items-center justify-center',
+              active
+                ? 'scale-115 ring-2 ring-nest/70'
+                : 'opacity-70 hover:opacity-100 hover:scale-105',
+            ].join(' ')}
+          >
+            {swatch.isNight && (
+              <span
+                className="w-1.5 h-1.5 rounded-full bg-[#F7D060] block"
+                aria-hidden="true"
+              />
+            )}
+          </button>
+        );
+      })}
+    </div>
   );
 };

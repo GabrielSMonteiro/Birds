@@ -127,9 +127,17 @@ export const RoomPage: React.FC = () => {
     incomingThrows,
     sendThrow,
     isThrowThrottled,
+    activeProtests,
+    sendProtestBranch,
+    isProtestThrottled,
+    branchReactionCounts,
+    floatingBranchStickers,
+    sendBranchReaction,
+    isBranchReactThrottled,
   } = useRoomReactions({
     roomCode: room?.code ?? null,
     enabled: socialChannelEnabled,
+    roundKey: currentRound?.id ?? null,
     playerId: currentPlayer?.id,
     playerName: currentPlayer?.name,
     avatarBird: currentPlayer?.avatar_bird,
@@ -590,6 +598,13 @@ export const RoomPage: React.FC = () => {
             onSelectThrowItem={setArmedThrowItem}
             onThrowItem={sendThrow}
             isThrowThrottled={isThrowThrottled}
+            activeProtests={activeProtests}
+            onProtestBranch={sendProtestBranch}
+            isProtestThrottled={isProtestThrottled}
+            branchReactionCounts={branchReactionCounts}
+            floatingBranchStickers={floatingBranchStickers}
+            onSendBranchReaction={sendBranchReaction}
+            isBranchReactThrottled={isBranchReactThrottled}
             onLeaveRoom={handleLeaveRoom}
             onAnswersOptimisticUpdate={setAnswersOptimistic}
             onRoomOptimisticUpdate={handleRoomOptimisticUpdate}

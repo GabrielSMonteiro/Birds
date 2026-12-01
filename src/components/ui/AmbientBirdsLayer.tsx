@@ -1,5 +1,35 @@
 import React from 'react';
 import { AnimatedBirdSprite } from './AnimatedBirdSprite';
+import { useThemePalette } from '../../hooks/useThemePalette';
+
+interface NightStarSpec {
+  id: string;
+  top: string;
+  left: string;
+  size: number;
+  durationSec: number;
+  delaySec: number;
+  warm: boolean;
+}
+
+const NIGHT_STARS: NightStarSpec[] = [
+  { id: 'st-1', top: '6%', left: '8%', size: 8, durationSec: 3.4, delaySec: -0.4, warm: true },
+  { id: 'st-2', top: '12%', left: '24%', size: 5, durationSec: 4.6, delaySec: -1.8, warm: false },
+  { id: 'st-3', top: '8%', left: '42%', size: 7, durationSec: 3.9, delaySec: -2.5, warm: true },
+  { id: 'st-4', top: '15%', left: '61%', size: 5, durationSec: 5.1, delaySec: -0.9, warm: false },
+  { id: 'st-5', top: '7%', left: '79%', size: 9, durationSec: 4.2, delaySec: -3.1, warm: true },
+  { id: 'st-6', top: '19%', left: '92%', size: 6, durationSec: 3.7, delaySec: -1.2, warm: false },
+  { id: 'st-7', top: '28%', left: '14%', size: 6, durationSec: 4.8, delaySec: -2.2, warm: false },
+  { id: 'st-8', top: '34%', left: '86%', size: 8, durationSec: 3.5, delaySec: -0.7, warm: true },
+  { id: 'st-9', top: '44%', left: '6%', size: 7, durationSec: 5.2, delaySec: -3.6, warm: true },
+  { id: 'st-10', top: '52%', left: '93%', size: 5, durationSec: 4.1, delaySec: -1.5, warm: false },
+  { id: 'st-11', top: '63%', left: '11%', size: 5, durationSec: 4.5, delaySec: -2.8, warm: false },
+  { id: 'st-12', top: '68%', left: '88%', size: 7, durationSec: 3.8, delaySec: -0.3, warm: true },
+  { id: 'st-13', top: '78%', left: '19%', size: 8, durationSec: 4.9, delaySec: -1.9, warm: true },
+  { id: 'st-14', top: '82%', left: '74%', size: 5, durationSec: 3.6, delaySec: -2.4, warm: false },
+  { id: 'st-15', top: '89%', left: '37%', size: 6, durationSec: 5.0, delaySec: -1.1, warm: true },
+  { id: 'st-16', top: '86%', left: '91%', size: 6, durationSec: 4.3, delaySec: -3.0, warm: false },
+];
 
 interface AmbientBirdConfig {
   id: string;
@@ -92,11 +122,38 @@ const AMBIENT_BIRDS: AmbientBirdConfig[] = [
  * e galhinhos em aquarela emoldurando os cantos em desktop/tablet.
  */
 export const AmbientBirdsLayer: React.FC = () => {
+  const { theme } = useThemePalette();
+  const isNight = theme === 'night';
+
   return (
     <div
       aria-hidden="true"
       className="fixed inset-0 pointer-events-none overflow-hidden z-0 select-none"
     >
+      {/* Estrelinhas suaves piscando no tema Noite Estrelada Pastel */}
+      {isNight &&
+        NIGHT_STARS.map((star) => (
+          <svg
+            key={star.id}
+            width={star.size}
+            height={star.size}
+            viewBox="0 0 12 12"
+            style={{
+              position: 'fixed',
+              top: star.top,
+              left: star.left,
+              animationDuration: `${star.durationSec}s`,
+              animationDelay: `${star.delaySec}s`,
+            }}
+            className="night-star pointer-events-none"
+          >
+            <path
+              d="M6 0.5 L7.2 4.8 L11.5 6 L7.2 7.2 L6 11.5 L4.8 7.2 L0.5 6 L4.8 4.8 Z"
+              fill={star.warm ? '#F7E7B4' : '#DCE8FF'}
+            />
+          </svg>
+        ))}
+
       {/* Aves voando continuamente ao fundo */}
       {AMBIENT_BIRDS.map((bird) => (
         <div
