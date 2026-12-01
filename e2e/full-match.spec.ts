@@ -59,11 +59,11 @@ async function safeLeaveRoom(page: Page): Promise<void> {
   }
 }
 
-test.describe('Partida Completa até Pódio Final, Foto PNG, Carimbos, Reações e Transferência de Host', () => {
-  test('joga 2 rodadas completas (Maioria/Único, Aposto Tudo!, Arremesso, Reação, Pódio, Foto, Voltar ao Lobby e Troca de Host)', async ({
+test.describe('Partida Completa até Pódio Final, Telepatia (3 rodadas), Foto PNG, Carimbos, Reações e Transferência de Host', () => {
+  test('joga 3 rodadas completas (Maioria/Único, Aposto Tudo!, Telepatia ao vivo, Arremesso, Reação, Pódio, Foto, Voltar ao Lobby e Troca de Host)', async ({
     browser,
   }) => {
-    test.setTimeout(120_000);
+    test.setTimeout(150_000);
 
     const hostCtx: BrowserContext = await browser.newContext({
       viewport: { width: 1366, height: 768 },
@@ -91,9 +91,9 @@ test.describe('Partida Completa até Pódio Final, Foto PNG, Carimbos, Reações
       const roomCode = hostPage.url().match(/\/sala\/([A-Z0-9]{4})$/)![1];
       await expect(hostPage.getByText('Assentos do Bando')).toBeVisible();
 
-      // Configura modo ROUNDS com 2 rodadas para completar a partida inteira até FINISHED
+      // Configura modo ROUNDS com 3 rodadas para completar a partida e acionar Telepatia ao vivo (streak 3)
       await hostPage.getByRole('button', { name: /Rodadas/i }).click();
-      await setRoomTotalRounds(roomCode, 2);
+      await setRoomTotalRounds(roomCode, 3);
 
       // 2. Beto e Caio entram por link direto
       await guest1Page.goto(`/sala/${roomCode}`);
@@ -119,14 +119,14 @@ test.describe('Partida Completa até Pódio Final, Foto PNG, Carimbos, Reações
       await expect(guest1Page.getByPlaceholder('Escreva sua resposta aqui...')).toBeVisible();
       await expect(guest2Page.getByPlaceholder('Escreva sua resposta aqui...')).toBeVisible();
 
-      // Rodada 1: Ana e Beto respondem "Praia" (maioria = 0), Caio responde "Deserto" (único = +2)
-      await hostPage.getByPlaceholder('Escreva sua resposta aqui...').fill('Praia');
+      // Rodada 1: Ana e Beto respondem "Estrela" (maioria = 0), Caio responde "Cacto" (único = +2)
+      await hostPage.getByPlaceholder('Escreva sua resposta aqui...').fill('Estrela');
       await hostPage.getByRole('button', { name: /Travar Resposta/i }).click();
 
-      await guest1Page.getByPlaceholder('Escreva sua resposta aqui...').fill('Praia');
+      await guest1Page.getByPlaceholder('Escreva sua resposta aqui...').fill('Estrela');
       await guest1Page.getByRole('button', { name: /Travar Resposta/i }).click();
 
-      await guest2Page.getByPlaceholder('Escreva sua resposta aqui...').fill('Deserto');
+      await guest2Page.getByPlaceholder('Escreva sua resposta aqui...').fill('Cacto');
       await guest2Page.getByRole('button', { name: /Travar Resposta/i }).click();
 
       // GROUPING: Ana envia reação "ÓBVIO", protesta, reage "Haha", taca tomate e solta os pássaros
@@ -145,7 +145,7 @@ test.describe('Partida Completa até Pódio Final, Foto PNG, Carimbos, Reações
       await expect(nextRoundBtn).toBeEnabled({ timeout: 15_000 });
       await nextRoundBtn.click();
 
-      // 5. Rodada 2: Caio ativa "Aposto Tudo!" (tem 2 pássaros e acerta maioria -> devolve 2!)
+      // 5. Rodada 2: Caio ativa "Aposto Tudo!" e todos respondem "Café" (Ana & Beto seguem em sintonia -> streak 2)
       await expect(hostPage.getByPlaceholder('Escreva sua resposta aqui...')).toBeVisible({
         timeout: 12_000,
       });
@@ -157,13 +157,13 @@ test.describe('Partida Completa até Pódio Final, Foto PNG, Carimbos, Reações
       });
 
       await guest2Page.getByRole('button', { name: /Aposto Tudo!/i }).click();
-      await guest2Page.getByPlaceholder('Escreva sua resposta aqui...').fill('Café');
+      await guest2Page.getByPlaceholder('Escreva sua resposta aqui...').fill('Nuvem');
       await guest2Page.getByRole('button', { name: /Travar com Aposto Tudo!/i }).click();
 
-      await hostPage.getByPlaceholder('Escreva sua resposta aqui...').fill('Café');
+      await hostPage.getByPlaceholder('Escreva sua resposta aqui...').fill('Nuvem');
       await hostPage.getByRole('button', { name: /Travar Resposta/i }).click();
 
-      await guest1Page.getByPlaceholder('Escreva sua resposta aqui...').fill('Chá');
+      await guest1Page.getByPlaceholder('Escreva sua resposta aqui...').fill('Nuvem');
       await guest1Page.getByRole('button', { name: /Travar Resposta/i }).click();
 
       // GROUPING Rodada 2 -> Soltar os Pássaros
@@ -172,7 +172,39 @@ test.describe('Partida Completa até Pódio Final, Foto PNG, Carimbos, Reações
       });
       await hostPage.getByRole('button', { name: /Soltar os Pássaros/i }).click();
 
-      // BIRDS_FLYING Rodada 2 -> Ver Pódio Final!
+      // BIRDS_FLYING Rodada 2 -> Próxima Rodada (Rodada 3)
+      const nextRoundBtn2 = hostPage.getByRole('button', { name: /Próxima Rodada/i });
+      await expect(nextRoundBtn2).toBeVisible({ timeout: 15_000 });
+      await expect(nextRoundBtn2).toBeEnabled({ timeout: 15_000 });
+      await nextRoundBtn2.click();
+
+      // 5.5 Rodada 3: Ana & Beto respondem "Cometa" (3ª rodada seguida -> Telepatia!), Caio responde "Pedra"
+      await expect(hostPage.getByPlaceholder('Escreva sua resposta aqui...')).toBeVisible({
+        timeout: 12_000,
+      });
+      await expect(guest1Page.getByPlaceholder('Escreva sua resposta aqui...')).toBeVisible({
+        timeout: 12_000,
+      });
+      await expect(guest2Page.getByPlaceholder('Escreva sua resposta aqui...')).toBeVisible({
+        timeout: 12_000,
+      });
+
+      await hostPage.getByPlaceholder('Escreva sua resposta aqui...').fill('Cometa');
+      await hostPage.getByRole('button', { name: /Travar Resposta/i }).click();
+
+      await guest1Page.getByPlaceholder('Escreva sua resposta aqui...').fill('Cometa');
+      await guest1Page.getByRole('button', { name: /Travar Resposta/i }).click();
+
+      await guest2Page.getByPlaceholder('Escreva sua resposta aqui...').fill('Pedra');
+      await guest2Page.getByRole('button', { name: /Travar Resposta/i }).click();
+
+      await expect(hostPage.getByRole('button', { name: /Soltar os Pássaros/i })).toBeVisible({
+        timeout: 12_000,
+      });
+      await hostPage.getByRole('button', { name: /Soltar os Pássaros/i }).click();
+
+      // BIRDS_FLYING Rodada 3 -> Telepatia ao vivo (liveRivalry.ts) + Ver Pódio Final!
+      await expect(hostPage.getByText(/Telepatia/i)).toBeVisible({ timeout: 15_000 });
       const podiumBtn = hostPage.getByRole('button', { name: /Ver Pódio Final/i });
       await expect(podiumBtn).toBeVisible({ timeout: 15_000 });
       await expect(podiumBtn).toBeEnabled({ timeout: 15_000 });

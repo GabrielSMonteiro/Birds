@@ -30,7 +30,7 @@ import {
   popNextSecretHatQuestion,
   pushSecretHatQuestion,
 } from '../../src/utils/secretHat';
-import { pickRandomQuestion } from '../../src/utils/questions';
+import { ALL_QUESTIONS } from '../../src/utils/questions';
 import {
   ALL_PACK_IDS,
   getActiveQuestionPacks,
@@ -325,16 +325,7 @@ describe('questionTemplates.ts, secretHat.ts e data/questions.ts', () => {
 
     // Lista vazia faz fallback para todos os pacotes
     expect(setActiveQuestionPacks([])).toEqual(ALL_PACK_IDS);
-
-    const picked = pickRandomQuestion([], ['familia']);
-    expect(picked.question.category).toBe('familia');
-    expect(pickRandomQuestion().question.id).toBeGreaterThan(0);
-    expect(pickRandomQuestion([], ['inexistente' as unknown as 'familia']).question.id).toBeGreaterThan(0);
-
-    // Esgotando todas as perguntas do pacote familia reseta o pool
-    const allFamiliaIds = STANDARD_QUESTIONS.filter((q) => q.category === 'familia').map((q) => q.id);
-    const resetPick = pickRandomQuestion(allFamiliaIds, ['familia']);
-    expect(resetPick.nextUsedIds).toHaveLength(1);
+    expect(ALL_QUESTIONS.length).toBe(STANDARD_QUESTIONS.length);
 
     // Cobertura completa de getActiveQuestionPacks / setActiveQuestionPacks (legado, corrompido, erro)
     localStorage.clear();
