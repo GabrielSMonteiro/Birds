@@ -141,7 +141,7 @@ async function main() {
     clean: false,
     reports: [
       ['console-details', { metrics: ['statements', 'branches', 'functions', 'lines'] }],
-      ['html', { subdir: 'html' }],
+      ['html', { subdir: '.' }],
       ['json-summary'],
     ],
   });

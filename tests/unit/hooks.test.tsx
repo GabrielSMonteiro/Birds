@@ -35,6 +35,9 @@ describe('Hooks — useRoundTimer e useThemePalette', () => {
 
     act(() => {
       vi.advanceTimersByTime(600);
+      Object.defineProperty(document, 'visibilityState', { value: 'hidden', configurable: true });
+      document.dispatchEvent(new Event('visibilitychange'));
+      Object.defineProperty(document, 'visibilityState', { value: 'visible', configurable: true });
       document.dispatchEvent(new Event('visibilitychange'));
     });
 
@@ -67,12 +70,35 @@ describe('Hooks — useRoundTimer e useThemePalette', () => {
     });
     expect(result.current.theme).toBe('night');
 
-    // Simula erro de localStorage
-    const spy = vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
+    // Simula erro de localStorage (getItem e setItem) + tema inválido + evento sem detail
+    localStorage.setItem('segue_o_bando_theme', 'invalido');
+    expect(getStoredThemePalette()).toBe('blue');
+
+    act(() => {
+      window.dispatchEvent(new CustomEvent('segue-o-bando-theme-change'));
+    });
+    expect(result.current.theme).toBe('blue');
+
+    const getSpy = vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
       throw new Error('blocked');
     });
+    const setSpy = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new Error('quota');
+    });
     expect(getStoredThemePalette()).toBe('blue');
-    spy.mockRestore();
+    setThemePalette('pink');
+    getSpy.mockRestore();
+    setSpy.mockRestore();
+
+    // Guardas SSR (window/document undefined)
+    const origWin = globalThis.window;
+    const origDoc = globalThis.document;
+    vi.stubGlobal('window', undefined);
+    expect(getStoredThemePalette()).toBe('blue');
+    vi.stubGlobal('document', undefined);
+    applyThemePalette('green');
+    vi.stubGlobal('window', origWin);
+    vi.stubGlobal('document', origDoc);
 
     applyThemePalette('blue');
     document.head.removeChild(meta);

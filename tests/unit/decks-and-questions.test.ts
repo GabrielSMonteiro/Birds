@@ -298,5 +298,61 @@ describe('questionTemplates.ts, secretHat.ts e data/questions.ts', () => {
     const allFamiliaIds = STANDARD_QUESTIONS.filter((q) => q.category === 'familia').map((q) => q.id);
     const resetPick = pickRandomQuestion(allFamiliaIds, ['familia']);
     expect(resetPick.nextUsedIds).toHaveLength(1);
+
+    // Cobertura completa de getActiveQuestionPacks / setActiveQuestionPacks (legado, corrompido, erro)
+    localStorage.clear();
+    expect(getActiveQuestionPacks()).toEqual(ALL_PACK_IDS);
+
+    // Legado sem KNOWN_PACKS_STORAGE_KEY -> mescla novos pacotes automaticamente
+    localStorage.clear();
+    localStorage.setItem('segue_o_bando_active_packs', JSON.stringify(['classico']));
+    const mergedLegacy = getActiveQuestionPacks();
+    expect(mergedLegacy).toContain('classico');
+    expect(mergedLegacy).toContain('familia');
+
+    // JSON não-array e JSON inválido
+    localStorage.setItem('segue_o_bando_active_packs', '{"x":1}');
+    expect(getActiveQuestionPacks()).toEqual(ALL_PACK_IDS);
+    localStorage.setItem('segue_o_bando_active_packs', '{broken');
+    expect(getActiveQuestionPacks()).toEqual(ALL_PACK_IDS);
+
+    // Todos pacotes inválidos com known completo -> fallback ALL_PACK_IDS
+    localStorage.setItem('segue_o_bando_active_packs', JSON.stringify(['invalido']));
+    localStorage.setItem('segue_o_bando_known_packs', JSON.stringify(ALL_PACK_IDS));
+    expect(getActiveQuestionPacks()).toEqual(ALL_PACK_IDS);
+
+    // known_packs não-array com active vazio -> fallback ALL_PACK_IDS
+    localStorage.setItem('segue_o_bando_active_packs', JSON.stringify([]));
+    localStorage.setItem('segue_o_bando_known_packs', '"bad"');
+    expect(getActiveQuestionPacks()).toEqual(ALL_PACK_IDS);
+
+    // Erro de storage em setActiveQuestionPacks
+    const origLocal = globalThis.localStorage;
+    Object.defineProperty(globalThis, 'localStorage', {
+      value: {
+        getItem: () => {
+          throw new Error('blocked');
+        },
+        setItem: () => {
+          throw new Error('quota');
+        },
+      },
+      configurable: true,
+    });
+    expect(getActiveQuestionPacks()).toEqual(ALL_PACK_IDS);
+    expect(setActiveQuestionPacks(['familia'])).toEqual(['familia']);
+
+    // localStorage undefined
+    Object.defineProperty(globalThis, 'localStorage', {
+      value: undefined,
+      configurable: true,
+    });
+    expect(getActiveQuestionPacks()).toEqual(ALL_PACK_IDS);
+    expect(setActiveQuestionPacks(['familia'])).toEqual(['familia']);
+
+    Object.defineProperty(globalThis, 'localStorage', {
+      value: origLocal,
+      configurable: true,
+    });
   });
 });
