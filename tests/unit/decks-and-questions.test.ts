@@ -228,9 +228,44 @@ describe('questionTemplates.ts, secretHat.ts e data/questions.ts', () => {
     const rEmpty = resolveQuestionPlaceholders('Oi {JOGADOR}', []);
     expect(rEmpty.text).toBe('Oi alguém da mesa');
 
-    // sessionStorage helper
+    // sessionStorage helper + múltiplas ocorrências de {JOGADOR} + 1 jogador + erro de storage
+    expect(resolveQuestionPlaceholders('Sem marcador aqui', players)).toEqual({
+      text: 'Sem marcador aqui',
+      pickedPlayerId: null,
+    });
+    const rMulti2 = resolveQuestionPlaceholders('{JOGADOR} vs {JOGADOR}', players, {
+      lastPickedId: 'p1',
+      rng: () => 0,
+    });
+    expect(rMulti2.text).toBe('Beto vs Ana');
+    const rMulti1 = resolveQuestionPlaceholders('{JOGADOR} e {JOGADOR}', [players[0]], {
+      lastPickedId: 'p1',
+      rng: () => 0,
+    });
+    expect(rMulti1.text).toBe('Ana e Ana');
+
+    saveLastPickedPlaceholderPlayerId('room-1', null);
     saveLastPickedPlaceholderPlayerId('room-1', 'p2');
     expect(getLastPickedPlaceholderPlayerId('room-1')).toBe('p2');
+
+    const origSession = globalThis.sessionStorage;
+    Object.defineProperty(globalThis, 'sessionStorage', {
+      value: {
+        getItem: () => {
+          throw new Error('blocked');
+        },
+        setItem: () => {
+          throw new Error('quota');
+        },
+      },
+      configurable: true,
+    });
+    expect(getLastPickedPlaceholderPlayerId('room-1')).toBeNull();
+    saveLastPickedPlaceholderPlayerId('room-1', 'p2');
+    Object.defineProperty(globalThis, 'sessionStorage', { value: undefined, configurable: true });
+    expect(getLastPickedPlaceholderPlayerId('room-1')).toBeNull();
+    saveLastPickedPlaceholderPlayerId('room-1', 'p2');
+    Object.defineProperty(globalThis, 'sessionStorage', { value: origSession, configurable: true });
   });
 
   it('gerencia fila da Cartola Secreta respeitando limite de 2 por jogador e FIFO', () => {
@@ -293,6 +328,8 @@ describe('questionTemplates.ts, secretHat.ts e data/questions.ts', () => {
 
     const picked = pickRandomQuestion([], ['familia']);
     expect(picked.question.category).toBe('familia');
+    expect(pickRandomQuestion().question.id).toBeGreaterThan(0);
+    expect(pickRandomQuestion([], ['inexistente' as unknown as 'familia']).question.id).toBeGreaterThan(0);
 
     // Esgotando todas as perguntas do pacote familia reseta o pool
     const allFamiliaIds = STANDARD_QUESTIONS.filter((q) => q.category === 'familia').map((q) => q.id);

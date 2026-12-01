@@ -1,10 +1,11 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   clearFlightDiaryStats,
   getDiaryMedals,
   getFlightDiaryStats,
   getLuckyBird,
   recordFinishedMatch,
+  subscribeFlightDiary,
 } from '../../src/utils/playerStats';
 import {
   generateRoomCode,
@@ -152,6 +153,75 @@ describe('playerStats.ts — Diário de Voo, medalhas e pássaro da sorte', () =
       historyAnswers: [],
     });
     expect(getLuckyBird(stats)).toEqual({ birdId: 'corvo', wins: 0, plays: 1 });
+
+    // Cobre subscribeFlightDiary, quebra de streak, timeout, ordenação multi-pássaro e erros de storage
+    const onDiaryChange = vi.fn();
+    const unsub = subscribeFlightDiary(onDiaryChange);
+
+    const p2: Player = { ...me, id: 'p2', avatar_bird: 'tucano', birds_count: 2 };
+    const roundsMix: Round[] = [
+      { id: 'rm1', room_id: 'room-3', round_number: 1, question_id: 1, question_text: 'Q1', timer_ends_at: null, majority_group_ids: ['g1'], modifier: 'normal', created_at: '2026-01-01T00:00:00Z' },
+      { id: 'rm2', room_id: 'room-3', round_number: 2, question_id: 2, question_text: 'Q2', timer_ends_at: null, majority_group_ids: ['g1'], modifier: 'normal', created_at: '2026-01-01T00:00:00Z' },
+      { id: 'rm3', room_id: 'room-3', round_number: 3, question_id: 3, question_text: 'Q3', timer_ends_at: null, majority_group_ids: ['g1'], modifier: 'normal', created_at: '2026-01-01T00:00:00Z' },
+    ];
+    const answersMix: Answer[] = [
+      { id: 'am1', round_id: 'rm1', player_id: 'p2', raw_text: 'A', group_id: 'g1', birds_received: 0, is_all_in: false, submitted_at: '2026-01-01T00:00:00Z' },
+      { id: 'am2', round_id: 'rm2', player_id: 'p2', raw_text: 'B', group_id: 'g2', birds_received: 2, is_all_in: false, submitted_at: '2026-01-01T00:00:00Z' },
+    ];
+    recordFinishedMatch({
+      roomId: 'room-3',
+      roomCode: 'MIX1',
+      currentPlayer: p2,
+      rank: 4,
+      won: false,
+      totalPlayers: 4,
+      historyRounds: roundsMix,
+      historyAnswers: answersMix,
+    });
+    expect(onDiaryChange).toHaveBeenCalled();
+    unsub();
+
+    // Multi-bird sorting em getLuckyBird (birdWins e birdPlays)
+    expect(
+      getLuckyBird({
+        ...getFlightDiaryStats(),
+        birdWins: { corvo: 1, papagaio: 3 },
+        birdPlays: { corvo: 2 },
+      })
+    ).toEqual({ birdId: 'papagaio', wins: 3, plays: 3 });
+    expect(
+      getLuckyBird({
+        ...getFlightDiaryStats(),
+        birdWins: {},
+        birdPlays: { corvo: 1, tucano: 4 },
+      })
+    ).toEqual({ birdId: 'tucano', wins: 0, plays: 4 });
+
+    // JSON inválido e parcial no localStorage
+    localStorage.setItem('segue_o_bando_flight_diary_v1', '{broken');
+    expect(getFlightDiaryStats().matchesPlayed).toBe(0);
+    localStorage.setItem('segue_o_bando_flight_diary_v1', JSON.stringify({ matchesPlayed: 2 }));
+    expect(getFlightDiaryStats().matchesPlayed).toBe(2);
+
+    // Storage lançando erro e undefined
+    const origLocal = globalThis.localStorage;
+    Object.defineProperty(globalThis, 'localStorage', {
+      value: {
+        getItem: () => {
+          throw new Error('err');
+        },
+        setItem: () => {
+          throw new Error('quota');
+        },
+      },
+      configurable: true,
+    });
+    expect(getFlightDiaryStats().matchesPlayed).toBe(0);
+    clearFlightDiaryStats();
+
+    Object.defineProperty(globalThis, 'localStorage', { value: undefined, configurable: true });
+    expect(getFlightDiaryStats().matchesPlayed).toBe(0);
+    Object.defineProperty(globalThis, 'localStorage', { value: origLocal, configurable: true });
   });
 });
 

@@ -157,17 +157,28 @@ describe('liveRivalry.ts — Telepatia ao vivo', () => {
     expect(pairs).toHaveLength(2);
     expect(pairs[0].streak).toBe(4);
     expect(pairs[1].streak).toBe(3);
+
+    // Rodada sem respostas (break) + resposta inválida (timeout ignorado)
+    const emptyRound = mkRound('r5', 5);
+    const withEmpty = computeLiveTelepathyPairs(
+      [p1, p2],
+      [...rounds, emptyRound],
+      [...answers, mkAnswer('r5', 'p1', '', TIMEOUT_GROUP_ID, 2)],
+      3
+    );
+    expect(withEmpty).toEqual([]);
   });
 });
 
 describe('playerMood.ts — sequências na maioria e selos de humor', () => {
   it('calcula streak ignorando late_join e rodadas não pontuadas e gera selos', () => {
+    expect(computeCurrentMajorityStreaks([], [], [])).toEqual({});
     const p1 = mkPlayer('p1', 'Ana', 0);
     const p2 = mkPlayer('p2', 'Beto', 4);
     const rounds = [
       mkRound('r1', 1, ['g1']),
       mkRound('r2', 2, ['g1']),
-      mkRound('r3', 3, ['g1']),
+      mkRound('r3', 3, []), // pontuada via birds_received !== 0
       mkRound('r4', 4, []), // não pontuada
     ];
     const answers = [
@@ -186,6 +197,7 @@ describe('playerMood.ts — sequências na maioria e selos de humor', () => {
     const badges = getPlayerStatusBadges([p1, p2], streaks);
     expect(badges.p1).toEqual({ isLeader: true, isLastPlace: false, hasHotStreak: true, streak: 3 });
     expect(badges.p2).toEqual({ isLeader: false, isLastPlace: true, hasHotStreak: false, streak: 0 });
+    expect(getPlayerStatusBadges([p1, p2])).toMatchObject({ p1: { streak: 0 } });
     expect(getPlayerStatusBadges([])).toEqual({});
   });
 });
