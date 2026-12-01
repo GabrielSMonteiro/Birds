@@ -101,6 +101,7 @@ export const TvRoomPage: React.FC = () => {
     protestCounts,
     branchReactionCounts,
     floatingBranchStickers,
+    podiumStamps,
     secretPool,
   } = useRoomReactions({
     roomCode: room?.code ?? null,
@@ -595,6 +596,7 @@ export const TvRoomPage: React.FC = () => {
           room={room}
           result={awardsResult}
           totalRounds={historyRounds.length || room.current_round}
+          podiumStamps={podiumStamps}
         />
       )}
 

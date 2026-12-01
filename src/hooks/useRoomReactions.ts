@@ -19,6 +19,34 @@ import {
 export type ReactionKey = 'que' | 'obvio' | 'traidor' | 'genio' | 'nobando';
 export type ThrowableItem = 'tomato' | 'paper' | 'flower';
 export type BranchReactionKind = 'laugh' | 'what' | 'genius';
+export type PodiumStampId = 'flower' | 'star' | 'crown' | 'splat' | 'cloud';
+
+export interface PodiumStampDef {
+  id: PodiumStampId;
+  label: string;
+  src: string;
+}
+
+export const PODIUM_STAMPS: PodiumStampDef[] = [
+  { id: 'flower', label: 'Florzinha', src: '/art/flower.webp' },
+  { id: 'star', label: 'Estrela', src: '/art/icon-special.webp' },
+  { id: 'crown', label: 'Coroa', src: '/art/badge-crown.webp' },
+  { id: 'splat', label: 'Tomate', src: '/art/tomato-splat.webp' },
+  { id: 'cloud', label: 'Chuva', src: '/art/badge-raincloud.webp' },
+];
+
+export const MAX_STAMPS_PER_PLAYER = 3;
+const MAX_TOTAL_PODIUM_STAMPS = 36;
+
+export interface PodiumStampPayload {
+  id: string;
+  stampId: PodiumStampId;
+  xPercent: number;
+  yPercent: number;
+  rotation: number;
+  authorId: string;
+  authorName: string;
+}
 
 export interface ReactionDef {
   key: ReactionKey;
@@ -141,6 +169,7 @@ export function useRoomReactions({
     Record<string, Record<BranchReactionKind, number>>
   >({});
   const [floatingBranchStickers, setFloatingBranchStickers] = useState<FloatingBranchSticker[]>([]);
+  const [podiumStamps, setPodiumStamps] = useState<PodiumStampPayload[]>([]);
   const [secretPool, setSecretPool] = useState<SecretPoolState>(() => {
     if (isHost && roomCode) {
       const q = getSecretHatQueue(roomCode);
@@ -166,13 +195,14 @@ export function useRoomReactions({
   const protestTimersRef = useRef<Map<string, number>>(new Map());
   const seenIdsRef = useRef<Set<string>>(new Set());
 
-  // Zera contadores efêmeros de galhos ao trocar de rodada
+  // Zera contadores efêmeros de galhos e carimbos ao trocar de rodada/partida
   useEffect(() => {
     setActiveProtests({});
     setProtestCounts({});
     protestVotersRef.current = {};
     setBranchReactionCounts({});
     setFloatingBranchStickers([]);
+    setPodiumStamps([]);
   }, [roundKey]);
 
   const broadcastSecretSync = useCallback(
@@ -350,6 +380,18 @@ export function useRoomReactions({
     timersRef.current.push(timerId);
   }, []);
 
+  const triggerPodiumStamp = useCallback((payload: PodiumStampPayload) => {
+    if (seenIdsRef.current.has(payload.id)) return;
+    seenIdsRef.current.add(payload.id);
+
+    setPodiumStamps((prev) => {
+      if (prev.some((s) => s.id === payload.id)) return prev;
+      const authorCount = prev.filter((s) => s.authorId === payload.authorId).length;
+      if (authorCount >= MAX_STAMPS_PER_PLAYER) return prev;
+      return [...prev.slice(-(MAX_TOTAL_PODIUM_STAMPS - 1)), payload];
+    });
+  }, []);
+
   useEffect(() => {
     if (!supabase || !roomCode || !enabled) {
       channelRef.current = null;
@@ -391,6 +433,18 @@ export function useRoomReactions({
       .on('broadcast', { event: 'branch_reaction' }, ({ payload }) => {
         if (!payload || !payload.id || !payload.groupId || !payload.kind) return;
         triggerBranchReaction(payload as BranchReactionPayload);
+      })
+      .on('broadcast', { event: 'podium_stamp' }, ({ payload }) => {
+        if (
+          !payload ||
+          !payload.id ||
+          !payload.stampId ||
+          typeof payload.xPercent !== 'number' ||
+          typeof payload.yPercent !== 'number'
+        ) {
+          return;
+        }
+        triggerPodiumStamp(payload as PodiumStampPayload);
       })
       .on('broadcast', { event: 'submit_secret_question' }, ({ payload }) => {
         if (!isHost || !roomCode) return;
@@ -434,6 +488,7 @@ export function useRoomReactions({
     triggerThrowItem,
     triggerProtestBranch,
     triggerBranchReaction,
+    triggerPodiumStamp,
     broadcastSecretSync,
   ]);
 
@@ -666,6 +721,39 @@ export function useRoomReactions({
     [playerId, playerName, roomCode, isHost, secretPool.submittedByIds, broadcastSecretSync]
   );
 
+  const sendPodiumStamp = useCallback(
+    async (stampId: PodiumStampId, xPercent: number, yPercent: number) => {
+      if (!playerId) return;
+      const myCount = podiumStamps.filter((s) => s.authorId === playerId).length;
+      if (myCount >= MAX_STAMPS_PER_PLAYER) return;
+
+      const clampedX = Math.max(8, Math.min(92, Math.round(xPercent * 10) / 10));
+      const clampedY = Math.max(10, Math.min(90, Math.round(yPercent * 10) / 10));
+      const rotation = Math.round((Math.random() - 0.5) * 28);
+
+      const payload: PodiumStampPayload = {
+        id: createEventId(),
+        stampId,
+        xPercent: clampedX,
+        yPercent: clampedY,
+        rotation,
+        authorId: playerId,
+        authorName: playerName,
+      };
+
+      triggerPodiumStamp(payload);
+
+      if (channelRef.current) {
+        await channelRef.current.send({
+          type: 'broadcast',
+          event: 'podium_stamp',
+          payload,
+        });
+      }
+    },
+    [playerId, playerName, podiumStamps, triggerPodiumStamp]
+  );
+
   return {
     floatingReactions,
     sendReaction,
@@ -684,6 +772,8 @@ export function useRoomReactions({
     floatingBranchStickers,
     sendBranchReaction,
     isBranchReactThrottled,
+    podiumStamps,
+    sendPodiumStamp,
     secretPool,
     submitSecretQuestion,
   };

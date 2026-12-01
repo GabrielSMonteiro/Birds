@@ -1,5 +1,5 @@
-import React, { useEffect, useMemo, useState } from 'react';
-import { motion } from 'framer-motion';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { motion, AnimatePresence } from 'framer-motion';
 import confetti from 'canvas-confetti';
 import {
   Crown,
@@ -16,6 +16,7 @@ import {
   Split,
   Camera,
   Check,
+  X,
 } from 'lucide-react';
 import { TactileButton } from '../ui/TactileButton';
 import { TactileCard } from '../ui/TactileCard';
@@ -35,7 +36,14 @@ import {
   returnToLobby,
   startGame,
 } from '../../services/gameActions';
-import type { ReactionKey, ThrowableItem } from '../../hooks/useRoomReactions';
+import {
+  MAX_STAMPS_PER_PLAYER,
+  PODIUM_STAMPS,
+  type PodiumStampId,
+  type PodiumStampPayload,
+  type ReactionKey,
+  type ThrowableItem,
+} from '../../hooks/useRoomReactions';
 import type { Answer, Player, Room, Round } from '../../types/game';
 
 interface FinishedViewProps {
@@ -50,6 +58,8 @@ interface FinishedViewProps {
   onSelectThrowItem: (item: ThrowableItem | null) => void;
   onThrowItem: (toPlayerId: string, item: ThrowableItem) => void;
   isThrowThrottled: boolean;
+  podiumStamps?: PodiumStampPayload[];
+  onAddPodiumStamp?: (stampId: PodiumStampId, xPercent: number, yPercent: number) => void;
   onLeaveRoom: () => Promise<void>;
   onRoomOptimisticUpdate: (patch: Partial<Room>) => void;
   onPlayersOptimisticUpdate: React.Dispatch<React.SetStateAction<Player[]>>;
@@ -57,35 +67,7 @@ interface FinishedViewProps {
 
 const CONFETTI_COLORS = ['#2E8B57', '#EAB308', '#E05A47', '#4A8FE7'];
 
-/** Coroa SVG dourada tátil para o 1º lugar do pódio */
-const GoldenCrownSVG: React.FC<{ className?: string }> = ({ className = '' }) => (
-  <svg
-    viewBox="0 0 36 24"
-    width={34}
-    height={22}
-    fill="none"
-    className={className}
-    aria-hidden
-  >
-    <path
-      d="M 3 20 L 6 6 L 12 14 L 18 3 L 24 14 L 30 6 L 33 20 Z"
-      fill="#EAB308"
-      stroke="#5A4A42"
-      strokeWidth="2.4"
-      strokeLinejoin="round"
-    />
-    <rect
-      x="3"
-      y="18.5"
-      width="30"
-      height="4"
-      rx="1.5"
-      fill="#EAB308"
-      stroke="#5A4A42"
-      strokeWidth="2"
-    />
-  </svg>
-);
+const STAMP_SRC_MAP = new Map(PODIUM_STAMPS.map((s) => [s.id, s.src]));
 
 function AwardIcon({ name, color }: { name: AwardIconName; color: string }) {
   switch (name) {
@@ -113,16 +95,47 @@ export const FinishedView: React.FC<FinishedViewProps> = ({
   onSelectThrowItem,
   onThrowItem,
   isThrowThrottled,
+  podiumStamps = [],
+  onAddPodiumStamp,
   onLeaveRoom,
   onRoomOptimisticUpdate,
   onPlayersOptimisticUpdate,
 }) => {
   const isHost = room.host_token === currentPlayer.player_token;
   const { theme } = useThemePalette();
+  const podiumAreaRef = useRef<HTMLDivElement>(null);
 
   const [historyRounds, setHistoryRounds] = useState<Round[]>([]);
   const [historyAnswers, setHistoryAnswers] = useState<Answer[]>([]);
   const [loadingHistory, setLoadingHistory] = useState(true);
+  const [armedStamp, setArmedStamp] = useState<PodiumStampId | null>(null);
+
+  const myStampsUsed = useMemo(
+    () => podiumStamps.filter((s) => s.authorId === currentPlayer.id).length,
+    [podiumStamps, currentPlayer.id]
+  );
+  const stampsRemaining = Math.max(0, MAX_STAMPS_PER_PLAYER - myStampsUsed);
+
+  // Desarma carimbo automaticamente se o jogador esgotar seus 3 carimbos ou armar um arremessável
+  useEffect(() => {
+    if (stampsRemaining <= 0 || armedThrowItem) {
+      setArmedStamp(null);
+    }
+  }, [stampsRemaining, armedThrowItem]);
+
+  const handlePodiumAreaClick = (e: React.MouseEvent<HTMLDivElement>) => {
+    if (!armedStamp || !onAddPodiumStamp || stampsRemaining <= 0) return;
+    const rect = podiumAreaRef.current?.getBoundingClientRect();
+    if (!rect || rect.width <= 0 || rect.height <= 0) return;
+
+    const xPercent = ((e.clientX - rect.left) / rect.width) * 100;
+    const yPercent = ((e.clientY - rect.top) / rect.height) * 100;
+    playPop();
+    onAddPodiumStamp(armedStamp, xPercent, yPercent);
+    if (stampsRemaining - 1 <= 0) {
+      setArmedStamp(null);
+    }
+  };
 
   const [isRematchLoading, setIsRematchLoading] = useState(false);
   const [isLobbyLoading, setIsLobbyLoading] = useState(false);
@@ -278,6 +291,7 @@ export const FinishedView: React.FC<FinishedViewProps> = ({
         roomCode: room.code,
         totalRounds: historyRounds.length || room.current_round,
         theme,
+        stamps: podiumStamps,
       });
 
       const file = new File([blob], 'segue-o-bando-podio.png', { type: 'image/png' });
@@ -365,14 +379,24 @@ export const FinishedView: React.FC<FinishedViewProps> = ({
           </p>
         </motion.div>
 
-        {/* Pódio Visual (Top 3 ou Top 2 se só houver 2 jogadores) */}
+        {/* Pódio Visual Carimbável (Top 3 ou Top 2 se só houver 2 jogadores) */}
         {result.ranking.length >= 2 && (
           <div
+            ref={podiumAreaRef}
+            onClick={handlePodiumAreaClick}
             className={[
-              'grid items-end gap-2 sm:gap-4 max-w-lg mx-auto pt-4',
-              top3 ? 'grid-cols-3' : 'grid-cols-2 max-w-sm',
+              'relative max-w-lg mx-auto rounded-card transition-all',
+              armedStamp
+                ? 'cursor-crosshair p-2.5 border-2 border-dashed border-amber-500/80 bg-surface/40'
+                : 'p-1',
             ].join(' ')}
           >
+            <div
+              className={[
+                'grid items-end gap-2 sm:gap-4 pt-4',
+                top3 ? 'grid-cols-3' : 'grid-cols-2 max-w-sm mx-auto',
+              ].join(' ')}
+            >
             {/* 2º Lugar (à esquerda no Top 3) */}
             {top3 && top2 && (
               <motion.div
@@ -428,7 +452,13 @@ export const FinishedView: React.FC<FinishedViewProps> = ({
                     : '',
                 ].join(' ')}
               >
-                <GoldenCrownSVG className="-mb-1 drop-shadow-sm" />
+                <img
+                  src="/art/badge-crown.webp"
+                  alt=""
+                  aria-hidden="true"
+                  draggable={false}
+                  className="w-10 h-10 object-contain -mb-2 -rotate-6 drop-shadow-[0_3px_4px_rgba(90,74,66,0.22)]"
+                />
                 <BirdAvatar
                   birdId={top1.player.avatar_bird}
                   size="lg"
@@ -525,11 +555,118 @@ export const FinishedView: React.FC<FinishedViewProps> = ({
                 </div>
               </motion.div>
             )}
+            </div>
+
+            {/* Camada de carimbos artesanais em aquarela aplicados pela turma */}
+            <div className="pointer-events-none absolute inset-0 overflow-hidden rounded-card z-20">
+              <AnimatePresence>
+                {podiumStamps.map((stamp) => {
+                  const src = STAMP_SRC_MAP.get(stamp.stampId);
+                  if (!src) return null;
+                  return (
+                    <motion.div
+                      key={stamp.id}
+                      initial={{ scale: 2.1, opacity: 0, rotate: stamp.rotation - 14 }}
+                      animate={{ scale: 1, opacity: 0.94, rotate: stamp.rotation }}
+                      exit={{ opacity: 0, scale: 0.6 }}
+                      transition={{ type: 'spring', stiffness: 460, damping: 18 }}
+                      style={{
+                        left: `${stamp.xPercent}%`,
+                        top: `${stamp.yPercent}%`,
+                      }}
+                      className="absolute -translate-x-1/2 -translate-y-1/2 flex flex-col items-center"
+                    >
+                      <img
+                        src={src}
+                        alt=""
+                        draggable={false}
+                        className="w-11 h-11 sm:w-12 sm:h-12 object-contain drop-shadow-[0_3px_5px_rgba(58,47,42,0.24)]"
+                      />
+                      <span className="-mt-1.5 px-1.5 py-0 rounded-full bg-surface/95 border border-sepia/60 font-hand text-[10px] leading-tight text-ink whitespace-nowrap shadow-hard-xs">
+                        {stamp.authorName}
+                      </span>
+                    </motion.div>
+                  );
+                })}
+              </AnimatePresence>
+            </div>
           </div>
         )}
 
-        {/* Botão de destaque para salvar/compartilhar Foto do Pódio (WhatsApp / Stories) */}
-        <div className="flex justify-center">
+        {/* Estojo artesanal de Carimbos + Botão Salvar Foto do Pódio */}
+        <div className="flex flex-col items-center gap-2.5">
+          {onAddPodiumStamp && (
+            <div className="inline-flex flex-wrap items-center justify-center gap-1.5 px-3 py-1.5 rounded-full bg-surface/95 border-[1.5px] border-sepia/45 shadow-hard-xs">
+              <span className="font-display font-bold text-[11px] text-ink-muted whitespace-nowrap">
+                Carimbar foto:
+              </span>
+
+              <div className="flex items-center gap-1">
+                {PODIUM_STAMPS.map((item) => {
+                  const isArmed = armedStamp === item.id;
+                  return (
+                    <motion.button
+                      key={item.id}
+                      type="button"
+                      whileTap={{ scale: 0.88 }}
+                      disabled={stampsRemaining <= 0}
+                      onClick={() => {
+                        playPop();
+                        if (isArmed) {
+                          setArmedStamp(null);
+                        } else {
+                          onSelectThrowItem(null);
+                          setArmedStamp(item.id);
+                        }
+                      }}
+                      title={
+                        stampsRemaining <= 0
+                          ? 'Você já usou seus 3 carimbos'
+                          : isArmed
+                          ? `Soltar ${item.label}`
+                          : `Carimbar com ${item.label}`
+                      }
+                      aria-pressed={isArmed}
+                      className={[
+                        'inline-flex items-center justify-center w-8 h-8 p-1 rounded-full border-[1.5px] transition-all cursor-pointer touch-manipulation disabled:opacity-40 disabled:cursor-not-allowed',
+                        isArmed
+                          ? 'lobby-pill-selected scale-110'
+                          : 'bg-sand/70 border-sepia/30 hover:border-sepia hover:bg-surface',
+                      ].join(' ')}
+                    >
+                      <img
+                        src={item.src}
+                        alt={item.label}
+                        draggable={false}
+                        className="w-full h-full object-contain"
+                      />
+                    </motion.button>
+                  );
+                })}
+              </div>
+
+              {armedStamp ? (
+                <span className="inline-flex items-center gap-1 pl-1 text-[11px] font-display font-extrabold text-amber-600 whitespace-nowrap">
+                  <span>Toque no pódio!</span>
+                  <button
+                    type="button"
+                    onClick={() => setArmedStamp(null)}
+                    aria-label="Cancelar carimbo"
+                    className="w-4 h-4 rounded-full bg-sand hover:bg-rebel-coral-soft flex items-center justify-center text-ink transition-colors cursor-pointer"
+                  >
+                    <X size={10} strokeWidth={3} />
+                  </button>
+                </span>
+              ) : (
+                <span className="text-[10px] font-display font-bold text-ink-muted tabular-nums whitespace-nowrap">
+                  {stampsRemaining > 0
+                    ? `${stampsRemaining}/${MAX_STAMPS_PER_PLAYER}`
+                    : 'Carimbado!'}
+                </span>
+              )}
+            </div>
+          )}
+
           <TactileButton
             variant={photoSavedFeedback ? 'success' : 'primary'}
             size="md"
@@ -550,7 +687,10 @@ export const FinishedView: React.FC<FinishedViewProps> = ({
             ) : (
               <>
                 <Camera size={16} />
-                <span>Salvar Foto do Pódio</span>
+                <span>
+                  Salvar Foto do Pódio
+                  {podiumStamps.length > 0 ? ` (${podiumStamps.length} carimbos)` : ''}
+                </span>
               </>
             )}
           </TactileButton>
@@ -560,7 +700,13 @@ export const FinishedView: React.FC<FinishedViewProps> = ({
         <section className="space-y-2.5">
           <div className="flex items-center justify-between">
             <h2 className="font-display font-extrabold text-lg text-ink flex items-center gap-2">
-              <Sparkles size={18} className="text-nest" />
+              <img
+                src="/art/icon-special.webp"
+                alt=""
+                aria-hidden="true"
+                draggable={false}
+                className="w-6 h-6 object-contain shrink-0"
+              />
               <span>Prêmios do Bando</span>
             </h2>
             {loadingHistory && (

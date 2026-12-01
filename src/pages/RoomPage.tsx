@@ -195,6 +195,8 @@ export const RoomPage: React.FC = () => {
     floatingBranchStickers,
     sendBranchReaction,
     isBranchReactThrottled,
+    podiumStamps,
+    sendPodiumStamp,
     secretPool,
     submitSecretQuestion,
   } = useRoomReactions({
@@ -755,6 +757,8 @@ export const RoomPage: React.FC = () => {
             onSelectThrowItem={setArmedThrowItem}
             onThrowItem={sendThrow}
             isThrowThrottled={isThrowThrottled}
+            podiumStamps={podiumStamps}
+            onAddPodiumStamp={sendPodiumStamp}
             onLeaveRoom={handleLeaveRoom}
             onRoomOptimisticUpdate={handleRoomOptimisticUpdate}
             onPlayersOptimisticUpdate={setPlayersOptimistic}

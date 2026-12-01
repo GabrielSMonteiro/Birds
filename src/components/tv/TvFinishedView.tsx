@@ -1,5 +1,5 @@
 import React, { useEffect } from 'react';
-import { motion } from 'framer-motion';
+import { motion, AnimatePresence } from 'framer-motion';
 import confetti from 'canvas-confetti';
 import {
   Crown,
@@ -13,6 +13,10 @@ import {
 import { TactileCard } from '../ui/TactileCard';
 import { BirdAvatar } from '../birds/BirdAvatar';
 import { playVictoryFanfare } from '../../utils/sound';
+import {
+  PODIUM_STAMPS,
+  type PodiumStampPayload,
+} from '../../hooks/useRoomReactions';
 import type { AwardIconName, MatchAwardsResult } from '../../utils/awards';
 import type { Room } from '../../types/game';
 
@@ -20,7 +24,10 @@ interface TvFinishedViewProps {
   room: Room;
   result: MatchAwardsResult;
   totalRounds: number;
+  podiumStamps?: PodiumStampPayload[];
 }
+
+const STAMP_SRC_MAP = new Map(PODIUM_STAMPS.map((s) => [s.id, s.src]));
 
 const CONFETTI_COLORS = ['#2E8B57', '#EAB308', '#E05A47', '#4A8FE7', '#F3B7C9'];
 
@@ -42,6 +49,7 @@ export const TvFinishedView: React.FC<TvFinishedViewProps> = ({
   room,
   result,
   totalRounds,
+  podiumStamps = [],
 }) => {
   useEffect(() => {
     playVictoryFanfare();
@@ -98,14 +106,15 @@ export const TvFinishedView: React.FC<TvFinishedViewProps> = ({
           </h1>
         </div>
 
-        {/* Pódio Top 3 / Top 2 */}
+        {/* Pódio Top 3 / Top 2 com camada de carimbos artesanais em tempo real */}
         {result.ranking.length >= 2 && (
-          <div
-            className={[
-              'grid items-end gap-5 w-full pt-4',
-              top3 ? 'grid-cols-3 max-w-3xl' : 'grid-cols-2 max-w-xl',
-            ].join(' ')}
-          >
+          <div className={['relative w-full', top3 ? 'max-w-3xl' : 'max-w-xl'].join(' ')}>
+            <div
+              className={[
+                'grid items-end gap-5 w-full pt-4',
+                top3 ? 'grid-cols-3' : 'grid-cols-2',
+              ].join(' ')}
+            >
             {/* 2º Lugar (esquerda no Top 3) */}
             {top3 && top2 && (
               <motion.div
@@ -224,6 +233,41 @@ export const TvFinishedView: React.FC<TvFinishedViewProps> = ({
                 </div>
               </motion.div>
             )}
+            </div>
+
+            {/* Carimbos em aquarela aparecendo ao vivo na TV */}
+            <div className="pointer-events-none absolute inset-0 overflow-hidden z-20">
+              <AnimatePresence>
+                {podiumStamps.map((stamp) => {
+                  const src = STAMP_SRC_MAP.get(stamp.stampId);
+                  if (!src) return null;
+                  return (
+                    <motion.div
+                      key={stamp.id}
+                      initial={{ scale: 2.2, opacity: 0, rotate: stamp.rotation - 14 }}
+                      animate={{ scale: 1, opacity: 0.94, rotate: stamp.rotation }}
+                      exit={{ opacity: 0, scale: 0.6 }}
+                      transition={{ type: 'spring', stiffness: 460, damping: 18 }}
+                      style={{
+                        left: `${stamp.xPercent}%`,
+                        top: `${stamp.yPercent}%`,
+                      }}
+                      className="absolute -translate-x-1/2 -translate-y-1/2 flex flex-col items-center"
+                    >
+                      <img
+                        src={src}
+                        alt=""
+                        draggable={false}
+                        className="w-16 h-16 object-contain drop-shadow-[0_4px_6px_rgba(58,47,42,0.26)]"
+                      />
+                      <span className="-mt-1.5 px-2 py-0.5 rounded-full bg-surface/95 border border-sepia/60 font-hand text-xs leading-tight text-ink whitespace-nowrap shadow-hard-xs">
+                        {stamp.authorName}
+                      </span>
+                    </motion.div>
+                  );
+                })}
+              </AnimatePresence>
+            </div>
           </div>
         )}
       </div>

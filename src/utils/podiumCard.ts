@@ -1,5 +1,9 @@
 import type { ThemePalette } from '../hooks/useThemePalette';
 import type { MatchAwardsResult } from './awards';
+import {
+  PODIUM_STAMPS,
+  type PodiumStampPayload,
+} from '../hooks/useRoomReactions';
 import type { Player } from '../types/game';
 
 interface GeneratePodiumImageParams {
@@ -8,6 +12,7 @@ interface GeneratePodiumImageParams {
   roomCode: string;
   totalRounds: number;
   theme: ThemePalette;
+  stamps?: PodiumStampPayload[];
 }
 
 interface CanvasPalette {
@@ -236,6 +241,7 @@ export async function generatePodiumImageBlob({
   roomCode,
   totalRounds,
   theme,
+  stamps = [],
 }: GeneratePodiumImageParams): Promise<Blob> {
   if (typeof document !== 'undefined' && document.fonts?.ready) {
     await Promise.race([
@@ -248,6 +254,11 @@ export async function generatePodiumImageBlob({
 
   // Coleta todas as URLs de arte necessárias
   const neededSrcs = new Set<string>(['/art/twig.webp', '/art/badge-crown.webp']);
+  const stampSrcById = new Map(PODIUM_STAMPS.map((s) => [s.id, s.src]));
+  stamps.forEach((st) => {
+    const src = stampSrcById.get(st.stampId);
+    if (src) neededSrcs.add(src);
+  });
   players.forEach((p) => neededSrcs.add(`/art/${p.avatar_bird}.webp`));
   awards.ranking.slice(0, 3).forEach((r) => neededSrcs.add(`/art/${r.player.avatar_bird}.webp`));
   awards.awards.forEach((a) =>
@@ -520,6 +531,53 @@ export async function generatePodiumImageBlob({
       accentColor: top1.player.color,
       stepFill: palette.gold,
       isFirst: true,
+    });
+  }
+
+  // 3.5 Carimbos colaborativos em aquarela deixados pela turma no pódio
+  if (stamps.length > 0) {
+    const areaX = 70;
+    const areaY = 235;
+    const areaW = WIDTH - 140;
+    const areaH = 385;
+
+    stamps.forEach((st) => {
+      const src = stampSrcById.get(st.stampId);
+      const stampImg = src ? imgMap.get(src) : null;
+      if (!stampImg) return;
+
+      const cx = areaX + (st.xPercent / 100) * areaW;
+      const cy = areaY + (st.yPercent / 100) * areaH;
+      const drawSize = 84;
+
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.rotate((st.rotation * Math.PI) / 180);
+      ctx.globalAlpha = 0.93;
+      ctx.shadowColor = 'rgba(58, 47, 42, 0.22)';
+      ctx.shadowBlur = 6;
+      ctx.shadowOffsetY = 3;
+      ctx.drawImage(stampImg, -drawSize / 2, -drawSize / 2, drawSize, drawSize);
+
+      // Assinatura manuscrita pequenininha abaixo do carimbo
+      if (st.authorName) {
+        ctx.shadowColor = 'transparent';
+        ctx.font = '700 18px "Patrick Hand", cursive';
+        const shortAuthor = fitText(ctx, st.authorName, 110);
+        const tw = ctx.measureText(shortAuthor).width + 14;
+        drawRoundedRect(ctx, -tw / 2, drawSize / 2 - 8, tw, 22, 11);
+        ctx.fillStyle = palette.surface;
+        ctx.fill();
+        ctx.lineWidth = 1.5;
+        ctx.strokeStyle = palette.border;
+        ctx.stroke();
+
+        ctx.fillStyle = palette.ink;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(shortAuthor, 0, drawSize / 2 + 3);
+      }
+      ctx.restore();
     });
   }
 
