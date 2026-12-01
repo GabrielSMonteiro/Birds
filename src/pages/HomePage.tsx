@@ -9,7 +9,6 @@ import {
   Wind,
   AlertCircle,
   Loader2,
-  Layers,
   Tv,
 } from 'lucide-react';
 import { TactileButton } from '../components/ui/TactileButton';
@@ -19,6 +18,7 @@ import { HowToPlayButton } from '../components/ui/HowToPlayModal';
 import { ThemeToggle } from '../components/ui/ThemeToggle';
 import { CustomDeckModal } from '../components/ui/CustomDeckModal';
 import { BIRD_LIST, type BirdId } from '../components/birds/BirdAvatar';
+import { STANDARD_QUESTIONS } from '../data/questions';
 import { supabase, isSupabaseConfigured, supabaseConfigError } from '../lib/supabase';
 import {
   getCustomQuestions,
@@ -266,7 +266,13 @@ export const HomePage: React.FC = () => {
           onClick={() => setIsDeckModalOpen(true)}
           className="inline-flex items-center gap-1.5 h-9 px-2.5 sm:px-3 rounded-btn bg-surface hover:bg-sand border-[1.5px] border-sepia shadow-hard-xs active:translate-y-[2px] active:shadow-none font-display font-bold text-xs text-ink transition-all cursor-pointer touch-manipulation"
         >
-          <Layers size={14} className="text-nest shrink-0" />
+          <img
+            src="/art/icon-deck.webp"
+            alt=""
+            aria-hidden="true"
+            draggable={false}
+            className="w-4 h-4 object-contain shrink-0"
+          />
           <span>Meus Cards ({customCount})</span>
         </button>
 
@@ -409,7 +415,7 @@ export const HomePage: React.FC = () => {
                   <div className="grid grid-cols-3 gap-1 p-0.5 bg-sand rounded-btn border border-sepia/25">
                     {(
                       [
-                        { id: 'default' as DeckMode, label: 'Padrão (200)' },
+                        { id: 'default' as DeckMode, label: `Padrão (${STANDARD_QUESTIONS.length})` },
                         { id: 'custom' as DeckMode, label: `Meus (${customCount})` },
                         { id: 'mixed' as DeckMode, label: 'Misturado' },
                       ] as const

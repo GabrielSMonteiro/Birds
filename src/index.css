@@ -34,6 +34,9 @@
     --nest-soft-rgb: 254 245 195;
     --sky-blue: #4A8FE7;
     --sky-blue-rgb: 74 143 231;
+    --lobby-sel-bg: #EAB308;
+    --lobby-sel-ink: #2A2118;
+    --lobby-sel-border: #5A4A42;
   }
 
   :root[data-theme='pink'] {
@@ -81,6 +84,9 @@
     --nest-soft-rgb: 61 52 34;
     --sky-blue: #74B1FA;
     --sky-blue-rgb: 116 177 250;
+    --lobby-sel-bg: #F2C14E;
+    --lobby-sel-ink: #2A2118;
+    --lobby-sel-border: #F7D774;
   }
 
   html {
@@ -165,6 +171,36 @@
 
 :root[data-theme='night'] .text-amber-600 {
   color: #FACC15 !important;
+}
+
+/* =========================================================
+   CONTROLES UNIFICADOS DO LOBBY (OURO MEL COESO NOS 4 TEMAS)
+   ========================================================= */
+.lobby-pill-selected {
+  background-color: var(--lobby-sel-bg);
+  color: var(--lobby-sel-ink);
+  border-color: var(--lobby-sel-border);
+  box-shadow: 0 2px 0 var(--theme-shadow);
+}
+
+.lobby-pill-selected .lobby-pill-sub {
+  color: var(--lobby-sel-ink);
+  opacity: 0.78;
+}
+
+.lobby-pill-idle {
+  background-color: rgb(var(--theme-soft-rgb) / 0.55);
+  color: var(--ink-primary);
+  border-color: rgb(var(--ink-border-rgb) / 0.42);
+}
+
+.lobby-pill-idle:not(:disabled):hover {
+  background-color: rgb(var(--theme-soft-rgb) / 0.92);
+  border-color: var(--ink-border);
+}
+
+.lobby-pill-idle .lobby-pill-sub {
+  color: var(--ink-muted);
 }
 
 /* Estrelinhas suaves no tema Noite Estrelada */

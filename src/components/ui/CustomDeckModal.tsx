@@ -9,7 +9,6 @@ import {
   Check,
   Download,
   Upload,
-  Layers,
   ListPlus,
   AlertCircle,
 } from 'lucide-react';
@@ -195,8 +194,14 @@ export const CustomDeckModal: React.FC<CustomDeckModalProps> = ({ isOpen, onClos
               {/* Cabeçalho */}
               <div className="flex items-start justify-between gap-2 shrink-0">
                 <div className="flex items-center gap-2.5">
-                  <div className="w-9 h-9 rounded-btn bg-nest/30 border border-sepia flex items-center justify-center shrink-0">
-                    <Layers size={18} className="text-ink" />
+                  <div className="w-10 h-10 rounded-btn bg-sand border border-sepia/45 flex items-center justify-center shrink-0 p-1">
+                    <img
+                      src="/art/icon-deck.webp"
+                      alt=""
+                      aria-hidden="true"
+                      draggable={false}
+                      className="w-full h-full object-contain"
+                    />
                   </div>
                   <div>
                     <h3 className="font-display font-extrabold text-lg text-ink leading-tight">
@@ -335,7 +340,13 @@ export const CustomDeckModal: React.FC<CustomDeckModalProps> = ({ isOpen, onClos
               <div className="flex-1 min-h-[140px] max-h-[260px] overflow-y-auto space-y-1.5 pr-1">
                 {questions.length === 0 ? (
                   <div className="h-full min-h-[130px] rounded-btn border border-dashed border-sepia/35 bg-sand/50 flex flex-col items-center justify-center text-center p-4 gap-1">
-                    <Layers size={22} className="text-ink-muted/60" />
+                    <img
+                      src="/art/icon-deck.webp"
+                      alt=""
+                      aria-hidden="true"
+                      draggable={false}
+                      className="w-8 h-8 object-contain opacity-80"
+                    />
                     <p className="font-display font-bold text-sm text-ink">
                       Nenhum card pessoal ainda
                     </p>

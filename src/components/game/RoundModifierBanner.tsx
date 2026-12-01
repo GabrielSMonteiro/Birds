@@ -1,6 +1,6 @@
 import React from 'react';
 import { motion } from 'framer-motion';
-import { Sparkles, Wind, Zap, Wand2, EyeOff } from 'lucide-react';
+import { Wind, Zap, EyeOff } from 'lucide-react';
 import type { RoundModifier } from '../../types/game';
 
 interface RoundModifierBannerProps {
@@ -51,7 +51,15 @@ export const RoundModifierBanner: React.FC<RoundModifierBannerProps> = ({
   const renderIcon = () => {
     const size = compact ? 14 : 16;
     if (modifier === 'golden_nest') {
-      return <Sparkles size={size} className={`${meta.iconColor} shrink-0`} strokeWidth={2.5} />;
+      return (
+        <img
+          src="/art/icon-special.webp"
+          alt=""
+          aria-hidden="true"
+          draggable={false}
+          className={compact ? 'w-4 h-4 object-contain shrink-0' : 'w-5 h-5 object-contain shrink-0'}
+        />
+      );
     }
     if (modifier === 'fast_wind') {
       return <Wind size={size} className={`${meta.iconColor} shrink-0`} strokeWidth={2.5} />;
@@ -103,7 +111,13 @@ export const SecretAuthorBadge: React.FC<SecretAuthorBadgeProps> = ({
       ].join(' ')}
     >
       {revealed ? (
-        <Wand2 size={13} className="text-amber-600 shrink-0" />
+        <img
+          src="/art/icon-hat.webp"
+          alt=""
+          aria-hidden="true"
+          draggable={false}
+          className="w-4 h-4 object-contain shrink-0"
+        />
       ) : (
         <EyeOff size={13} className="text-sky shrink-0" />
       )}

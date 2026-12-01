@@ -1,7 +1,7 @@
 import React from 'react';
 import { motion } from 'framer-motion';
 import { QRCodeSVG } from 'qrcode.react';
-import { Users, Clock, Zap, Wand2, Feather } from 'lucide-react';
+import { Users, Clock, Feather } from 'lucide-react';
 import { TactileCard } from '../ui/TactileCard';
 import { BirdAvatar } from '../birds/BirdAvatar';
 import type { SecretPoolState } from '../../hooks/useRoomReactions';
@@ -97,7 +97,13 @@ export const TvLobbyView: React.FC<TvLobbyViewProps> = ({
 
             {specialEnabled && (
               <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-nest-soft border border-sepia/40">
-                <Zap size={13} className="text-amber-600" />
+                <img
+                  src="/art/icon-special.webp"
+                  alt=""
+                  aria-hidden="true"
+                  draggable={false}
+                  className="w-4 h-4 object-contain shrink-0"
+                />
                 <span>Rodadas Especiais</span>
               </span>
             )}
@@ -105,7 +111,13 @@ export const TvLobbyView: React.FC<TvLobbyViewProps> = ({
 
           {secretPool.count > 0 && (
             <div className="w-full inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-btn bg-nest-soft border border-sepia/40 text-xs font-display font-extrabold text-ink">
-              <Wand2 size={14} className="text-amber-600 shrink-0" />
+              <img
+                src="/art/icon-hat.webp"
+                alt=""
+                aria-hidden="true"
+                draggable={false}
+                className="w-5 h-5 object-contain shrink-0"
+              />
               <span>
                 {secretPool.count}{' '}
                 {secretPool.count === 1

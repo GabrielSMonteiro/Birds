@@ -4,19 +4,16 @@ import {
   Copy,
   Check,
   Users,
-  Lock,
   Play,
   Clock,
   Feather,
-  Sparkles,
   AlertCircle,
   X,
   Loader2,
-  Layers,
-  Wand2,
   Send,
-  Zap,
   Tv,
+  ChevronDown,
+  ChevronUp,
 } from 'lucide-react';
 import { TactileButton } from '../ui/TactileButton';
 import { TactileCard } from '../ui/TactileCard';
@@ -44,6 +41,7 @@ import {
   PACK_COUNTS,
   QUESTION_PACKS,
   setActiveQuestionPacks,
+  STANDARD_QUESTIONS,
   type QuestionPackId,
 } from '../../data/questions';
 import {
@@ -70,6 +68,8 @@ interface LobbyViewProps {
   setRoomOptimistic: React.Dispatch<React.SetStateAction<Room | null>>;
   setPlayersOptimistic: React.Dispatch<React.SetStateAction<Player[]>>;
 }
+
+type NotebookTab = 'rules' | 'hat';
 
 const POOL_OPTIONS = [30, 50, 72] as const;
 const ROUNDS_OPTIONS = [8, 10, 15] as const;
@@ -99,6 +99,10 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
   const [updatingBird, setUpdatingBird] = useState(false);
   const [isStarting, setIsStarting] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
+
+  // Estado visual do Caderno da Sala
+  const [notebookTab, setNotebookTab] = useState<NotebookTab>('rules');
+  const [packsExpanded, setPacksExpanded] = useState(false);
 
   const [customCount, setCustomCount] = useState<number>(() => getCustomQuestions().length);
   const [deckMode, setDeckMode] = useState<DeckMode>(() => getRoomDeckMode(room.code));
@@ -133,6 +137,7 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
   const handleSelectDeckMode = (mode: DeckMode) => {
     setDeckMode(mode);
     setRoomDeckMode(room.code, mode);
+    playPop();
   };
 
   const handleTogglePack = (packId: QuestionPackId) => {
@@ -312,38 +317,125 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
 
   const emptySlotsCount = Math.max(0, maxPlayers - players.length);
 
+  const renderSecretHatContent = () => (
+    <div className="space-y-3">
+      <div className="flex items-center justify-between gap-2">
+        <div className="flex items-center gap-2 min-w-0">
+          <img
+            src="/art/icon-hat.webp"
+            alt=""
+            aria-hidden="true"
+            draggable={false}
+            className="w-7 h-7 object-contain shrink-0"
+          />
+          <div className="min-w-0">
+            <h3 className="font-display font-extrabold text-sm sm:text-base text-ink leading-tight">
+              Cartola Secreta
+            </h3>
+            <p className="text-[11px] font-sans text-ink-muted leading-tight">
+              Autor revelado só no julgamento
+            </p>
+          </div>
+        </div>
+
+        <span className="px-2.5 py-0.5 rounded-full bg-sand border border-sepia/40 text-[11px] font-display font-bold text-ink tabular-nums shrink-0">
+          {secretPool.count === 0
+            ? 'Vazia'
+            : `${secretPool.count} ${secretPool.count === 1 ? 'pergunta' : 'perguntas'}`}
+        </span>
+      </div>
+
+      <p className="text-xs font-sans text-ink-muted leading-snug">
+        Coloque até {MAX_SECRET_QUESTIONS_PER_PLAYER} perguntas anônimas para surpreender a turma durante o voo.
+      </p>
+
+      {secretRemaining > 0 ? (
+        <form onSubmit={handleSecretSubmit} className="space-y-2">
+          <input
+            type="text"
+            value={secretInput}
+            maxLength={MAX_SECRET_QUESTION_LENGTH}
+            onChange={(e) => {
+              setSecretInput(e.target.value);
+              if (secretFeedback) setSecretFeedback(null);
+            }}
+            placeholder="Ex.: Quem do bando sobreviveria menos numa ilha?"
+            className="w-full h-10 px-3 font-sans text-sm text-ink bg-sand border-[1.5px] border-sepia rounded-btn outline-none placeholder:text-ink-muted/70 focus:ring-2 focus:ring-nest"
+          />
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-[11px] font-sans text-ink-muted tabular-nums">
+              {secretInput.trim().length}/{MAX_SECRET_QUESTION_LENGTH}
+            </span>
+            <TactileButton
+              type="submit"
+              variant="primary"
+              size="sm"
+              disabled={secretInput.trim().length < 5 || isSubmittingSecret}
+              className="h-9 px-4 py-0 shrink-0"
+            >
+              <Send size={13} />
+              <span>
+                Enviar ({mySecretSentCount}/{MAX_SECRET_QUESTIONS_PER_PLAYER})
+              </span>
+            </TactileButton>
+          </div>
+        </form>
+      ) : (
+        <div className="flex items-center gap-2 px-3 py-2 rounded-btn bg-flow-green-soft border border-flow-green text-xs font-display font-bold text-flow-green">
+          <Check size={14} strokeWidth={3} className="shrink-0" />
+          <span>
+            Você já colocou suas {MAX_SECRET_QUESTIONS_PER_PLAYER} perguntas na cartola!
+          </span>
+        </div>
+      )}
+
+      {secretFeedback && (
+        <div
+          className={[
+            'text-xs font-sans font-semibold px-3 py-1.5 rounded-btn border',
+            secretFeedback.type === 'ok'
+              ? 'bg-flow-green-soft border-flow-green text-flow-green'
+              : 'bg-rebel-coral-soft border-rebel-coral text-ink',
+          ].join(' ')}
+        >
+          {secretFeedback.msg}
+        </div>
+      )}
+    </div>
+  );
+
   return (
     <div className="min-h-[100dvh] bg-paper flex flex-col">
-      {/* Cabeçalho da Sala */}
+      {/* Cabeçalho compacto da Sala */}
       <header className="w-full bg-surface border-b-2 border-ink shadow-hard-xs sticky top-0 z-30">
-        <div className="max-w-4xl mx-auto px-3 sm:px-4 py-2.5 flex items-center justify-between gap-2">
-          {/* Identidade + Código grande da sala */}
-          <div className="flex items-center gap-2 sm:gap-3 min-w-0">
-            <div className="w-9 h-9 rounded-btn bg-nest border-2 border-ink shadow-hard-xs flex items-center justify-center shrink-0">
-              <Feather size={18} className="text-ink" strokeWidth={2.5} />
+        <div className="max-w-6xl mx-auto px-3 sm:px-5 py-2 flex items-center justify-between gap-2">
+          {/* Identidade + Código da sala */}
+          <div className="flex items-center gap-2 sm:gap-2.5 min-w-0">
+            <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-btn bg-nest border-2 border-ink shadow-hard-xs flex items-center justify-center shrink-0">
+              <Feather size={17} className="text-ink" strokeWidth={2.5} />
             </div>
             <div className="min-w-0">
               <span className="block text-[10px] font-display font-bold uppercase tracking-wider text-ink-muted leading-none">
                 Código da Sala
               </span>
-              <span className="font-display font-extrabold text-xl sm:text-2xl tracking-[0.18em] text-ink leading-tight block">
+              <span className="font-display font-extrabold text-xl sm:text-2xl tracking-[0.16em] text-ink leading-tight block">
                 {room.code}
               </span>
             </div>
           </div>
 
-          {/* Copiar Link + Som + Sair */}
+          {/* Ações rápidas do topo */}
           <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
             <TactileButton
               variant={copiedLink ? 'success' : 'primary'}
               size="sm"
               onClick={handleCopyLink}
-              className="px-3 py-2 text-xs sm:text-sm"
+              className="px-2.5 sm:px-3 py-2 text-xs sm:text-sm"
             >
               {copiedLink ? (
                 <>
                   <Check size={14} strokeWidth={3} />
-                  <span>Link copiado</span>
+                  <span>Copiado</span>
                 </>
               ) : (
                 <>
@@ -376,580 +468,603 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
         </div>
       </header>
 
-      {/* Conteúdo Principal do Lobby */}
-      <main className="flex-1 w-full max-w-4xl mx-auto px-3 sm:px-4 py-5 space-y-5">
+      {/* Mesa Principal do Lobby (2 colunas no desktop sem rolagem) */}
+      <main className="flex-1 w-full max-w-6xl mx-auto px-3 sm:px-5 py-3 sm:py-4 flex flex-col justify-center">
         {actionError && (
-          <div className="flex items-center gap-2 p-3 bg-rebel-coral-soft border-2 border-rebel-coral rounded-btn text-xs font-sans font-semibold text-ink">
+          <div className="mb-3 flex items-center gap-2 p-2.5 bg-rebel-coral-soft border-2 border-rebel-coral rounded-btn text-xs font-sans font-semibold text-ink">
             <AlertCircle size={15} className="text-rebel-coral shrink-0" />
             <span>{actionError}</span>
           </div>
         )}
 
-        {/* Grade dos 12 Assentos do Bando */}
-        <TactileCard className="p-4 sm:p-5 space-y-4" size="md">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-2">
-              <Users size={18} className="text-ink" />
-              <h2 className="font-display font-extrabold text-lg text-ink leading-none">
-                Assentos do Bando
-              </h2>
-            </div>
-
-            <div className="flex items-center gap-2">
-              <span className="text-[11px] font-sans text-ink-muted hidden sm:inline">
-                Clique no seu avatar para trocar de pássaro
-              </span>
-              <span className="px-2.5 py-1 bg-sand border-2 border-ink rounded-full text-xs font-display font-bold text-ink tabular-nums">
-                {players.length} / {maxPlayers} no bando
-              </span>
-            </div>
-          </div>
-
-          <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-6 gap-2 sm:gap-2.5">
-            {players.map((p) => {
-              const isMe = p.id === currentPlayer.id;
-              const isPlayerHost = p.player_token === room.host_token;
-              const isPlayerOnline = isMe || onlineTokens.has(p.player_token);
-              const canThrowAtPlayer = Boolean(armedThrowItem && !isMe);
-
-              return (
-                <PlayerSeat
-                  key={p.id}
-                  player={{
-                    id: p.id,
-                    name: p.name,
-                    birdId: p.avatar_bird,
-                    birdCount: p.birds_count,
-                    isHost: isPlayerHost,
-                    isConnected: p.is_connected,
-                  }}
-                  compact
-                  isCurrentPlayer={isMe}
-                  isOnline={isPlayerOnline}
-                  isThrowTargetable={canThrowAtPlayer}
-                  onThrowTargetClick={
-                    canThrowAtPlayer && armedThrowItem
-                      ? () => onThrowItem(p.id, armedThrowItem)
-                      : undefined
-                  }
-                  onAvatarClick={isMe ? () => {
-                    setBirdModalError(null);
-                    setShowBirdModal(true);
-                  } : undefined}
-                  onKick={isHost && !isMe ? () => handleKickPlayer(p) : undefined}
-                />
-              );
-            })}
-
-            {/* Slots vazios estilizados completando os 12 assentos */}
-            {Array.from({ length: emptySlotsCount }).map((_, idx) => (
-              <div
-                key={`empty-slot-${idx}`}
-                className="min-h-[82px] sm:min-h-[88px] rounded-btn border-2 border-dashed border-ink/25 bg-sand/60 flex flex-col items-center justify-center p-2 text-center select-none"
-              >
-                <div className="w-7 h-7 rounded-full border-2 border-dashed border-ink/20 flex items-center justify-center text-[10px] font-display font-bold text-ink-muted/60">
-                  {players.length + idx + 1}
-                </div>
-                <span className="text-[9px] font-sans font-semibold text-ink-muted/70 mt-1">
-                  Livre
-                </span>
-              </div>
-            ))}
-          </div>
-
-          <div className="pt-2 border-t border-ink/15 flex flex-wrap items-center justify-between gap-2">
-            <BirdCallButton
-              birdId={currentPlayer.avatar_bird}
-              onCall={onSendBirdCall}
-              disabled={isBirdCallThrottled}
-              showPrefix
-            />
-
-            <ThrowablePicker
-              armedItem={armedThrowItem}
-              onSelectItem={onSelectThrowItem}
-              isThrottled={isThrowThrottled}
-              compact
-            />
-          </div>
-
-          <p className="sm:hidden text-[11px] font-sans text-ink-muted text-center">
-            Toque no seu pássaro para trocar de avatar no lobby.
-          </p>
-        </TactileCard>
-
-        {/* Cartola Secreta do Bando (qualquer jogador envia até 2 perguntas anônimas) */}
-        <TactileCard className="p-4 sm:p-5 space-y-3" size="md">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-2">
-              <Wand2 size={18} className="text-sky shrink-0" />
-              <h2 className="font-display font-extrabold text-base sm:text-lg text-ink leading-none">
-                Cartola Secreta do Bando
-              </h2>
-            </div>
-
-            <span className="px-2.5 py-0.5 rounded-full bg-nest-soft border border-sepia/40 text-xs font-display font-bold text-ink tabular-nums">
-              {secretPool.count === 0
-                ? 'Cartola vazia'
-                : `${secretPool.count} ${
-                    secretPool.count === 1 ? 'pergunta secreta' : 'perguntas secretas'
-                  } na cartola`}
-            </span>
-          </div>
-
-          <p className="text-xs font-sans text-ink-muted leading-snug">
-            Envie até {MAX_SECRET_QUESTIONS_PER_PLAYER} perguntas anônimas para surpreender a turma durante a partida. O autor só é revelado na Mesa de Julgamento!
-          </p>
-
-          {secretRemaining > 0 ? (
-            <form onSubmit={handleSecretSubmit} className="flex flex-col sm:flex-row gap-2">
-              <input
-                type="text"
-                value={secretInput}
-                maxLength={MAX_SECRET_QUESTION_LENGTH}
-                onChange={(e) => {
-                  setSecretInput(e.target.value);
-                  if (secretFeedback) setSecretFeedback(null);
-                }}
-                placeholder="Ex.: Quem do bando sobreviveria menos numa ilha?"
-                className="flex-1 min-w-0 h-10 px-3 font-sans text-sm text-ink bg-sand border-[1.5px] border-sepia rounded-btn outline-none placeholder:text-ink-muted/70 focus:ring-2 focus:ring-nest"
-              />
-              <TactileButton
-                type="submit"
-                variant="primary"
-                size="sm"
-                disabled={secretInput.trim().length < 5 || isSubmittingSecret}
-                className="h-10 px-4 py-0 shrink-0"
-              >
-                <Send size={13} />
-                <span>
-                  Enviar ({mySecretSentCount}/{MAX_SECRET_QUESTIONS_PER_PLAYER})
-                </span>
-              </TactileButton>
-            </form>
-          ) : (
-            <div className="flex items-center gap-2 px-3 py-2 rounded-btn bg-flow-green-soft border border-flow-green text-xs font-display font-bold text-flow-green">
-              <Check size={14} strokeWidth={3} />
-              <span>
-                Você já colocou suas {MAX_SECRET_QUESTIONS_PER_PLAYER} perguntas secretas na cartola!
-              </span>
-            </div>
-          )}
-
-          {secretFeedback && (
-            <div
-              className={[
-                'text-xs font-sans font-semibold px-3 py-1.5 rounded-btn border',
-                secretFeedback.type === 'ok'
-                  ? 'bg-flow-green-soft border-flow-green text-flow-green'
-                  : 'bg-rebel-coral-soft border-rebel-coral text-ink',
-              ].join(' ')}
-            >
-              {secretFeedback.msg}
-            </div>
-          )}
-        </TactileCard>
-
-        {/* Painel de Regras da Partida */}
-        <TactileCard className="p-4 sm:p-5 space-y-4" size="md">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-2">
-              <Sparkles size={18} className="text-nest" />
-              <h2 className="font-display font-extrabold text-lg text-ink leading-none">
-                Regras da Partida
-              </h2>
-            </div>
-
-            {!isHost && (
-              <span className="inline-flex items-center gap-1 px-2.5 py-1 bg-sand border border-ink rounded-full text-[11px] font-display font-bold text-ink-muted">
-                <Lock size={11} />
-                Somente o líder edita
-              </span>
-            )}
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            {/* Modo de Jogo */}
-            <div className="space-y-2.5">
-              <span className="block text-xs font-display font-bold uppercase tracking-wide text-ink-muted">
-                Modo de Jogo
-              </span>
-
-              <div className="grid grid-cols-2 gap-2">
-                {(
-                  [
-                    { id: 'POOL' as GameMode, label: 'Bando de Pássaros', sub: 'Clássico' },
-                    { id: 'ROUNDS' as GameMode, label: 'Rodadas Fixas', sub: 'Rápido' },
-                  ] as const
-                ).map((m) => {
-                  const active = room.mode === m.id;
-                  return (
-                    <button
-                      key={m.id}
-                      type="button"
-                      disabled={!isHost}
-                      onClick={() => handleUpdateRoom({ mode: m.id })}
-                      className={[
-                        'p-2.5 rounded-btn border-2 text-left transition-all',
-                        active
-                          ? 'bg-nest/25 border-ink shadow-hard-xs'
-                          : 'bg-sand/50 border-ink/30 text-ink-muted',
-                        isHost
-                          ? 'cursor-pointer hover:border-ink active:translate-y-[2px]'
-                          : 'cursor-default opacity-90',
-                      ].join(' ')}
-                    >
-                      <span className="font-display font-bold text-xs text-ink block leading-tight">
-                        {m.label}
-                      </span>
-                      <span className="font-sans text-[10px] text-ink-muted font-semibold">
-                        {m.sub}
-                      </span>
-                    </button>
-                  );
-                })}
-              </div>
-
-              {/* Opções do Modo Selecionado */}
-              {room.mode === 'POOL' ? (
-                <div className="space-y-2 pt-1">
-                  <div className="flex flex-wrap items-center justify-between gap-1.5">
-                    <span className="text-[11px] font-sans font-semibold text-ink-muted">
-                      Estoque no Ninho: <strong className="text-ink">{room.birds_pool} pássaros</strong>
-                    </span>
-                    {isHost ? (
-                      <button
-                        type="button"
-                        onClick={() => handleUpdateRoom({ birds_pool: recommendedPool })}
-                        className="text-[11px] font-display font-bold text-sky hover:underline cursor-pointer"
-                      >
-                        Usar sugestão ({recommendedPool})
-                      </button>
-                    ) : (
-                      <span className="text-[11px] font-sans text-ink-muted">
-                        Sugestão p/ {players.length}: {recommendedPool}
-                      </span>
-                    )}
-                  </div>
-
-                  <div className="grid grid-cols-3 gap-2">
-                    {POOL_OPTIONS.map((count) => {
-                      const selected = room.birds_pool === count;
-                      return (
-                        <button
-                          key={count}
-                          type="button"
-                          disabled={!isHost}
-                          onClick={() => handleUpdateRoom({ birds_pool: count })}
-                          className={[
-                            'py-2 rounded-btn border-2 font-display font-bold text-xs transition-all',
-                            selected
-                              ? 'bg-nest text-ink border-ink shadow-hard-xs'
-                              : 'bg-surface text-ink border-ink/30',
-                            isHost
-                              ? 'cursor-pointer hover:border-ink active:translate-y-[2px]'
-                              : 'cursor-default',
-                          ].join(' ')}
-                        >
-                          {count} pássaros
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-              ) : (
-                <div className="space-y-2 pt-1">
-                  <span className="block text-[11px] font-sans font-semibold text-ink-muted">
-                    Quantidade de rodadas: <strong className="text-ink">{room.total_rounds}</strong>
-                  </span>
-                  <div className="grid grid-cols-3 gap-2">
-                    {ROUNDS_OPTIONS.map((rounds) => {
-                      const selected = room.total_rounds === rounds;
-                      return (
-                        <button
-                          key={rounds}
-                          type="button"
-                          disabled={!isHost}
-                          onClick={() => handleUpdateRoom({ total_rounds: rounds })}
-                          className={[
-                            'py-2 rounded-btn border-2 font-display font-bold text-xs transition-all',
-                            selected
-                              ? 'bg-nest text-ink border-ink shadow-hard-xs'
-                              : 'bg-surface text-ink border-ink/30',
-                            isHost
-                              ? 'cursor-pointer hover:border-ink active:translate-y-[2px]'
-                              : 'cursor-default',
-                          ].join(' ')}
-                        >
-                          {rounds} rodadas
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-              )}
-            </div>
-
-            {/* Tempo por Pergunta */}
-            <div className="space-y-2.5">
-              <span className="flex items-center gap-1.5 text-xs font-display font-bold uppercase tracking-wide text-ink-muted">
-                <Clock size={13} />
-                Tempo por Pergunta
-              </span>
-
-              <div className="grid grid-cols-3 gap-2">
-                {TIMER_OPTIONS.map((seconds) => {
-                  const selected = room.timer_seconds === seconds;
-                  return (
-                    <button
-                      key={seconds}
-                      type="button"
-                      disabled={!isHost}
-                      onClick={() => handleUpdateRoom({ timer_seconds: seconds })}
-                      className={[
-                        'py-3 rounded-btn border-2 font-display font-extrabold text-sm transition-all',
-                        selected
-                          ? 'bg-sky text-white border-ink shadow-hard-xs'
-                          : 'bg-surface text-ink border-ink/30',
-                        isHost
-                          ? 'cursor-pointer hover:border-ink active:translate-y-[2px]'
-                          : 'cursor-default',
-                      ].join(' ')}
-                    >
-                      {seconds}s
-                    </button>
-                  );
-                })}
-              </div>
-
-              <div className="p-3 bg-sand/70 border border-ink/20 rounded-btn text-xs font-sans text-ink-muted leading-relaxed">
-                Cada jogador terá <strong className="text-ink">{room.timer_seconds} segundos</strong> para escrever na lousinha antes de os galhos serem revelados.
-              </div>
-            </div>
-          </div>
-
-          {/* Baralho de Perguntas (local na máquina do Host) */}
-          <div className="pt-3 border-t border-ink/15 space-y-2.5">
+        <div className="grid grid-cols-1 lg:grid-cols-[1.2fr_0.85fr] gap-4 lg:gap-5 items-start">
+          {/* COLUNA ESQUERDA (Protagonista): O Bando + Barra de Canto e Arremessos */}
+          <TactileCard className="p-3.5 sm:p-4 space-y-3" size="md">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="flex items-center gap-1.5 text-xs font-display font-bold uppercase tracking-wide text-ink-muted">
-                <Layers size={13} />
-                Baralho de Perguntas
-              </span>
+              <div className="flex items-center gap-2">
+                <Users size={18} className="text-ink shrink-0" />
+                <h2 className="font-display font-extrabold text-base sm:text-lg text-ink leading-none">
+                  Assentos do Bando
+                </h2>
+              </div>
 
-              <button
-                type="button"
-                onClick={() => setShowDeckModal(true)}
-                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-btn bg-surface hover:bg-sand border border-sepia shadow-hard-xs font-display font-bold text-xs text-ink transition-all cursor-pointer touch-manipulation"
-              >
-                <Layers size={12} className="text-nest" />
-                <span>Meus Cards ({customCount})</span>
-              </button>
+              <div className="flex items-center gap-2">
+                <span className="text-[11px] font-sans text-ink-muted hidden sm:inline">
+                  Clique no seu pássaro para trocar
+                </span>
+                <span className="px-2.5 py-0.5 bg-sand border-[1.5px] border-sepia rounded-full text-xs font-display font-bold text-ink tabular-nums">
+                  {players.length} / {maxPlayers}
+                </span>
+              </div>
             </div>
 
-            {isHost ? (
-              <div className="space-y-2">
-                <div className="grid grid-cols-3 gap-2">
-                  {(
-                    [
-                      { id: 'default' as DeckMode, label: 'Padrão (200)', sub: 'Clássico' },
-                      { id: 'custom' as DeckMode, label: `Meus Cards (${customCount})`, sub: 'Só os seus' },
-                      { id: 'mixed' as DeckMode, label: 'Misturado', sub: 'Prioriza os seus' },
-                    ] as const
-                  ).map((opt) => {
-                    const selected = deckMode === opt.id;
-                    return (
-                      <button
-                        key={opt.id}
-                        type="button"
-                        onClick={() => handleSelectDeckMode(opt.id)}
-                        className={[
-                          'p-2 rounded-btn border-2 text-left transition-all cursor-pointer active:translate-y-[2px]',
-                          selected
-                            ? 'bg-nest/25 border-ink shadow-hard-xs'
-                            : 'bg-surface border-ink/30 hover:border-ink',
-                        ].join(' ')}
-                      >
-                        <span className="font-display font-bold text-xs text-ink block leading-tight">
-                          {opt.label}
-                        </span>
-                        <span className="font-sans text-[10px] text-ink-muted font-semibold">
-                          {opt.sub}
-                        </span>
-                      </button>
-                    );
-                  })}
-                </div>
+            {/* Grade limpa dos 12 assentos (3x4 no mobile, 4x3 no desktop) */}
+            <div className="grid grid-cols-3 sm:grid-cols-4 gap-2">
+              {players.map((p) => {
+                const isMe = p.id === currentPlayer.id;
+                const isPlayerHost = p.player_token === room.host_token;
+                const isPlayerOnline = isMe || onlineTokens.has(p.player_token);
+                const canThrowAtPlayer = Boolean(armedThrowItem && !isMe);
 
-                {deckMode === 'custom' && customCount < 5 && (
-                  <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-btn bg-rebel-coral-soft border border-rebel-coral text-xs font-sans text-ink">
-                    <span>
-                      {customCount === 0
-                        ? 'Crie pelo menos 1 card para começar usando apenas Meus Cards.'
-                        : `Você tem ${customCount} ${customCount === 1 ? 'card' : 'cards'} salvos. Recomendamos pelo menos 5 perguntas.`}
-                    </span>
+                return (
+                  <PlayerSeat
+                    key={p.id}
+                    player={{
+                      id: p.id,
+                      name: p.name,
+                      birdId: p.avatar_bird,
+                      birdCount: p.birds_count,
+                      isHost: isPlayerHost,
+                      isConnected: p.is_connected,
+                    }}
+                    compact
+                    isCurrentPlayer={isMe}
+                    isOnline={isPlayerOnline}
+                    isThrowTargetable={canThrowAtPlayer}
+                    onThrowTargetClick={
+                      canThrowAtPlayer && armedThrowItem
+                        ? () => onThrowItem(p.id, armedThrowItem)
+                        : undefined
+                    }
+                    onAvatarClick={
+                      isMe
+                        ? () => {
+                            setBirdModalError(null);
+                            setShowBirdModal(true);
+                          }
+                        : undefined
+                    }
+                    onKick={isHost && !isMe ? () => handleKickPlayer(p) : undefined}
+                  />
+                );
+              })}
+
+              {/* Slots vazios discretos completando os 12 galhos */}
+              {Array.from({ length: emptySlotsCount }).map((_, idx) => (
+                <div
+                  key={`empty-slot-${idx}`}
+                  className="min-h-[82px] sm:min-h-[86px] rounded-btn border-[1.5px] border-dashed border-ink/20 bg-sand/45 flex flex-col items-center justify-center p-2 text-center select-none"
+                >
+                  <div className="w-6 h-6 rounded-full border border-dashed border-ink/25 flex items-center justify-center text-[10px] font-display font-bold text-ink-muted/65 tabular-nums">
+                    {players.length + idx + 1}
+                  </div>
+                  <span className="text-[9px] font-sans font-semibold text-ink-muted/65 mt-1">
+                    Livre
+                  </span>
+                </div>
+              ))}
+            </div>
+
+            {/* Barra social tátil: Cantar + Tomate / Papel / Flor */}
+            <div className="pt-2.5 border-t border-ink/15 flex flex-wrap items-center justify-between gap-2">
+              <BirdCallButton
+                birdId={currentPlayer.avatar_bird}
+                onCall={onSendBirdCall}
+                disabled={isBirdCallThrottled}
+                showPrefix
+              />
+
+              <ThrowablePicker
+                armedItem={armedThrowItem}
+                onSelectItem={onSelectThrowItem}
+                isThrottled={isThrowThrottled}
+                compact
+              />
+            </div>
+
+            <p className="sm:hidden text-[11px] font-sans text-ink-muted text-center">
+              Toque no seu pássaro para trocar de avatar no lobby.
+            </p>
+          </TactileCard>
+
+          {/* COLUNA DIREITA: Caderno da Sala (Regras + Cartola) + Começar Partida sempre visível */}
+          <div className="space-y-3">
+            <TactileCard className="p-3.5 sm:p-4 space-y-3" size="md">
+              {isHost ? (
+                <>
+                  {/* Abas táteis do Caderno da Sala */}
+                  <div
+                    role="tablist"
+                    aria-label="Caderno da Sala"
+                    className="grid grid-cols-2 gap-1.5 p-1 bg-sand/70 rounded-btn border border-sepia/30"
+                  >
+                    <button
+                      type="button"
+                      role="tab"
+                      aria-selected={notebookTab === 'rules'}
+                      onClick={() => {
+                        setNotebookTab('rules');
+                        playPop();
+                      }}
+                      className={[
+                        'flex items-center justify-center gap-2 py-1.5 px-2.5 rounded-lg border-[1.5px] font-display font-extrabold text-xs sm:text-sm transition-all cursor-pointer touch-manipulation',
+                        notebookTab === 'rules'
+                          ? 'lobby-pill-selected'
+                          : 'border-transparent text-ink-muted hover:text-ink',
+                      ].join(' ')}
+                    >
+                      <img
+                        src="/art/icon-rules.webp"
+                        alt=""
+                        aria-hidden="true"
+                        draggable={false}
+                        className="w-5 h-5 object-contain shrink-0"
+                      />
+                      <span>Regras</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      role="tab"
+                      aria-selected={notebookTab === 'hat'}
+                      onClick={() => {
+                        setNotebookTab('hat');
+                        playPop();
+                      }}
+                      className={[
+                        'flex items-center justify-center gap-2 py-1.5 px-2.5 rounded-lg border-[1.5px] font-display font-extrabold text-xs sm:text-sm transition-all cursor-pointer touch-manipulation',
+                        notebookTab === 'hat'
+                          ? 'lobby-pill-selected'
+                          : 'border-transparent text-ink-muted hover:text-ink',
+                      ].join(' ')}
+                    >
+                      <img
+                        src="/art/icon-hat.webp"
+                        alt=""
+                        aria-hidden="true"
+                        draggable={false}
+                        className="w-5 h-5 object-contain shrink-0"
+                      />
+                      <span>Cartola ({secretPool.count})</span>
+                    </button>
+                  </div>
+
+                  {notebookTab === 'rules' ? (
+                    <div className="space-y-3">
+                      {/* Linha 1: Modo + Tempo lado a lado */}
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                        <div className="space-y-1.5">
+                          <span className="block text-[11px] font-display font-bold uppercase tracking-wide text-ink-muted">
+                            Modo
+                          </span>
+                          <div className="grid grid-cols-2 gap-1.5">
+                            {(
+                              [
+                                { id: 'POOL' as GameMode, label: 'Bando', sub: 'Clássico' },
+                                { id: 'ROUNDS' as GameMode, label: 'Rodadas', sub: 'Rápido' },
+                              ] as const
+                            ).map((m) => {
+                              const active = room.mode === m.id;
+                              return (
+                                <button
+                                  key={m.id}
+                                  type="button"
+                                  onClick={() => {
+                                    playPop();
+                                    handleUpdateRoom({ mode: m.id });
+                                  }}
+                                  className={[
+                                    'py-1.5 px-2 rounded-btn border-[1.5px] text-left transition-all cursor-pointer active:translate-y-[1px] touch-manipulation',
+                                    active ? 'lobby-pill-selected' : 'lobby-pill-idle',
+                                  ].join(' ')}
+                                >
+                                  <span className="font-display font-extrabold text-xs block leading-tight">
+                                    {m.label}
+                                  </span>
+                                  <span className="lobby-pill-sub font-sans text-[10px] font-semibold block leading-tight">
+                                    {m.sub}
+                                  </span>
+                                </button>
+                              );
+                            })}
+                          </div>
+                        </div>
+
+                        <div className="space-y-1.5">
+                          <span className="flex items-center gap-1 text-[11px] font-display font-bold uppercase tracking-wide text-ink-muted">
+                            <Clock size={12} />
+                            Tempo
+                          </span>
+                          <div className="grid grid-cols-3 gap-1.5">
+                            {TIMER_OPTIONS.map((seconds) => {
+                              const selected = room.timer_seconds === seconds;
+                              return (
+                                <button
+                                  key={seconds}
+                                  type="button"
+                                  onClick={() => {
+                                    playPop();
+                                    handleUpdateRoom({ timer_seconds: seconds });
+                                  }}
+                                  className={[
+                                    'py-2 rounded-btn border-[1.5px] font-display font-extrabold text-xs transition-all cursor-pointer active:translate-y-[1px] touch-manipulation tabular-nums',
+                                    selected ? 'lobby-pill-selected' : 'lobby-pill-idle',
+                                  ].join(' ')}
+                                >
+                                  {seconds}s
+                                </button>
+                              );
+                            })}
+                          </div>
+                        </div>
+                      </div>
+
+                      {/* Linha 2: Estoque no Ninho OU Quantidade de Rodadas */}
+                      {room.mode === 'POOL' ? (
+                        <div className="space-y-1.5">
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="text-[11px] font-display font-bold uppercase tracking-wide text-ink-muted">
+                              Estoque no Ninho:{' '}
+                              <strong className="text-ink tabular-nums">{room.birds_pool}</strong>
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                playPop();
+                                handleUpdateRoom({ birds_pool: recommendedPool });
+                              }}
+                              className="text-[11px] font-display font-bold text-sky hover:underline cursor-pointer"
+                            >
+                              Sugestão ({recommendedPool})
+                            </button>
+                          </div>
+
+                          <div className="grid grid-cols-3 gap-1.5">
+                            {POOL_OPTIONS.map((count) => {
+                              const selected = room.birds_pool === count;
+                              return (
+                                <button
+                                  key={count}
+                                  type="button"
+                                  onClick={() => {
+                                    playPop();
+                                    handleUpdateRoom({ birds_pool: count });
+                                  }}
+                                  className={[
+                                    'py-1.5 rounded-btn border-[1.5px] font-display font-bold text-xs transition-all cursor-pointer active:translate-y-[1px] touch-manipulation tabular-nums',
+                                    selected ? 'lobby-pill-selected' : 'lobby-pill-idle',
+                                  ].join(' ')}
+                                >
+                                  {count} pássaros
+                                </button>
+                              );
+                            })}
+                          </div>
+                        </div>
+                      ) : (
+                        <div className="space-y-1.5">
+                          <span className="block text-[11px] font-display font-bold uppercase tracking-wide text-ink-muted">
+                            Total de Rodadas:{' '}
+                            <strong className="text-ink tabular-nums">{room.total_rounds}</strong>
+                          </span>
+                          <div className="grid grid-cols-3 gap-1.5">
+                            {ROUNDS_OPTIONS.map((rounds) => {
+                              const selected = room.total_rounds === rounds;
+                              return (
+                                <button
+                                  key={rounds}
+                                  type="button"
+                                  onClick={() => {
+                                    playPop();
+                                    handleUpdateRoom({ total_rounds: rounds });
+                                  }}
+                                  className={[
+                                    'py-1.5 rounded-btn border-[1.5px] font-display font-bold text-xs transition-all cursor-pointer active:translate-y-[1px] touch-manipulation tabular-nums',
+                                    selected ? 'lobby-pill-selected' : 'lobby-pill-idle',
+                                  ].join(' ')}
+                                >
+                                  {rounds} rodadas
+                                </button>
+                              );
+                            })}
+                          </div>
+                        </div>
+                      )}
+
+                      {/* Linha 3: Baralho de Perguntas */}
+                      <div className="pt-2.5 border-t border-ink/15 space-y-2">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="flex items-center gap-1.5 text-[11px] font-display font-bold uppercase tracking-wide text-ink-muted">
+                            <img
+                              src="/art/icon-deck.webp"
+                              alt=""
+                              aria-hidden="true"
+                              draggable={false}
+                              className="w-5 h-5 object-contain shrink-0"
+                            />
+                            <span>Baralho</span>
+                          </span>
+
+                          <button
+                            type="button"
+                            onClick={() => setShowDeckModal(true)}
+                            className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-btn bg-surface hover:bg-sand border border-sepia/60 shadow-hard-xs font-display font-bold text-[11px] text-ink transition-all cursor-pointer touch-manipulation"
+                          >
+                            <span>Meus Cards ({customCount})</span>
+                          </button>
+                        </div>
+
+                        <div className="grid grid-cols-3 gap-1.5">
+                          {(
+                            [
+                              {
+                                id: 'default' as DeckMode,
+                                label: `Padrão (${STANDARD_QUESTIONS.length})`,
+                              },
+                              {
+                                id: 'custom' as DeckMode,
+                                label: `Meus (${customCount})`,
+                              },
+                              {
+                                id: 'mixed' as DeckMode,
+                                label: 'Misturado',
+                              },
+                            ] as const
+                          ).map((opt) => {
+                            const selected = deckMode === opt.id;
+                            return (
+                              <button
+                                key={opt.id}
+                                type="button"
+                                onClick={() => handleSelectDeckMode(opt.id)}
+                                className={[
+                                  'py-1.5 px-1.5 rounded-btn border-[1.5px] font-display font-bold text-[11px] sm:text-xs text-center transition-all cursor-pointer active:translate-y-[1px] touch-manipulation whitespace-nowrap',
+                                  selected ? 'lobby-pill-selected' : 'lobby-pill-idle',
+                                ].join(' ')}
+                              >
+                                {opt.label}
+                              </button>
+                            );
+                          })}
+                        </div>
+
+                        {deckMode === 'custom' && customCount < 5 && (
+                          <div className="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-btn bg-rebel-coral-soft border border-rebel-coral text-[11px] font-sans text-ink">
+                            <span>
+                              {customCount === 0
+                                ? 'Crie ao menos 1 card para usar Meus Cards.'
+                                : `Você tem ${customCount} ${
+                                    customCount === 1 ? 'card' : 'cards'
+                                  } (ideal: 5+).`}
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => setShowDeckModal(true)}
+                              className="font-display font-bold text-rebel-coral hover:underline cursor-pointer shrink-0"
+                            >
+                              Criar
+                            </button>
+                          </div>
+                        )}
+
+                        {/* Pacotes Temáticos (recolhidos por padrão em 1 linha limpa) */}
+                        {(deckMode === 'default' || deckMode === 'mixed') && (
+                          <div className="space-y-1.5">
+                            <button
+                              type="button"
+                              onClick={() => setPacksExpanded((prev) => !prev)}
+                              aria-expanded={packsExpanded}
+                              className="w-full flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-btn bg-sand/55 hover:bg-sand border border-sepia/30 text-xs font-display font-bold text-ink transition-colors cursor-pointer touch-manipulation"
+                            >
+                              <span className="tabular-nums">
+                                Pacotes ativos: {activePacks.length}/{QUESTION_PACKS.length}
+                              </span>
+                              <span className="inline-flex items-center gap-1 text-[11px] text-ink-muted">
+                                <span>{packsExpanded ? 'Ocultar' : 'Filtrar'}</span>
+                                {packsExpanded ? (
+                                  <ChevronUp size={13} />
+                                ) : (
+                                  <ChevronDown size={13} />
+                                )}
+                              </span>
+                            </button>
+
+                            <AnimatePresence initial={false}>
+                              {packsExpanded && (
+                                <motion.div
+                                  initial={{ height: 0, opacity: 0 }}
+                                  animate={{ height: 'auto', opacity: 1 }}
+                                  exit={{ height: 0, opacity: 0 }}
+                                  transition={{ duration: 0.18 }}
+                                  className="overflow-hidden"
+                                >
+                                  <div className="pt-1 flex flex-wrap gap-1.5">
+                                    {QUESTION_PACKS.map((pack) => {
+                                      const active = activePacks.includes(pack.id);
+                                      const isLastActive = active && activePacks.length === 1;
+                                      return (
+                                        <button
+                                          key={pack.id}
+                                          type="button"
+                                          onClick={() => handleTogglePack(pack.id)}
+                                          title={
+                                            isLastActive
+                                              ? 'Mantenha pelo menos 1 pacote ativo'
+                                              : pack.description
+                                          }
+                                          aria-pressed={active}
+                                          className={[
+                                            'inline-flex items-center gap-1 px-2.5 py-1 rounded-full border-[1.5px] font-display font-bold text-[11px] transition-all cursor-pointer touch-manipulation',
+                                            active ? 'lobby-pill-selected' : 'lobby-pill-idle',
+                                            isLastActive ? 'cursor-not-allowed' : '',
+                                          ].join(' ')}
+                                        >
+                                          <span>{pack.shortLabel}</span>
+                                          <span className="lobby-pill-sub text-[10px] tabular-nums">
+                                            ({PACK_COUNTS[pack.id]})
+                                          </span>
+                                        </button>
+                                      );
+                                    })}
+                                  </div>
+                                </motion.div>
+                              )}
+                            </AnimatePresence>
+                          </div>
+                        )}
+                      </div>
+
+                      {/* Linha 4: Rodadas Especiais (1 linha refinada com ícone aquarela) */}
+                      <div className="pt-2.5 border-t border-ink/15 flex items-center justify-between gap-2.5">
+                        <div className="flex items-center gap-2 min-w-0">
+                          <img
+                            src="/art/icon-special.webp"
+                            alt=""
+                            aria-hidden="true"
+                            draggable={false}
+                            className="w-6 h-6 object-contain shrink-0"
+                          />
+                          <div className="min-w-0">
+                            <span className="block text-xs font-display font-extrabold text-ink leading-tight">
+                              Rodadas Especiais
+                            </span>
+                            <span className="block text-[10px] font-sans text-ink-muted truncate">
+                              Ninho Dourado, Vento 12s, Dobrado
+                            </span>
+                          </div>
+                        </div>
+
+                        <button
+                          type="button"
+                          role="switch"
+                          aria-checked={specialRoundsEnabled}
+                          onClick={() => {
+                            playPop();
+                            handleUpdateRoom({
+                              special_rounds_enabled: !specialRoundsEnabled,
+                            });
+                          }}
+                          className={[
+                            'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border-[1.5px] font-display font-extrabold text-[11px] transition-all cursor-pointer touch-manipulation shrink-0',
+                            specialRoundsEnabled ? 'lobby-pill-selected' : 'lobby-pill-idle',
+                          ].join(' ')}
+                        >
+                          <span
+                            className={[
+                              'w-2 h-2 rounded-full',
+                              specialRoundsEnabled ? 'bg-[#2A2118]' : 'bg-ink-muted/45',
+                            ].join(' ')}
+                          />
+                          <span>{specialRoundsEnabled ? 'Ativadas' : 'Off'}</span>
+                        </button>
+                      </div>
+                    </div>
+                  ) : (
+                    renderSecretHatContent()
+                  )}
+                </>
+              ) : (
+                <>
+                  {/* Visão Convidado: Resumo compacto das regras + Cartola Secreta aberta direto */}
+                  <div className="flex flex-wrap items-center justify-between gap-2 px-2.5 py-1.5 rounded-btn bg-sand/70 border border-sepia/30">
+                    <div className="flex items-center gap-1.5 text-[11px] font-display font-bold text-ink min-w-0">
+                      <img
+                        src="/art/icon-rules.webp"
+                        alt=""
+                        aria-hidden="true"
+                        draggable={false}
+                        className="w-4 h-4 object-contain shrink-0"
+                      />
+                      <span className="truncate tabular-nums">
+                        {room.mode === 'POOL'
+                          ? `Bando ${room.birds_pool}`
+                          : `${room.total_rounds} rodadas`}{' '}
+                        · {room.timer_seconds}s · Especiais{' '}
+                        {specialRoundsEnabled ? 'ON' : 'OFF'}
+                      </span>
+                    </div>
+
                     <button
                       type="button"
                       onClick={() => setShowDeckModal(true)}
-                      className="font-display font-bold text-rebel-coral hover:underline cursor-pointer"
+                      className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-surface hover:bg-sand border border-sepia/45 font-display font-bold text-[10px] text-ink transition-colors cursor-pointer shrink-0"
                     >
-                      Criar cards
+                      <img
+                        src="/art/icon-deck.webp"
+                        alt=""
+                        aria-hidden="true"
+                        draggable={false}
+                        className="w-3.5 h-3.5 object-contain shrink-0"
+                      />
+                      <span>Meus Cards ({customCount})</span>
                     </button>
                   </div>
-                )}
 
-                {/* Pacotes Temáticos (multi-seleção quando Padrão ou Misturado) */}
-                {(deckMode === 'default' || deckMode === 'mixed') && (
-                  <div className="pt-1 space-y-1.5">
-                    <span className="block text-[11px] font-display font-bold text-ink-muted">
-                      Pacotes temáticos ativos ({activePacks.length}/{QUESTION_PACKS.length}):
-                    </span>
-                    <div className="flex flex-wrap gap-1.5">
-                      {QUESTION_PACKS.map((pack) => {
-                        const active = activePacks.includes(pack.id);
-                        const isLastActive = active && activePacks.length === 1;
-                        return (
-                          <button
-                            key={pack.id}
-                            type="button"
-                            onClick={() => handleTogglePack(pack.id)}
-                            title={
-                              isLastActive
-                                ? 'Mantenha pelo menos 1 pacote ativo'
-                                : pack.description
-                            }
-                            aria-pressed={active}
-                            className={[
-                              'inline-flex items-center gap-1 px-2.5 py-1 rounded-full border-[1.5px] font-display font-bold text-[11px] transition-all cursor-pointer touch-manipulation',
-                              active
-                                ? 'bg-nest/30 border-ink text-ink shadow-hard-xs'
-                                : 'bg-sand/50 border-ink/25 text-ink-muted hover:border-ink/60',
-                              isLastActive ? 'cursor-not-allowed' : '',
-                            ].join(' ')}
-                          >
-                            {active && <Check size={11} strokeWidth={3} className="text-flow-green" />}
-                            <span>{pack.shortLabel}</span>
-                            <span className="text-[10px] opacity-70 tabular-nums">
-                              ({PACK_COUNTS[pack.id]})
-                            </span>
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </div>
+                  {renderSecretHatContent()}
+                </>
+              )}
+            </TactileCard>
+
+            {/* Botão Começar Partida sempre visível abaixo do Caderno */}
+            {isHost ? (
+              <div className="space-y-1.5">
+                <TactileButton
+                  variant="success"
+                  size="lg"
+                  fullWidth
+                  onClick={handleStartGame}
+                  disabled={!canStart || isStarting}
+                >
+                  {isStarting ? (
+                    <>
+                      <Loader2 size={20} className="animate-spin" />
+                      Preparando o ninho...
+                    </>
+                  ) : (
+                    <>
+                      <Play size={20} />
+                      {isCustomDeckBlocked
+                        ? 'Adicione cards ou troque o baralho'
+                        : players.length >= 2
+                        ? 'Começar Partida'
+                        : 'Aguardando mais 1 jogador'}
+                    </>
+                  )}
+                </TactileButton>
+
+                {players.length < 3 && (
+                  <p className="text-[11px] font-sans text-ink-muted text-center">
+                    Com 3 ou mais jogadores a disputa da maioria fica ainda melhor.
+                  </p>
                 )}
               </div>
             ) : (
-              <p className="text-xs font-sans text-ink-muted">
-                O líder escolhe o baralho da partida. Você já pode montar seus próprios cards clicando em{' '}
-                <strong className="text-ink">Meus Cards</strong> para usar quando criar sua sala.
-              </p>
+              <motion.div
+                animate={{ scale: [1, 1.015, 1] }}
+                transition={{ duration: 2.2, repeat: Infinity, ease: 'easeInOut' }}
+                className="w-full py-3.5 px-4 bg-surface border-2 border-ink rounded-card shadow-hard flex items-center justify-center gap-2.5 text-center"
+              >
+                <span className="w-2.5 h-2.5 rounded-full bg-nest border border-ink animate-pulse" />
+                <span className="font-display font-bold text-sm text-ink">
+                  Aguardando o líder iniciar o voo...
+                </span>
+              </motion.div>
             )}
           </div>
-
-          {/* Toggle de Rodadas Especiais */}
-          <div className="pt-3 border-t border-ink/15 flex flex-wrap items-center justify-between gap-3">
-            <div className="space-y-0.5 min-w-0 flex-1">
-              <span className="flex items-center gap-1.5 text-xs font-display font-bold uppercase tracking-wide text-ink">
-                <Zap size={13} className="text-nest shrink-0" />
-                Rodadas Especiais
-              </span>
-              <p className="text-[11px] font-sans text-ink-muted leading-snug">
-                Ninho Dourado (devolve 1 pássaro), Vento Forte (12s) e Bando Dobrado (penalidade 2x).
-              </p>
-            </div>
-
-            {isHost ? (
-              <button
-                type="button"
-                role="switch"
-                aria-checked={specialRoundsEnabled}
-                onClick={() => {
-                  playPop();
-                  handleUpdateRoom({ special_rounds_enabled: !specialRoundsEnabled });
-                }}
-                className={[
-                  'inline-flex items-center gap-2 px-3 py-1.5 rounded-full border-2 border-ink shadow-hard-xs font-display font-extrabold text-xs transition-all cursor-pointer touch-manipulation shrink-0',
-                  specialRoundsEnabled
-                    ? 'bg-flow-green text-white'
-                    : 'bg-sand text-ink-muted',
-                ].join(' ')}
-              >
-                <span
-                  className={[
-                    'w-2.5 h-2.5 rounded-full border border-ink',
-                    specialRoundsEnabled ? 'bg-white' : 'bg-ink-muted/40',
-                  ].join(' ')}
-                />
-                <span>{specialRoundsEnabled ? 'Ativadas' : 'Desativadas'}</span>
-              </button>
-            ) : (
-              <span
-                className={[
-                  'px-2.5 py-1 rounded-full border border-ink font-display font-bold text-[11px] shrink-0',
-                  specialRoundsEnabled
-                    ? 'bg-flow-green-soft text-flow-green'
-                    : 'bg-sand text-ink-muted',
-                ].join(' ')}
-              >
-                {specialRoundsEnabled ? 'Ativadas' : 'Desativadas'}
-              </span>
-            )}
-          </div>
-        </TactileCard>
-
-        {/* Rodapé / Botão Principal */}
-        <div className="space-y-2.5 pb-6">
-          {isHost ? (
-            <>
-              {players.length < 3 && (
-                <div className="flex items-center justify-center gap-2 px-3 py-2 bg-sand border-2 border-ink/30 rounded-btn text-xs font-sans font-semibold text-ink-muted text-center">
-                  <AlertCircle size={14} className="text-nest shrink-0" />
-                  <span>
-                    Com 3 ou mais jogadores a disputa da maioria fica bem mais divertida.
-                  </span>
-                </div>
-              )}
-
-              <TactileButton
-                variant="success"
-                size="lg"
-                fullWidth
-                onClick={handleStartGame}
-                disabled={!canStart || isStarting}
-              >
-                {isStarting ? (
-                  <>
-                    <Loader2 size={20} className="animate-spin" />
-                    Preparando o ninho...
-                  </>
-                ) : (
-                  <>
-                    <Play size={20} />
-                    {isCustomDeckBlocked
-                      ? 'Adicione cards pessoais ou troque o baralho'
-                      : players.length >= 2
-                      ? 'Começar Partida'
-                      : 'Aguardando mais 1 jogador para liberar'}
-                  </>
-                )}
-              </TactileButton>
-            </>
-          ) : (
-            <motion.div
-              animate={{ scale: [1, 1.015, 1] }}
-              transition={{ duration: 2.2, repeat: Infinity, ease: 'easeInOut' }}
-              className="w-full py-4 px-5 bg-surface border-2 border-ink rounded-card shadow-hard flex items-center justify-center gap-2.5 text-center"
-            >
-              <span className="w-2.5 h-2.5 rounded-full bg-nest border border-ink animate-pulse" />
-              <span className="font-display font-bold text-sm sm:text-base text-ink">
-                Aguardando o líder iniciar o voo...
-              </span>
-            </motion.div>
-          )}
         </div>
       </main>
 
-      {/* Mini Modal de Troca de Pássaro (sem backdrop-blur conforme DESIGN.md) */}
+      {/* Mini Modal de Troca de Pássaro */}
       <AnimatePresence>
         {showBirdModal && (
           <motion.div
@@ -1008,14 +1123,19 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
                         className={[
                           'relative flex flex-col items-center gap-1 p-2 rounded-btn border-2 transition-all',
                           isMine
-                            ? 'bg-nest/25 border-ink shadow-hard-xs'
+                            ? 'lobby-pill-selected'
                             : takenBy
                             ? 'bg-sand/50 border-ink/20 opacity-45 cursor-not-allowed'
                             : 'bg-surface border-ink/30 hover:border-ink hover:bg-sand/40 cursor-pointer active:translate-y-[2px]',
                         ].join(' ')}
                       >
                         <BirdAvatar birdId={bird.id} size="sm" />
-                        <span className="font-display font-bold text-[10px] text-ink truncate max-w-full">
+                        <span
+                          className={[
+                            'font-display font-bold text-[10px] truncate max-w-full',
+                            isMine ? 'text-[#2A2118]' : 'text-ink',
+                          ].join(' ')}
+                        >
                           {bird.name}
                         </span>
                         {takenBy && (
@@ -1024,7 +1144,7 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
                           </span>
                         )}
                         {isMine && (
-                          <span className="px-1.5 py-0.5 bg-flow-green text-white rounded text-[8px] font-display font-bold">
+                          <span className="px-1.5 py-0.5 bg-[#2A2118] text-[#FFFDF9] rounded text-[8px] font-display font-bold">
                             Atual
                           </span>
                         )}
