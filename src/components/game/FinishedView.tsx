@@ -295,7 +295,12 @@ export const FinishedView: React.FC<FinishedViewProps> = ({
       });
 
       const file = new File([blob], 'voe-junto-podio.png', { type: 'image/png' });
+      const isCoarsePointer =
+        typeof window !== 'undefined' &&
+        typeof window.matchMedia === 'function' &&
+        window.matchMedia('(pointer: coarse)').matches;
       const canNativeShare =
+        isCoarsePointer &&
         typeof navigator !== 'undefined' &&
         typeof navigator.share === 'function' &&
         typeof navigator.canShare === 'function' &&

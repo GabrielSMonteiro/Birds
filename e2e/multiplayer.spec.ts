@@ -1,4 +1,5 @@
-import { test, expect, type BrowserContext, type Page } from '@playwright/test';
+import type { BrowserContext, Page } from '@playwright/test';
+import { test, expect, startPageCoverage, flushPageCoverage } from './test';
 
 async function safeLeaveRoom(page: Page): Promise<void> {
   try {
@@ -41,6 +42,7 @@ test.describe('Fluxo Multiplayer Real (Lobby, Cartola {JOGADOR}, Saída + Toast 
     const hostPage = await hostCtx.newPage();
     const guest1Page = await guest1Ctx.newPage();
     const guest2Page = await guest2Ctx.newPage();
+    await startPageCoverage(hostPage, guest1Page, guest2Page);
 
     try {
       // 1. Host (Ana) cria a sala com Corvo
@@ -146,6 +148,7 @@ test.describe('Fluxo Multiplayer Real (Lobby, Cartola {JOGADOR}, Saída + Toast 
       await safeLeaveRoom(guest2Page);
       await safeLeaveRoom(guest1Page);
       await safeLeaveRoom(hostPage);
+      await flushPageCoverage(hostPage, guest1Page, guest2Page);
       await hostCtx.close().catch(() => undefined);
       await guest1Ctx.close().catch(() => undefined);
       await guest2Ctx.close().catch(() => undefined);

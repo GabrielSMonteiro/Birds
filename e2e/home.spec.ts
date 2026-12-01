@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test';
+import { test, expect } from './test';
 
 const ALL_16_BIRDS = [
   'Tucano',
@@ -63,22 +63,43 @@ test.describe('Tela Inicial — Voe Junto', () => {
     await expect(page.getByRole('heading', { level: 1 })).toContainText('Voe');
   });
 
-  test('toca canto com balãozinho ao clicar no retrato, alterna 4 temas e abre modais', async ({
+  test('toca os 16 cantos com balãozinho, alterna som, alterna 4 temas e abre modais', async ({
     page,
   }) => {
     await page.goto('/');
 
-    // Seleciona Papagaio e clica no retrato grande para ouvir o canto
-    await page.getByRole('button', { name: 'Papagaio', exact: true }).click();
-    const papagaioPortrait = page.getByTitle('Clique para ouvir Papagaio');
-    await papagaioPortrait.click();
-    await expect(papagaioPortrait.getByText('Loro!')).toBeVisible();
+    // Testa o canto procedural de TODOS os 16 pássaros no retrato grande
+    const expectedCalls: Record<string, string> = {
+      Tucano: 'Croc-croc!',
+      Arara: 'Kráá!',
+      'Bem-te-vi': 'Bem-te-vi!',
+      Pombo: 'Pruuu!',
+      Coruja: 'Hu-huu!',
+      Flamingo: 'Honk!',
+      Pinguim: 'Noot!',
+      'Beija-flor': 'Tzip-tzip!',
+      Calopsita: 'Fiu-fiu!',
+      Galo: 'Cocoricó!',
+      Patinho: 'Quack!',
+      Pardal: 'Piu-piu!',
+      Papagaio: 'Loro!',
+      'Pica-pau': 'Toc-toc-toc!',
+      Pavão: 'Piii-ó!',
+      Corvo: 'Crá-crá!',
+    };
 
-    // Seleciona Pica-pau e clica no retrato grande
-    await page.getByRole('button', { name: 'Pica-pau', exact: true }).click();
-    const picaPauPortrait = page.getByTitle('Clique para ouvir Pica-pau');
-    await picaPauPortrait.click();
-    await expect(picaPauPortrait.getByText('Toc-toc-toc!')).toBeVisible();
+    for (const name of ALL_16_BIRDS) {
+      await page.getByRole('button', { name, exact: true }).click();
+      const portrait = page.getByTitle(`Clique para ouvir ${name}`);
+      await portrait.click();
+      await expect(portrait.getByText(expectedCalls[name])).toBeVisible();
+    }
+
+    // Alterna silenciar / ativar som
+    await page.getByRole('button', { name: 'Silenciar sons do jogo' }).click();
+    await expect(page.getByRole('button', { name: 'Ativar sons do jogo' })).toBeVisible();
+    await page.getByRole('button', { name: 'Ativar sons do jogo' }).click();
+    await expect(page.getByRole('button', { name: 'Silenciar sons do jogo' })).toBeVisible();
 
     // Alterna os 4 temas e valida data-theme no <html>
     const themeTests: { label: string; expected: string }[] = [

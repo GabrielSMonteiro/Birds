@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test';
+import { test, expect } from './test';
 
 test.describe('Layout Responsivo (Desktop 1366x768 e Mobile 360x740)', () => {
   test('Home cabe inteira em 1366x768 sem rolagem vertical nem horizontal', async ({ page }) => {

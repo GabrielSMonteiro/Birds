@@ -31,6 +31,8 @@ dist-ssr
 # Raw uncropped illustration sheets
 assets-raw/
 
-# Playwright E2E artifacts
+# Playwright & Vitest artifacts
 playwright-report/
 test-results/
+coverage/
+coverage-unit/
