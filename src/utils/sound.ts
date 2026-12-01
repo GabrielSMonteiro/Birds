@@ -16,6 +16,10 @@ export const BIRD_CALL_LABELS: Record<BirdId, string> = {
   flamingo: 'Honk!',
   'beija-flor': 'Tzip-tzip!',
   pardal: 'Piu-piu!',
+  papagaio: 'Loro!',
+  'pica-pau': 'Toc-toc-toc!',
+  pavao: 'Piii-ó!',
+  corvo: 'Crá-crá!',
 };
 
 const MUTED_STORAGE_KEY = 'segue_o_bando_muted';
@@ -843,6 +847,167 @@ export function playBirdCall(birdId: BirdId): void {
         lfo.start(now);
         hum.stop(now + 0.3);
         lfo.stop(now + 0.3);
+        break;
+      }
+
+      case 'papagaio': {
+        // Som alegre em 2 sílabas moduladas ("Lo-ro!")
+        [
+          { start: 0.0, dur: 0.14, f0: 680, f1: 1020, f2: 860 },
+          { start: 0.17, dur: 0.2, f0: 760, f1: 1240, f2: 920 },
+        ].forEach((s) => {
+          const t0 = now + s.start;
+          const osc = ctx.createOscillator();
+          const filter = ctx.createBiquadFilter();
+          const gain = ctx.createGain();
+
+          osc.type = 'sawtooth';
+          osc.frequency.setValueAtTime(s.f0, t0);
+          osc.frequency.exponentialRampToValueAtTime(s.f1, t0 + s.dur * 0.45);
+          osc.frequency.exponentialRampToValueAtTime(s.f2, t0 + s.dur);
+
+          filter.type = 'bandpass';
+          filter.frequency.setValueAtTime(1400, t0);
+          filter.frequency.exponentialRampToValueAtTime(1950, t0 + s.dur * 0.5);
+          filter.Q.value = 3.2;
+
+          gain.gain.setValueAtTime(0.001, t0);
+          gain.gain.linearRampToValueAtTime(0.14, t0 + 0.015);
+          gain.gain.exponentialRampToValueAtTime(0.001, t0 + s.dur);
+
+          osc.connect(filter);
+          filter.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(t0);
+          osc.stop(t0 + s.dur + 0.02);
+        });
+        break;
+      }
+
+      case 'pica-pau': {
+        // Sequência rápida de batidas amadeiradas na árvore ("Toc-toc-toc!")
+        [0.0, 0.068, 0.136, 0.204, 0.272].forEach((offset, idx) => {
+          const t0 = now + offset;
+          const baseFreq = idx % 2 === 0 ? 1120 : 980;
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(baseFreq, t0);
+          osc.frequency.exponentialRampToValueAtTime(340, t0 + 0.036);
+
+          gain.gain.setValueAtTime(0.16, t0);
+          gain.gain.exponentialRampToValueAtTime(0.001, t0 + 0.042);
+
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(t0);
+          osc.stop(t0 + 0.048);
+
+          const noise = ctx.createBufferSource();
+          noise.buffer = createNoiseBuffer(ctx, 0.025);
+          const filter = ctx.createBiquadFilter();
+          filter.type = 'bandpass';
+          filter.frequency.value = baseFreq * 1.5;
+          filter.Q.value = 4.5;
+          const nGain = ctx.createGain();
+          nGain.gain.setValueAtTime(0.1, t0);
+          nGain.gain.exponentialRampToValueAtTime(0.001, t0 + 0.025);
+          noise.connect(filter);
+          filter.connect(nGain);
+          nGain.connect(ctx.destination);
+          noise.start(t0);
+          noise.stop(t0 + 0.03);
+        });
+        break;
+      }
+
+      case 'pavao': {
+        // Chamado agudo e teatral descendente ("Piii-ó!") com vibrato expressivo
+        const dur = 0.44;
+        const osc = ctx.createOscillator();
+        const lfo = ctx.createOscillator();
+        const lfoGain = ctx.createGain();
+        const filter = ctx.createBiquadFilter();
+        const gain = ctx.createGain();
+
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(1680, now);
+        osc.frequency.exponentialRampToValueAtTime(1920, now + 0.12);
+        osc.frequency.exponentialRampToValueAtTime(760, now + dur);
+
+        lfo.frequency.value = 18;
+        lfoGain.gain.value = 42;
+        lfo.connect(lfoGain);
+        lfoGain.connect(osc.frequency);
+
+        filter.type = 'bandpass';
+        filter.frequency.setValueAtTime(2100, now);
+        filter.frequency.exponentialRampToValueAtTime(1050, now + dur);
+        filter.Q.value = 3.0;
+
+        gain.gain.setValueAtTime(0.001, now);
+        gain.gain.linearRampToValueAtTime(0.14, now + 0.03);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+
+        osc.connect(filter);
+        filter.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(now);
+        lfo.start(now);
+        osc.stop(now + dur + 0.02);
+        lfo.stop(now + dur + 0.02);
+        break;
+      }
+
+      case 'corvo': {
+        // Grasnado grave e rouco duplo ("Crá-crá!")
+        [0.0, 0.24].forEach((offset, idx) => {
+          const t0 = now + offset;
+          const dur = idx === 0 ? 0.18 : 0.22;
+          const oscA = ctx.createOscillator();
+          const oscB = ctx.createOscillator();
+          const filter = ctx.createBiquadFilter();
+          const gain = ctx.createGain();
+
+          oscA.type = 'sawtooth';
+          oscB.type = 'sawtooth';
+          oscA.frequency.setValueAtTime(320, t0);
+          oscA.frequency.exponentialRampToValueAtTime(235, t0 + dur);
+          oscB.frequency.setValueAtTime(352, t0);
+          oscB.frequency.exponentialRampToValueAtTime(258, t0 + dur);
+
+          filter.type = 'bandpass';
+          filter.frequency.setValueAtTime(940, t0);
+          filter.Q.value = 2.1;
+
+          gain.gain.setValueAtTime(0.001, t0);
+          gain.gain.linearRampToValueAtTime(0.13, t0 + 0.018);
+          gain.gain.exponentialRampToValueAtTime(0.001, t0 + dur);
+
+          oscA.connect(filter);
+          oscB.connect(filter);
+          filter.connect(gain);
+          gain.connect(ctx.destination);
+          oscA.start(t0);
+          oscB.start(t0);
+          oscA.stop(t0 + dur + 0.02);
+          oscB.stop(t0 + dur + 0.02);
+
+          const noise = ctx.createBufferSource();
+          noise.buffer = createNoiseBuffer(ctx, dur);
+          const nFilter = ctx.createBiquadFilter();
+          nFilter.type = 'bandpass';
+          nFilter.frequency.value = 1150;
+          nFilter.Q.value = 2.4;
+          const nGain = ctx.createGain();
+          nGain.gain.setValueAtTime(0.065, t0);
+          nGain.gain.exponentialRampToValueAtTime(0.001, t0 + dur);
+          noise.connect(nFilter);
+          nFilter.connect(nGain);
+          nGain.connect(ctx.destination);
+          noise.start(t0);
+          noise.stop(t0 + dur + 0.01);
+        });
         break;
       }
 

@@ -2,7 +2,8 @@ import React from 'react';
 
 export type BirdId =
   | 'tucano' | 'arara' | 'bem-te-vi' | 'pombo' | 'coruja' | 'flamingo'
-  | 'pinguim' | 'beija-flor' | 'calopsita' | 'galo' | 'patinho' | 'pardal';
+  | 'pinguim' | 'beija-flor' | 'calopsita' | 'galo' | 'patinho' | 'pardal'
+  | 'papagaio' | 'pica-pau' | 'pavao' | 'corvo';
 
 export interface BirdDef {
   id: BirdId;
@@ -25,6 +26,10 @@ export const BIRD_LIST: BirdDef[] = [
   { id: 'galo',       name: 'Galo',       bgColor: '#FADBD8', bodyColor: '#F0E6D0', accentColor: '#D93025' },
   { id: 'patinho',    name: 'Patinho',    bgColor: '#FEF5C3', bodyColor: '#F0C53A', accentColor: '#FF7043' },
   { id: 'pardal',     name: 'Pardal',     bgColor: '#EAE0D5', bodyColor: '#A07850', accentColor: '#D4B896' },
+  { id: 'papagaio',   name: 'Papagaio',   bgColor: '#D4F5CE', bodyColor: '#3FA34D', accentColor: '#F6D347' },
+  { id: 'pica-pau',   name: 'Pica-pau',   bgColor: '#FFDAD6', bodyColor: '#4A4346', accentColor: '#E53935' },
+  { id: 'pavao',      name: 'Pavão',      bgColor: '#D4ECFF', bodyColor: '#2463C7', accentColor: '#2CB1A5' },
+  { id: 'corvo',      name: 'Corvo',      bgColor: '#DDE2EE', bodyColor: '#3C4456', accentColor: '#E87E7E' },
 ];
 
 const BIRD_MAP = Object.fromEntries(BIRD_LIST.map((b) => [b.id, b])) as Record<BirdId, BirdDef>;

@@ -1,12 +1,9 @@
-import React, { Suspense, lazy, useEffect, useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   Users,
   ArrowRight,
-  Trophy,
-  Feather,
-  Wind,
   AlertCircle,
   Loader2,
   Tv,
@@ -21,13 +18,6 @@ import { HowToPlayButton } from '../components/ui/HowToPlayModal';
 import { ThemeToggle } from '../components/ui/ThemeToggle';
 import { FlightDiaryButton } from '../components/ui/FlightDiaryModal';
 import { BIRD_LIST, type BirdId } from '../components/birds/BirdAvatar';
-
-const CustomDeckModal = lazy(() =>
-  import('../components/ui/CustomDeckModal').then((m) => ({
-    default: m.CustomDeckModal,
-  }))
-);
-import { STANDARD_QUESTIONS } from '../data/questions';
 import { supabase, isSupabaseConfigured, supabaseConfigError } from '../lib/supabase';
 import { BIRD_CALL_LABELS, playBirdCall, playPop } from '../utils/sound';
 import {
@@ -37,8 +27,6 @@ import {
   importSharedDeckTexts,
   setRoomDeckMode,
   setSavedPreferredDeckMode,
-  subscribeCustomQuestions,
-  type DeckMode,
 } from '../utils/customQuestions';
 import {
   generateRoomCode,
@@ -66,17 +54,16 @@ export const HomePage: React.FC = () => {
   const [callPulseKey, setCallPulseKey] = useState(0);
   const callTimerRef = useRef<number | null>(null);
 
-  // Baralho local pessoal + importação via link ?deck=...
-  const [customCount, setCustomCount] = useState<number>(() => getCustomQuestions().length);
-  const [deckMode, setDeckMode] = useState<DeckMode>(() => getSavedPreferredDeckMode());
-  const [isDeckModalOpen, setIsDeckModalOpen] = useState(false);
+  // Importação via link compartilhado (?deck=...)
   const [sharedDeckPreview, setSharedDeckPreview] = useState<string[] | null>(null);
   const [sharedDeckNotice, setSharedDeckNotice] = useState<string | null>(null);
 
   useEffect(() => {
-    return subscribeCustomQuestions(() => {
-      setCustomCount(getCustomQuestions().length);
-    });
+    return () => {
+      if (callTimerRef.current !== null) {
+        window.clearTimeout(callTimerRef.current);
+      }
+    };
   }, []);
 
   // Detecta baralho compartilhado via URL (?deck=...)
@@ -103,7 +90,6 @@ export const HomePage: React.FC = () => {
     playPop();
     setSharedDeckPreview(null);
     if (res.importedCount > 0) {
-      setDeckMode('mixed');
       setSavedPreferredDeckMode('mixed');
       setSharedDeckNotice(
         `${res.importedCount} ${res.importedCount === 1 ? 'card importado' : 'cards importados'} para Meus Cards!`
@@ -113,14 +99,6 @@ export const HomePage: React.FC = () => {
     }
     window.setTimeout(() => setSharedDeckNotice(null), 4000);
   };
-
-  useEffect(() => {
-    return () => {
-      if (callTimerRef.current !== null) {
-        window.clearTimeout(callTimerRef.current);
-      }
-    };
-  }, []);
 
   const handleSelectBird = (birdId: BirdId) => {
     setSelectedBird(birdId);
@@ -144,14 +122,6 @@ export const HomePage: React.FC = () => {
     }, 1450);
   };
 
-  const handleSelectDeckMode = (mode: DeckMode) => {
-    setDeckMode(mode);
-    setSavedPreferredDeckMode(mode);
-    playPop();
-    if (errorMsg) setErrorMsg(null);
-  };
-
-  const isCustomDeckBlocked = deckMode === 'custom' && customCount === 0;
   const selectedBirdDef = BIRD_LIST.find((b) => b.id === selectedBird) ?? BIRD_LIST[0];
 
   const validateNickname = (): string | null => {
@@ -221,7 +191,6 @@ export const HomePage: React.FC = () => {
           break;
         }
 
-        // Se houve colisão concorrente no unique(code), tenta outro código
         if (roomErr?.code !== '23505') {
           throw roomErr;
         }
@@ -243,12 +212,18 @@ export const HomePage: React.FC = () => {
       });
 
       if (playerErr) {
-        // Limpa sala órfã se falhou ao inserir o criador
         await supabase.from('rooms').delete().eq('id', createdRoom.id);
         throw playerErr;
       }
 
-      setRoomDeckMode(createdRoom.code, deckMode);
+      // Usa o último modo de baralho salvo (ou padrão caso não haja cards pessoais)
+      const savedDeckMode = getSavedPreferredDeckMode();
+      const effectiveDeckMode =
+        savedDeckMode === 'custom' && getCustomQuestions().length === 0
+          ? 'default'
+          : savedDeckMode;
+      setRoomDeckMode(createdRoom.code, effectiveDeckMode);
+
       navigate(`/sala/${createdRoom.code}`);
     } catch (err) {
       const message = err instanceof Error ? err.message : 'Erro ao criar a sala.';
@@ -273,7 +248,6 @@ export const HomePage: React.FC = () => {
       return;
     }
 
-    // Salva preferências caso o usuário já tenha preenchido antes de entrar
     if (nickname.trim().length >= 2) {
       savePlayerNickname(nickname.trim());
     }
@@ -343,8 +317,8 @@ export const HomePage: React.FC = () => {
   };
 
   return (
-    <div className="relative min-h-[100dvh] [@media(min-width:768px)_and_(min-height:700px)]:h-[100dvh] flex flex-col justify-between px-3 py-2 sm:px-6 sm:py-3 overflow-x-hidden">
-      {/* Barra superior limpa e simétrica (apenas utilitários à direita) */}
+    <div className="relative min-h-[100dvh] [@media(min-width:768px)_and_(min-height:680px)]:h-[100dvh] flex flex-col justify-between px-3 py-2 sm:px-6 sm:py-3 overflow-x-hidden">
+      {/* Barra superior limpa e simétrica */}
       <header className="w-full max-w-[920px] mx-auto flex justify-end items-center gap-1 sm:gap-1.5 shrink-0 relative z-20">
         <ThemeToggle />
         <FlightDiaryButton />
@@ -352,23 +326,23 @@ export const HomePage: React.FC = () => {
         <SoundToggle />
       </header>
 
-      {/* Miolo centralizado: Cabeçalho + Card principal + Pílula de regras */}
+      {/* Miolo centralizado: Cabeçalho + Card principal focado no essencial */}
       <main className="flex-1 flex flex-col items-center justify-center gap-2 sm:gap-3 w-full py-1">
         {/* Logo ilustrada com Bem-te-vi em aquarela pousado no título */}
         <motion.div
           initial={{ y: -10, opacity: 0 }}
           animate={{ y: 0, opacity: 1 }}
           transition={{ type: 'spring', stiffness: 220, damping: 22 }}
-          className="flex flex-col items-center gap-0.5 pt-6 sm:pt-8 shrink-0"
+          className="flex flex-col items-center gap-0.5 pt-5 sm:pt-7 shrink-0"
         >
           <div className="relative inline-block text-center">
             <img
               src="/art/bem-te-vi.webp"
               alt="Bem-te-vi pousado no título"
               draggable={false}
-              className="absolute -top-7 -right-4 sm:-top-9 sm:-right-5 w-12 h-12 sm:w-14 sm:h-14 md:w-16 md:h-16 object-contain pointer-events-none z-10 rotate-6 drop-shadow-[0_4px_6px_rgba(90,74,66,0.2)]"
+              className="absolute -top-6 -right-4 sm:-top-9 sm:-right-5 w-11 h-11 sm:w-14 sm:h-14 md:w-16 md:h-16 object-contain pointer-events-none z-10 rotate-6 drop-shadow-[0_4px_6px_rgba(90,74,66,0.2)]"
             />
-            <h1 className="font-display font-extrabold text-[34px] sm:text-5xl text-ink tracking-tight leading-none">
+            <h1 className="font-display font-extrabold text-[32px] sm:text-5xl text-ink tracking-tight leading-none">
               Segue o{' '}
               <span className="relative inline-block text-nest drop-shadow-[0_2px_0_#5A4A42]">
                 Bando
@@ -389,17 +363,17 @@ export const HomePage: React.FC = () => {
           </div>
         )}
 
-        {/* Card principal: 1 coluna compacta no mobile e 2 colunas equilibradas no desktop */}
+        {/* Card principal: 1 coluna compacta no mobile e 2 colunas respiráveis no desktop */}
         <TactileCard
-          className="w-full max-w-[440px] md:max-w-[840px] lg:max-w-[920px] p-3.5 sm:p-5 md:p-5 lg:p-6"
+          className="w-full max-w-[440px] md:max-w-[840px] lg:max-w-[920px] p-3 sm:p-5 md:p-5 lg:p-6"
           size="md"
         >
-          <div className="flex flex-col gap-2.5 sm:gap-3 md:grid md:grid-cols-[340px_1fr] md:gap-6 md:items-center">
-            {/* COLUNA ESQUERDA (Desktop): Identidade -> Criar Sala + Baralho -> Entrar
-                No mobile, usa display:contents para manter Identidade -> Vitrine -> Ações */}
-            <div className="contents md:flex md:flex-col md:gap-3">
+          <div className="flex flex-col gap-2.5 sm:gap-3 md:grid md:grid-cols-[336px_1fr] md:gap-6 md:items-center">
+            {/* COLUNA ESQUERDA (Desktop): Identidade -> Criar Sala -> Entrar
+                No mobile, usa display:contents para manter Identidade -> Vitrine 4x4 -> Ações */}
+            <div className="contents md:flex md:flex-col md:gap-3.5">
               {/* 1. Card de Identidade Unificado (Retrato clicável + Nome + Apelido) */}
-              <div className="order-1 home-identity-card rounded-2xl border-[1.5px] p-2.5 md:p-3 space-y-2 md:space-y-2.5">
+              <div className="order-1 home-identity-card rounded-2xl border-[1.5px] p-2.5 md:p-3.5 space-y-2 md:space-y-3">
                 {/* Retrato clicável no Desktop (toca canto + pulinho + balãozinho) */}
                 <button
                   type="button"
@@ -490,7 +464,7 @@ export const HomePage: React.FC = () => {
                 </div>
               </div>
 
-              {/* Mensagem de erro tátil */}
+              {/* Mensagens de erro ou importação */}
               {errorMsg && (
                 <motion.div
                   initial={{ opacity: 0, y: -4 }}
@@ -513,96 +487,28 @@ export const HomePage: React.FC = () => {
                 </motion.div>
               )}
 
-              {/* 2. Criar Sala + Baralho & 3. Entrar em uma Sala */}
+              {/* 2. Criar Nova Sala + 3. Entrar em uma Sala */}
               <div className="order-4 md:order-none space-y-2.5">
-                {/* Bloco Criar Nova Sala + Seletor de Baralho integrado */}
-                <div className="space-y-2">
-                  <TactileButton
-                    variant="primary"
-                    size="md"
-                    fullWidth
-                    className="h-11 py-0"
-                    onClick={handleCreateRoom}
-                    disabled={isCreating || isJoining || !isSupabaseConfigured || isCustomDeckBlocked}
-                  >
-                    {isCreating ? (
-                      <>
-                        <Loader2 size={16} className="animate-spin" />
-                        Criando Sala...
-                      </>
-                    ) : (
-                      <>
-                        <Users size={16} />
-                        Criar Nova Sala
-                      </>
-                    )}
-                  </TactileButton>
-
-                  {/* Seletor de Baralho + link discreto para Meus Cards */}
-                  <div className="space-y-1.5">
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="text-[10px] font-display font-bold uppercase tracking-wide text-ink-muted">
-                        Baralho da partida
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() => setIsDeckModalOpen(true)}
-                        className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-sand/70 hover:bg-sand border border-sepia/35 font-display font-bold text-[11px] text-ink transition-colors cursor-pointer touch-manipulation"
-                      >
-                        <img
-                          src="/art/icon-deck.webp"
-                          alt=""
-                          aria-hidden="true"
-                          draggable={false}
-                          className="w-3.5 h-3.5 object-contain shrink-0"
-                        />
-                        <span>Meus Cards ({customCount})</span>
-                      </button>
-                    </div>
-
-                    <div className="grid grid-cols-3 gap-1.5">
-                      {(
-                        [
-                          { id: 'default' as DeckMode, label: `Padrão (${STANDARD_QUESTIONS.length})` },
-                          { id: 'custom' as DeckMode, label: `Meus (${customCount})` },
-                          { id: 'mixed' as DeckMode, label: 'Misturado' },
-                        ] as const
-                      ).map((opt) => {
-                        const active = deckMode === opt.id;
-                        return (
-                          <button
-                            key={opt.id}
-                            type="button"
-                            onClick={() => handleSelectDeckMode(opt.id)}
-                            className={[
-                              'py-1.5 px-1 rounded-btn border-[1.5px] font-display font-bold text-[10px] sm:text-[11px] leading-tight transition-all cursor-pointer touch-manipulation whitespace-nowrap',
-                              active ? 'lobby-pill-selected' : 'lobby-pill-idle',
-                            ].join(' ')}
-                          >
-                            {opt.label}
-                          </button>
-                        );
-                      })}
-                    </div>
-
-                    {deckMode === 'custom' && customCount < 5 && (
-                      <div className="flex items-center justify-between gap-2 px-2.5 py-1 rounded-lg bg-rebel-coral-soft/80 border border-rebel-coral/50 text-[11px] font-sans text-ink">
-                        <span className="truncate">
-                          {customCount === 0
-                            ? 'Adicione cards para jogar só com os seus.'
-                            : `Só ${customCount} ${customCount === 1 ? 'card' : 'cards'} (ideal: 5+).`}
-                        </span>
-                        <button
-                          type="button"
-                          onClick={() => setIsDeckModalOpen(true)}
-                          className="font-display font-bold text-rebel-coral hover:underline shrink-0 cursor-pointer"
-                        >
-                          Criar cards
-                        </button>
-                      </div>
-                    )}
-                  </div>
-                </div>
+                <TactileButton
+                  variant="primary"
+                  size="md"
+                  fullWidth
+                  className="h-11 py-0"
+                  onClick={handleCreateRoom}
+                  disabled={isCreating || isJoining || !isSupabaseConfigured}
+                >
+                  {isCreating ? (
+                    <>
+                      <Loader2 size={16} className="animate-spin" />
+                      Criando Sala...
+                    </>
+                  ) : (
+                    <>
+                      <Users size={16} />
+                      Criar Nova Sala
+                    </>
+                  )}
+                </TactileButton>
 
                 {/* Divisor */}
                 <div className="flex items-center gap-2 text-[10px] font-display font-bold uppercase text-ink-muted">
@@ -611,7 +517,7 @@ export const HomePage: React.FC = () => {
                   <div className="h-[1.5px] flex-1 bg-ink/15" />
                 </div>
 
-                {/* 3. Entrar com Código confortável + Modo Telão abaixo sem espremer */}
+                {/* Entrar com Código confortável + Modo Telão abaixo sem espremer */}
                 <div className="space-y-1.5">
                   <form onSubmit={handleJoinRoom} className="flex gap-2">
                     <input
@@ -666,8 +572,8 @@ export const HomePage: React.FC = () => {
               </div>
             </div>
 
-            {/* COLUNA DIREITA (Desktop) / MEIO (Mobile): Vitrine 4x3 das 12 Aves */}
-            <div className="order-2 md:order-none space-y-1.5 md:space-y-2">
+            {/* COLUNA DIREITA (Desktop) / MEIO (Mobile): Vitrine 4x4 das 16 Aves */}
+            <div className="order-2 md:order-none space-y-1.5">
               <div className="flex items-center justify-between gap-2">
                 <label className="block text-xs font-display font-bold text-ink uppercase tracking-wide">
                   Escolha seu pássaro
@@ -721,7 +627,7 @@ export const HomePage: React.FC = () => {
                       title={bird.name}
                       aria-pressed={isSelected}
                       className={[
-                        'group flex flex-col items-center justify-center gap-0.5 md:gap-1 p-1 md:p-1.5 rounded-xl md:rounded-2xl transition-all cursor-pointer touch-manipulation',
+                        'group flex flex-col items-center justify-center gap-0.5 p-1 md:p-1.5 rounded-xl md:rounded-2xl transition-all cursor-pointer touch-manipulation',
                         isSelected
                           ? 'border-2 home-bird-selected'
                           : 'border-[1.5px] home-bird-idle',
@@ -729,7 +635,7 @@ export const HomePage: React.FC = () => {
                     >
                       <div
                         className={[
-                          'w-11 h-11 sm:w-14 sm:h-14 md:w-16 md:h-16 lg:w-[68px] lg:h-[68px] rounded-xl flex items-center justify-center transition-transform duration-150 group-hover:scale-105',
+                          'w-10 h-10 sm:w-12 sm:h-12 md:w-14 md:h-14 lg:w-[60px] lg:h-[60px] rounded-xl flex items-center justify-center transition-transform duration-150 group-hover:scale-105',
                           isSelected ? 'home-bird-halo' : '',
                         ].join(' ')}
                       >
@@ -743,7 +649,7 @@ export const HomePage: React.FC = () => {
                       </div>
                       <span
                         className={[
-                          'text-[11px] md:text-xs font-display leading-tight text-ink whitespace-nowrap',
+                          'text-[10px] sm:text-[11px] md:text-xs font-display leading-tight text-ink whitespace-nowrap',
                           isSelected ? 'font-extrabold' : 'font-semibold',
                         ].join(' ')}
                       >
@@ -756,50 +662,10 @@ export const HomePage: React.FC = () => {
             </div>
           </div>
         </TactileCard>
-
-        {/* Pílula horizontal compacta das regras em linha única */}
-        <motion.div
-          initial={{ opacity: 0, y: 4 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.16 }}
-          className="bg-surface/90 border border-sepia/30 rounded-full px-3.5 py-1.5 shadow-sm flex items-center justify-center gap-2.5 sm:gap-5 text-[11px] sm:text-xs font-display font-bold text-ink shrink-0"
-        >
-          <span className="inline-flex items-center gap-1 whitespace-nowrap">
-            <Trophy size={13} className="text-flow-green shrink-0" />
-            <span>Maioria:</span>
-            <span className="text-flow-green font-extrabold">0</span>
-          </span>
-
-          <span className="h-3.5 w-px bg-sepia/25 shrink-0" aria-hidden="true" />
-
-          <span className="inline-flex items-center gap-1 whitespace-nowrap">
-            <Feather size={13} className="text-nest shrink-0" />
-            <span>Minoria:</span>
-            <span className="text-amber-600 font-extrabold">+1</span>
-          </span>
-
-          <span className="h-3.5 w-px bg-sepia/25 shrink-0" aria-hidden="true" />
-
-          <span className="inline-flex items-center gap-1 whitespace-nowrap">
-            <Wind size={13} className="text-rebel-coral shrink-0" />
-            <span>Único:</span>
-            <span className="text-rebel-coral font-extrabold">+2</span>
-          </span>
-        </motion.div>
       </main>
 
       {/* Equilíbrio vertical discreto em relação à barra superior */}
       <div className="h-1 shrink-0 hidden md:block" aria-hidden="true" />
-
-      {/* Modal de Baralho Pessoal (carregado sob demanda) */}
-      {isDeckModalOpen && (
-        <Suspense fallback={null}>
-          <CustomDeckModal
-            isOpen={isDeckModalOpen}
-            onClose={() => setIsDeckModalOpen(false)}
-          />
-        </Suspense>
-      )}
 
       {/* Modal de Confirmação de Importação de Baralho Compartilhado (?deck=...) */}
       <AnimatePresence>
