@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
@@ -7,7 +7,9 @@ import {
   Home,
   Loader2,
   Maximize2,
+  Megaphone,
   Minimize2,
+  Music,
   Tv,
   Volume2,
 } from 'lucide-react';
@@ -33,6 +35,24 @@ import {
 } from '../utils/playerMood';
 import { calculateMatchAwards } from '../utils/awards';
 import { computeLiveTelepathyPairs } from '../utils/liveRivalry';
+import { isSuddenDeathRound } from '../utils/forbiddenWords';
+import {
+  isNarratorEnabled,
+  isNarratorSupported,
+  speakNarrator,
+  stopNarrator,
+  subscribeNarratorChange,
+  toggleNarratorEnabled,
+} from '../utils/narrator';
+import {
+  isAmbientEnabled,
+  setAmbientMood,
+  startAmbientAudio,
+  stopAmbientAudio,
+  subscribeAmbientChange,
+  toggleAmbientEnabled,
+  type AmbientMood,
+} from '../utils/ambientAudio';
 import { getSavedPlayerToken } from '../utils/session';
 import {
   isAudioContextRunning,
@@ -163,13 +183,153 @@ export const TvRoomPage: React.FC = () => {
     navigate(`/sala/${room.code}`);
   };
 
-  // Desbloqueio explícito de áudio do navegador no Telão
+  // Desbloqueio explícito de áudio do navegador no Telão + Narrador + Trilha Ambiente
   const [audioUnlocked, setAudioUnlocked] = useState<boolean>(() => isAudioContextRunning());
   const [muted, setMuted] = useState<boolean>(() => isSoundMuted());
+  const narratorSupported = useMemo(() => isNarratorSupported(), []);
+  const [narratorOn, setNarratorOn] = useState<boolean>(() => isNarratorEnabled());
+  const [ambientOn, setAmbientOn] = useState<boolean>(() => isAmbientEnabled());
+  const [isAnsweringUrgent, setIsAnsweringUrgent] = useState(false);
+  const lastNarratedKeyRef = useRef<string>('');
 
   useEffect(() => {
     return subscribeSoundMute((m) => setMuted(m));
   }, []);
+
+  useEffect(() => {
+    return subscribeNarratorChange(setNarratorOn);
+  }, []);
+
+  useEffect(() => {
+    return subscribeAmbientChange(setAmbientOn);
+  }, []);
+
+  // Limpa narrador e trilha ambiente ao sair da tela do Telão
+  useEffect(() => {
+    return () => {
+      stopNarrator();
+      stopAmbientAudio();
+    };
+  }, []);
+
+  const desiredAmbientMood: AmbientMood = useMemo(() => {
+    if (room?.status === 'ANSWERING') {
+      return isAnsweringUrgent ? 'urgent' : 'answering';
+    }
+    return 'calm';
+  }, [room?.status, isAnsweringUrgent]);
+
+  useEffect(() => {
+    if (room?.status !== 'ANSWERING') {
+      setIsAnsweringUrgent(false);
+    }
+  }, [room?.status]);
+
+  useEffect(() => {
+    if (!room || muted || !ambientOn) {
+      stopAmbientAudio();
+      return;
+    }
+    startAmbientAudio(desiredAmbientMood);
+    setAmbientMood(desiredAmbientMood);
+  }, [room, muted, ambientOn, desiredAmbientMood]);
+
+  // Narra abertura da pergunta em ANSWERING e anúncio do campeão em FINISHED
+  useEffect(() => {
+    if (!room || !narratorOn || muted) return;
+
+    if (room.status === 'ANSWERING' && currentRound?.id) {
+      const key = `answering:${currentRound.id}`;
+      if (lastNarratedKeyRef.current === key) return;
+      lastNarratedKeyRef.current = key;
+
+      const sudden = isSuddenDeathRound(room, currentRound.round_number);
+      let prefix = `Rodada ${currentRound.round_number}. `;
+      if (sudden) {
+        prefix = 'Atenção, voo de desempate! ';
+      } else if (currentRound.modifier === 'golden_nest') {
+        prefix = 'Rodada especial Ninho Dourado! ';
+      } else if (currentRound.modifier === 'fast_wind') {
+        prefix = 'Vento forte, doze segundos! ';
+      } else if (currentRound.modifier === 'double_flock') {
+        prefix = 'Rodada Bando Dobrado! ';
+      } else if (
+        currentRound.modifier === 'forbidden_word' &&
+        currentRound.forbidden_word
+      ) {
+        prefix = `Bico calado! Proibido escrever ${currentRound.forbidden_word}. `;
+      }
+
+      speakNarrator(`${prefix}${currentRound.question_text}`);
+      return;
+    }
+
+    if (room.status === 'FINISHED' && awardsResult.ranking.length > 0) {
+      const key = `finished:${room.id}:${historyRounds.length}`;
+      if (lastNarratedKeyRef.current === key) return;
+      lastNarratedKeyRef.current = key;
+
+      if (awardsResult.hasFirstPlaceTie) {
+        const names = awardsResult.firstPlaceWinners.map((w) => w.name).join(' e ');
+        speakNarrator(`Fim de voo! Empate no primeiro lugar entre ${names}!`);
+      } else {
+        const winner = awardsResult.ranking[0];
+        const birds = winner.player.birds_count;
+        const birdsLabel = birds === 1 ? 'um pássaro' : `${birds} pássaros`;
+        speakNarrator(
+          `Fim de voo! Grande vitória de ${winner.player.name}, terminando com ${birdsLabel}!`
+        );
+      }
+      return;
+    }
+
+    if (room.status === 'LOBBY' || room.status === 'GROUPING') {
+      stopNarrator();
+    }
+  }, [
+    room,
+    currentRound?.id,
+    currentRound?.round_number,
+    currentRound?.modifier,
+    currentRound?.forbidden_word,
+    currentRound?.question_text,
+    narratorOn,
+    muted,
+    awardsResult.ranking,
+    awardsResult.hasFirstPlaceTie,
+    awardsResult.firstPlaceWinners,
+    historyRounds.length,
+  ]);
+
+  const handleAnnounceFlightSummary = useCallback(
+    (summaryKey: string, speechText: string) => {
+      if (!narratorOn || muted) return;
+      const key = `summary:${summaryKey}`;
+      if (lastNarratedKeyRef.current === key) return;
+      lastNarratedKeyRef.current = key;
+      speakNarrator(speechText);
+    },
+    [narratorOn, muted]
+  );
+
+  const handleToggleNarrator = () => {
+    playPop();
+    const next = toggleNarratorEnabled();
+    setNarratorOn(next);
+    if (next && !muted) {
+      speakNarrator('Narrador do telão ativado!');
+    }
+  };
+
+  const handleToggleAmbient = () => {
+    playPop();
+    const next = toggleAmbientEnabled();
+    setAmbientOn(next);
+    if (next && !muted) {
+      setAudioUnlocked(true);
+      startAmbientAudio(desiredAmbientMood);
+    }
+  };
 
   useEffect(() => {
     const checkUnlock = () => {
@@ -183,11 +343,12 @@ export const TvRoomPage: React.FC = () => {
 
   const handleUnlockAudio = async () => {
     const ok = await unlockAudioManually();
+    setAudioUnlocked(true);
     if (ok) {
-      setAudioUnlocked(true);
       playPop();
-    } else {
-      setAudioUnlocked(true);
+      if (ambientOn && !muted) {
+        startAmbientAudio(desiredAmbientMood);
+      }
     }
   };
 
@@ -309,10 +470,44 @@ export const TvRoomPage: React.FC = () => {
         )}
       </AnimatePresence>
 
-      {/* Barra discreta no canto superior direito: Tema + Som + Tela Cheia + Voltar à Sala + Início */}
+      {/* Barra discreta no canto superior direito: Tema + Som + Música + Narrador + Tela Cheia + Voltar à Sala + Início */}
       <div className="fixed top-3 right-3 z-40 flex items-center gap-1.5">
         <ThemeToggle />
         <SoundToggle />
+        <button
+          type="button"
+          onClick={handleToggleAmbient}
+          title={ambientOn ? 'Desativar trilha ambiente' : 'Ativar trilha ambiente suave'}
+          aria-label={ambientOn ? 'Desativar trilha ambiente' : 'Ativar trilha ambiente'}
+          aria-pressed={ambientOn}
+          className={[
+            'inline-flex items-center justify-center gap-1 h-9 px-2.5 rounded-btn border-[1.5px] shadow-hard-xs active:translate-y-[2px] active:shadow-none font-display font-bold text-xs transition-all cursor-pointer',
+            ambientOn
+              ? 'lobby-pill-selected'
+              : 'bg-surface hover:bg-sand text-ink-muted hover:text-ink border-sepia',
+          ].join(' ')}
+        >
+          <Music size={14} className="shrink-0" />
+          <span className="hidden lg:inline">Música</span>
+        </button>
+        {narratorSupported && (
+          <button
+            type="button"
+            onClick={handleToggleNarrator}
+            title={narratorOn ? 'Desativar narrador de voz' : 'Ativar narrador de voz (PT-BR)'}
+            aria-label={narratorOn ? 'Desativar narrador' : 'Ativar narrador'}
+            aria-pressed={narratorOn}
+            className={[
+              'inline-flex items-center justify-center gap-1 h-9 px-2.5 rounded-btn border-[1.5px] shadow-hard-xs active:translate-y-[2px] active:shadow-none font-display font-bold text-xs transition-all cursor-pointer',
+              narratorOn
+                ? 'lobby-pill-selected'
+                : 'bg-surface hover:bg-sand text-ink-muted hover:text-ink border-sepia',
+            ].join(' ')}
+          >
+            <Megaphone size={14} className="shrink-0" />
+            <span className="hidden lg:inline">Narrador</span>
+          </button>
+        )}
         <button
           type="button"
           onClick={handleToggleFullscreen}
@@ -364,6 +559,7 @@ export const TvRoomPage: React.FC = () => {
           currentRound={currentRound}
           answers={answers}
           playerStatusBadges={playerStatusBadges}
+          onUrgentChange={setIsAnsweringUrgent}
         />
       )}
 
@@ -390,6 +586,7 @@ export const TvRoomPage: React.FC = () => {
           onlineTokens={onlineTokens}
           playerStatusBadges={playerStatusBadges}
           liveTelepathyPairs={liveTelepathyPairs}
+          onAnnounceSummary={handleAnnounceFlightSummary}
         />
       )}
 

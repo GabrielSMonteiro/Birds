@@ -26,6 +26,7 @@ interface TvAnsweringViewProps {
   currentRound: Round | null;
   answers: Answer[];
   playerStatusBadges: Record<string, PlayerStatusBadge>;
+  onUrgentChange?: (isUrgent: boolean) => void;
 }
 
 export const TvAnsweringView: React.FC<TvAnsweringViewProps> = ({
@@ -34,6 +35,7 @@ export const TvAnsweringView: React.FC<TvAnsweringViewProps> = ({
   currentRound,
   answers,
   playerStatusBadges,
+  onUrgentChange,
 }) => {
   const flippedRoundIdRef = useRef<string | null>(null);
   const lastTickSecondRef = useRef<number | null>(null);
@@ -69,6 +71,15 @@ export const TvAnsweringView: React.FC<TvAnsweringViewProps> = ({
       }
     }
   }, [currentRound?.id, currentRound?.modifier, isSuddenDeath]);
+
+  useEffect(() => {
+    if (!onUrgentChange) return;
+    const urgent = Boolean(
+      currentRound && !allAnswered && timer.secondsLeft > 0 && timer.secondsLeft <= 10
+    );
+    onUrgentChange(urgent);
+    return () => onUrgentChange(false);
+  }, [currentRound, allAnswered, timer.secondsLeft, onUrgentChange]);
 
   useEffect(() => {
     if (

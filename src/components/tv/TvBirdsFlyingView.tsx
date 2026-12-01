@@ -27,6 +27,7 @@ interface TvBirdsFlyingViewProps {
   onlineTokens: Set<string>;
   playerStatusBadges: Record<string, PlayerStatusBadge>;
   liveTelepathyPairs?: LiveTelepathyPair[];
+  onAnnounceSummary?: (summaryKey: string, speechText: string) => void;
 }
 
 function getVisibleRect(elements: Set<HTMLElement> | undefined): DOMRect | null {
@@ -47,6 +48,7 @@ export const TvBirdsFlyingView: React.FC<TvBirdsFlyingViewProps> = ({
   onlineTokens,
   playerStatusBadges,
   liveTelepathyPairs = [],
+  onAnnounceSummary,
 }) => {
   const nestElementsRef = useRef<Set<HTMLElement>>(new Set());
   const seatElementsRef = useRef<Map<string, Set<HTMLElement>>>(new Map());
@@ -475,6 +477,31 @@ export const TvBirdsFlyingView: React.FC<TvBirdsFlyingViewProps> = ({
     () => effectivePlayers.filter((p) => (roundDeltas[p.id] ?? 0) > 0),
     [effectivePlayers, roundDeltas]
   );
+
+  // Aciona o Narrador do Telão quando o resumo da revoada aparece
+  useEffect(() => {
+    if (!flightComplete || !onAnnounceSummary) return;
+    if (isTotalHarmony && majorityGroups.length > 0) {
+      onAnnounceSummary(
+        roundKey,
+        `Harmonia total! Todo o bando respondeu ${majorityGroups[0].label}!`
+      );
+      return;
+    }
+    if (majorityGroups.length === 1) {
+      onAnnounceSummary(
+        roundKey,
+        `A maioria seguiu o bando com: ${majorityGroups[0].label}!`
+      );
+      return;
+    }
+    if (majorityGroups.length > 1) {
+      const labels = majorityGroups.map((g) => g.label).join(' e ');
+      onAnnounceSummary(roundKey, `Maioria empatada com ${labels}!`);
+      return;
+    }
+    onAnnounceSummary(roundKey, 'Caos total! Ninguém concordou com ninguém!');
+  }, [flightComplete, isTotalHarmony, majorityGroups, roundKey, onAnnounceSummary]);
 
   const splitIdx = Math.ceil(effectivePlayers.length / 2);
   const leftPlayers = effectivePlayers.slice(0, splitIdx);
