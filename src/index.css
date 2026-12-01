@@ -643,6 +643,61 @@
   }
 }
 
+/* Animações suaves para motivos de fundo dos temas claros (blue, pink, green) */
+.theme-cloud-float {
+  animation-name: theme-cloud-float-kf;
+  animation-timing-function: ease-in-out;
+  animation-iteration-count: infinite;
+  will-change: transform, opacity;
+}
+
+@keyframes theme-cloud-float-kf {
+  0%, 100% {
+    transform: translate3d(0, 0, 0);
+    opacity: 0.62;
+  }
+  50% {
+    transform: translate3d(14px, -4px, 0);
+    opacity: 0.85;
+  }
+}
+
+.theme-petal-sway {
+  animation-name: theme-petal-sway-kf;
+  animation-timing-function: ease-in-out;
+  animation-iteration-count: infinite;
+  will-change: transform, opacity;
+}
+
+@keyframes theme-petal-sway-kf {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) rotate(-10deg) scale(0.94);
+    opacity: 0.55;
+  }
+  50% {
+    transform: translate3d(8px, 10px, 0) rotate(14deg) scale(1.06);
+    opacity: 0.9;
+  }
+}
+
+.theme-leaf-sway {
+  animation-name: theme-leaf-sway-kf;
+  animation-timing-function: ease-in-out;
+  animation-iteration-count: infinite;
+  will-change: transform, opacity;
+}
+
+@keyframes theme-leaf-sway-kf {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) rotate(-8deg) scale(0.95);
+    opacity: 0.5;
+  }
+  50% {
+    transform: translate3d(-7px, -9px, 0) rotate(12deg) scale(1.06);
+    opacity: 0.88;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .ambient-fly-ltr,
   .ambient-fly-rtl,
@@ -652,6 +707,9 @@
   .ambient-bound-rtl-wind,
   .bird-sprite-ambient,
   .night-star,
+  .theme-cloud-float,
+  .theme-petal-sway,
+  .theme-leaf-sway,
   .mood-float,
   .mood-float-slow,
   .hot-streak-aura,
