@@ -35,6 +35,7 @@ import {
   computeCurrentMajorityStreaks,
   getPlayerStatusBadges,
 } from '../utils/playerMood';
+import { computeLiveTelepathyPairs } from '../utils/liveRivalry';
 import { playPop } from '../utils/sound';
 import { supabase } from '../lib/supabase';
 import {
@@ -44,7 +45,7 @@ import {
   savePlayerBird,
   savePlayerNickname,
 } from '../utils/session';
-import type { Answer, Player, Room } from '../types/game';
+import type { Answer, Player, Room, Round } from '../types/game';
 
 export const RoomPage: React.FC = () => {
   const { code = '' } = useParams<{ code: string }>();
@@ -107,14 +108,16 @@ export const RoomPage: React.FC = () => {
     [players, playerToken]
   );
 
-  // Streaks consecutivos na maioria para reação dinâmica dos avatares (1 query leve por rodada/revoada)
-  const [playerStreaks, setPlayerStreaks] = useState<Record<string, number>>({});
+  // Streaks consecutivos na maioria e Telepatia ao vivo (1 query leve por rodada/revoada)
+  const [historyRounds, setHistoryRounds] = useState<Round[]>([]);
+  const [historyAnswers, setHistoryAnswers] = useState<Answer[]>([]);
   const lastHistoryFetchKeyRef = useRef<string>('');
 
   useEffect(() => {
     if (!room || !currentPlayer) return;
     if (room.status === 'LOBBY') {
-      setPlayerStreaks({});
+      setHistoryRounds([]);
+      setHistoryAnswers([]);
       lastHistoryFetchKeyRef.current = '';
       return;
     }
@@ -130,7 +133,8 @@ export const RoomPage: React.FC = () => {
     fetchMatchHistory(room.id)
       .then(({ rounds: histRounds, answers: histAnswers }) => {
         if (!active) return;
-        setPlayerStreaks(computeCurrentMajorityStreaks(players, histRounds, histAnswers));
+        setHistoryRounds(histRounds);
+        setHistoryAnswers(histAnswers);
       })
       .catch(() => {
         // fallback silencioso se falhar a leitura do histórico
@@ -139,7 +143,17 @@ export const RoomPage: React.FC = () => {
     return () => {
       active = false;
     };
-  }, [room?.id, room?.status, room?.current_round, currentRound?.round_number, currentPlayer?.id, players]);
+  }, [room?.id, room?.status, room?.current_round, currentRound?.round_number, currentPlayer?.id]);
+
+  const playerStreaks = useMemo(
+    () => computeCurrentMajorityStreaks(players, historyRounds, historyAnswers),
+    [players, historyRounds, historyAnswers]
+  );
+
+  const liveTelepathyPairs = useMemo(
+    () => computeLiveTelepathyPairs(players, historyRounds, historyAnswers),
+    [players, historyRounds, historyAnswers]
+  );
 
   const playerStatusBadges = useMemo(() => {
     if (!room || room.status === 'LOBBY') return {};
@@ -174,6 +188,7 @@ export const RoomPage: React.FC = () => {
     sendThrow,
     isThrowThrottled,
     activeProtests,
+    protestCounts,
     sendProtestBranch,
     isProtestThrottled,
     branchReactionCounts,
@@ -660,6 +675,7 @@ export const RoomPage: React.FC = () => {
             onThrowItem={sendThrow}
             isThrowThrottled={isThrowThrottled}
             activeProtests={activeProtests}
+            protestCounts={protestCounts}
             onProtestBranch={sendProtestBranch}
             isProtestThrottled={isProtestThrottled}
             branchReactionCounts={branchReactionCounts}
@@ -691,6 +707,7 @@ export const RoomPage: React.FC = () => {
             answers={answers}
             onlineTokens={onlineTokens}
             playerStatusBadges={playerStatusBadges}
+            liveTelepathyPairs={liveTelepathyPairs}
             onSendReaction={sendReaction}
             isReactionThrottled={isReactionThrottled}
             onSendBirdCall={sendBirdCall}

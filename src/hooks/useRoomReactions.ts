@@ -135,6 +135,8 @@ export function useRoomReactions({
   const [activeBirdCalls, setActiveBirdCalls] = useState<ActiveBirdCall[]>([]);
   const [incomingThrows, setIncomingThrows] = useState<ThrowItemPayload[]>([]);
   const [activeProtests, setActiveProtests] = useState<Record<string, ProtestBranchPayload>>({});
+  const [protestCounts, setProtestCounts] = useState<Record<string, number>>({});
+  const protestVotersRef = useRef<Record<string, Set<string>>>({});
   const [branchReactionCounts, setBranchReactionCounts] = useState<
     Record<string, Record<BranchReactionKind, number>>
   >({});
@@ -167,6 +169,8 @@ export function useRoomReactions({
   // Zera contadores efêmeros de galhos ao trocar de rodada
   useEffect(() => {
     setActiveProtests({});
+    setProtestCounts({});
+    protestVotersRef.current = {};
     setBranchReactionCounts({});
     setFloatingBranchStickers([]);
   }, [roundKey]);
@@ -279,6 +283,18 @@ export function useRoomReactions({
       ...prev,
       [payload.groupId]: payload,
     }));
+
+    // Tribunal do Bando: contabiliza jogadores distintos que protestaram neste galho
+    const voters = protestVotersRef.current[payload.groupId] ?? new Set<string>();
+    const prevSize = voters.size;
+    voters.add(payload.playerId);
+    protestVotersRef.current[payload.groupId] = voters;
+    if (voters.size !== prevSize) {
+      setProtestCounts((prev) => ({
+        ...prev,
+        [payload.groupId]: voters.size,
+      }));
+    }
 
     const prevTimer = protestTimersRef.current.get(payload.groupId);
     if (prevTimer !== undefined) {
@@ -661,6 +677,7 @@ export function useRoomReactions({
     sendThrow,
     isThrowThrottled,
     activeProtests,
+    protestCounts,
     sendProtestBranch,
     isProtestThrottled,
     branchReactionCounts,

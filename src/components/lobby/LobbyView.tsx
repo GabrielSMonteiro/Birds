@@ -989,7 +989,7 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
                               Rodadas Especiais
                             </span>
                             <span className="block text-[10px] font-sans text-ink-muted truncate">
-                              Ninho Dourado, Vento 12s, Dobrado
+                              Ninho Dourado, Vento 12s, Dobrado, Bico Calado
                             </span>
                           </div>
                         </div>

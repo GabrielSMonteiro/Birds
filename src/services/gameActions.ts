@@ -12,6 +12,7 @@ import {
   resolveQuestionPlaceholders,
   saveLastPickedPlaceholderPlayerId,
 } from '../utils/questionTemplates';
+import { pickForbiddenWordForQuestion } from '../utils/forbiddenWords';
 import {
   autoGroupAnswers,
   calculateRoundScores,
@@ -22,6 +23,13 @@ import {
 import type { Answer, Player, Room, Round, RoundModifier } from '../types/game';
 
 const SPECIAL_MODIFIERS: Exclude<RoundModifier, 'normal'>[] = [
+  'golden_nest',
+  'fast_wind',
+  'double_flock',
+  'forbidden_word',
+];
+
+const FALLBACK_SPECIAL_MODIFIERS: Exclude<RoundModifier, 'normal' | 'forbidden_word'>[] = [
   'golden_nest',
   'fast_wind',
   'double_flock',
@@ -262,18 +270,35 @@ export async function startNextRound(
     saveLastPickedPlaceholderPlayerId(room.id, resolved.pickedPlayerId);
   }
 
-  // 2) Sorteia modificador de Rodada Especial
+  // 2) Sorteia modificador de Rodada Especial (e palavra proibida quando Bico Calado)
   const tracker = getSpecialTracker(room.id);
-  const { modifier, nextNormalStreak } = pickNextRoundModifier({
+  const pickedMod = pickNextRoundModifier({
     nextRoundNumber,
     specialRoundsEnabled: room.special_rounds_enabled !== false,
     isSuddenDeath,
     lastModifier: tracker.lastModifier,
     normalStreak: tracker.normalStreak,
   });
+
+  let modifier: RoundModifier = pickedMod.modifier;
+  let forbiddenWord: string | null = null;
+
+  if (modifier === 'forbidden_word') {
+    const candidate = pickForbiddenWordForQuestion(questionText);
+    if (candidate) {
+      forbiddenWord = candidate;
+    } else {
+      // Fallback para outro modificador se a pergunta não tiver palavra óbvia curada
+      modifier =
+        FALLBACK_SPECIAL_MODIFIERS[
+          Math.floor(Math.random() * FALLBACK_SPECIAL_MODIFIERS.length)
+        ];
+    }
+  }
+
   saveSpecialTracker(room.id, {
     lastModifier: modifier,
-    normalStreak: nextNormalStreak,
+    normalStreak: pickedMod.nextNormalStreak,
   });
 
   const baseTimer = room.timer_seconds > 0 ? room.timer_seconds : 45;
@@ -289,6 +314,7 @@ export async function startNextRound(
       question_text: questionText,
       question_category: questionCategory,
       modifier,
+      forbidden_word: forbiddenWord,
       author_name: authorName,
       ends_at: endsAt,
       majority_group_ids: [],

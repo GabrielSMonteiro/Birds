@@ -2,7 +2,12 @@ import type { BirdId } from '../components/birds/BirdAvatar';
 
 export type RoomStatus = 'LOBBY' | 'ANSWERING' | 'GROUPING' | 'BIRDS_FLYING' | 'FINISHED';
 export type GameMode = 'POOL' | 'ROUNDS';
-export type RoundModifier = 'normal' | 'golden_nest' | 'fast_wind' | 'double_flock';
+export type RoundModifier =
+  | 'normal'
+  | 'golden_nest'
+  | 'fast_wind'
+  | 'double_flock'
+  | 'forbidden_word';
 
 export interface Room {
   id: string;
@@ -41,6 +46,7 @@ export interface Round {
   question_text: string;
   question_category: string;
   modifier?: RoundModifier;
+  forbidden_word?: string | null;
   author_name?: string | null;
   ends_at: string | null;
   majority_group_ids: string[];

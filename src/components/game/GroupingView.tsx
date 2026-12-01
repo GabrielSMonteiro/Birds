@@ -24,7 +24,12 @@ import { LeaveRoomButton } from '../ui/LeaveRoomButton';
 import { ThemeToggle } from '../ui/ThemeToggle';
 import { BirdAvatar } from '../birds/BirdAvatar';
 import { ReactionBar } from './ReactionBar';
-import { RoundModifierBanner, SecretAuthorBadge } from './RoundModifierBanner';
+import {
+  RoundModifierBanner,
+  SecretAuthorBadge,
+  SuddenDeathBanner,
+} from './RoundModifierBanner';
+import { isSuddenDeathRound } from '../../utils/forbiddenWords';
 import {
   calculateRoundScores,
   isValidAnswer,
@@ -63,6 +68,7 @@ interface GroupingViewProps {
   onThrowItem: (toPlayerId: string, item: ThrowableItem) => void;
   isThrowThrottled: boolean;
   activeProtests: Record<string, ProtestBranchPayload>;
+  protestCounts?: Record<string, number>;
   onProtestBranch: (groupId: string) => void;
   isProtestThrottled: boolean;
   branchReactionCounts: Record<string, Record<BranchReactionKind, number>>;
@@ -122,6 +128,7 @@ export const GroupingView: React.FC<GroupingViewProps> = ({
   onThrowItem,
   isThrowThrottled,
   activeProtests,
+  protestCounts = {},
   onProtestBranch,
   isProtestThrottled,
   branchReactionCounts,
@@ -242,6 +249,38 @@ export const GroupingView: React.FC<GroupingViewProps> = ({
       setIsMutatingGroup(false);
     }
   };
+
+  const handleMergeTwoGroups = async (sourceId: string, targetId: string) => {
+    if (!isHost || !currentRound || isMutatingGroup || isConfirming) return;
+    if (sourceId === targetId) return;
+    setSelectedGroupId(null);
+    setErrorMsg(null);
+    setIsMutatingGroup(true);
+    playPop();
+
+    onAnswersOptimisticUpdate((prev) =>
+      prev.map((a) => (a.group_id === sourceId ? { ...a, group_id: targetId } : a))
+    );
+
+    try {
+      await mergeAnswerGroups(currentRound.id, sourceId, targetId);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Erro ao juntar os galhos.';
+      setErrorMsg(msg);
+    } finally {
+      setIsMutatingGroup(false);
+    }
+  };
+
+  // Galhos destacados pelo Tribunal do Bando (2+ jogadores distintos bateram o martelinho)
+  const tribunalBranches = useMemo(
+    () =>
+      branches
+        .filter((b) => (protestCounts[b.groupId] ?? 0) >= 2)
+        .sort((a, b) => (protestCounts[b.groupId] ?? 0) - (protestCounts[a.groupId] ?? 0)),
+    [branches, protestCounts]
+  );
+  const isSuddenDeath = isSuddenDeathRound(room, currentRound?.round_number);
 
   const handleSplitAnswer = async (
     e: React.MouseEvent,
@@ -384,11 +423,16 @@ export const GroupingView: React.FC<GroupingViewProps> = ({
 
       {/* Corpo principal */}
       <main className="flex-1 w-full max-w-4xl mx-auto px-3 sm:px-4 py-4 space-y-4 pb-28">
-        {/* Pergunta da rodada + Banners Especiais / Autor Secreto */}
+        {/* Pergunta da rodada + Banners Especiais / Desempate / Autor Secreto */}
         <TactileCard className="p-4 sm:p-5 space-y-2.5" size="md">
-          {(roundModifier !== 'normal' || currentRound?.author_name) && (
+          {(isSuddenDeath || roundModifier !== 'normal' || currentRound?.author_name) && (
             <div className="flex flex-col items-center gap-1.5">
-              <RoundModifierBanner modifier={roundModifier} compact />
+              {isSuddenDeath && <SuddenDeathBanner compact />}
+              <RoundModifierBanner
+                modifier={roundModifier}
+                forbiddenWord={currentRound?.forbidden_word}
+                compact
+              />
               <SecretAuthorBadge authorName={currentRound?.author_name} revealed />
             </div>
           )}
@@ -421,6 +465,62 @@ export const GroupingView: React.FC<GroupingViewProps> = ({
               <span>
                 Caos Total! Ninguém concordou com ninguém (+1 pássaro de alívio para todos)
               </span>
+            </motion.div>
+          )}
+        </AnimatePresence>
+
+        {/* Banner do Tribunal do Bando (quando 2+ jogadores protestam nos galhos) */}
+        <AnimatePresence>
+          {isHost && tribunalBranches.length > 0 && branches.length >= 2 && (
+            <motion.div
+              initial={{ opacity: 0, y: -6 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -6 }}
+              className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5 bg-nest-soft border-2 border-amber-500 rounded-btn shadow-hard-xs text-xs font-display font-bold text-ink"
+            >
+              <div className="flex items-center gap-2 min-w-0">
+                <img
+                  src="/art/badge-gavel.webp"
+                  alt=""
+                  aria-hidden="true"
+                  draggable={false}
+                  className="w-5 h-5 object-contain shrink-0"
+                />
+                <span className="leading-snug">
+                  Tribunal do Bando:{' '}
+                  {tribunalBranches.length >= 2
+                    ? `a galera pediu para juntar "${tribunalBranches[0].items[0].answer.raw_text}" e "${tribunalBranches[1].items[0].answer.raw_text}"!`
+                    : `a galera pediu revisão em "${tribunalBranches[0].items[0].answer.raw_text}"!`}
+                </span>
+              </div>
+              {tribunalBranches.length >= 2 ? (
+                <button
+                  type="button"
+                  disabled={isMutatingGroup || isConfirming}
+                  onClick={() =>
+                    handleMergeTwoGroups(
+                      tribunalBranches[1].groupId,
+                      tribunalBranches[0].groupId
+                    )
+                  }
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-btn lobby-pill-selected border-[1.5px] font-display font-extrabold text-[11px] cursor-pointer shrink-0 disabled:opacity-50"
+                >
+                  <Merge size={12} />
+                  <span>Juntar os 2 pedidos</span>
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => {
+                    playPop();
+                    setSelectedGroupId(tribunalBranches[0].groupId);
+                  }}
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-btn lobby-pill-selected border-[1.5px] font-display font-extrabold text-[11px] cursor-pointer shrink-0"
+                >
+                  <Merge size={12} />
+                  <span>Selecionar galho</span>
+                </button>
+              )}
             </motion.div>
           )}
         </AnimatePresence>
@@ -468,6 +568,8 @@ export const GroupingView: React.FC<GroupingViewProps> = ({
               const isMergeCandidate = Boolean(selectedGroupId && !isSelected);
               const microRotate = idx % 2 === 0 ? -0.6 : 0.5;
               const activeProtest = activeProtests[branch.groupId];
+              const protestCount = protestCounts[branch.groupId] ?? 0;
+              const isTribunalRequested = protestCount >= 2;
               const hasMyAnswer = branch.items.some(
                 (item) => item.player.id === currentPlayer.id
               );
@@ -578,6 +680,8 @@ export const GroupingView: React.FC<GroupingViewProps> = ({
                       theme.cardBg,
                       activeProtest
                         ? 'border-rebel-coral ring-4 ring-rebel-coral/55'
+                        : isTribunalRequested
+                        ? 'border-amber-500 ring-2 ring-amber-400/75'
                         : isSelected
                         ? 'border-sky ring-4 ring-sky/40 scale-[1.01]'
                         : isMergeCandidate
@@ -597,6 +701,21 @@ export const GroupingView: React.FC<GroupingViewProps> = ({
                         >
                           {theme.badgeText}
                         </span>
+                        {isTribunalRequested && (
+                          <span
+                            title="Pedido de revisão da galera"
+                            className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-nest text-[#262322] border border-sepia font-display font-extrabold text-[10px] shrink-0"
+                          >
+                            <img
+                              src="/art/badge-gavel.webp"
+                              alt=""
+                              aria-hidden="true"
+                              draggable={false}
+                              className="w-3.5 h-3.5 object-contain"
+                            />
+                            <span>Pedido ({protestCount})</span>
+                          </span>
+                        )}
                       </div>
 
                       {isHost && branches.length >= 2 && (

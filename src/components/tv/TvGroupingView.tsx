@@ -3,7 +3,12 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { Clock, Wind, Laugh, HelpCircle, Sparkles, Feather } from 'lucide-react';
 import { TactileCard } from '../ui/TactileCard';
 import { BirdAvatar } from '../birds/BirdAvatar';
-import { RoundModifierBanner, SecretAuthorBadge } from '../game/RoundModifierBanner';
+import {
+  RoundModifierBanner,
+  SecretAuthorBadge,
+  SuddenDeathBanner,
+} from '../game/RoundModifierBanner';
+import { isSuddenDeathRound } from '../../utils/forbiddenWords';
 import {
   calculateRoundScores,
   isValidAnswer,
@@ -24,6 +29,7 @@ interface TvGroupingViewProps {
   answers: Answer[];
   playerStatusBadges: Record<string, PlayerStatusBadge>;
   activeProtests: Record<string, ProtestBranchPayload>;
+  protestCounts?: Record<string, number>;
   branchReactionCounts: Record<string, Record<BranchReactionKind, number>>;
   floatingBranchStickers: FloatingBranchSticker[];
 }
@@ -51,10 +57,12 @@ export const TvGroupingView: React.FC<TvGroupingViewProps> = ({
   answers,
   playerStatusBadges,
   activeProtests,
+  protestCounts = {},
   branchReactionCounts,
   floatingBranchStickers,
 }) => {
   const roundModifier = currentRound?.modifier ?? 'normal';
+  const isSuddenDeath = isSuddenDeathRound(room, currentRound?.round_number);
 
   const playerMap = useMemo(() => {
     const map = new Map<string, Player>();
@@ -143,7 +151,12 @@ export const TvGroupingView: React.FC<TvGroupingViewProps> = ({
           </span>
         </div>
 
-        <RoundModifierBanner modifier={roundModifier} compact />
+        {isSuddenDeath && <SuddenDeathBanner compact />}
+        <RoundModifierBanner
+          modifier={roundModifier}
+          forbiddenWord={currentRound?.forbidden_word}
+          compact
+        />
 
         <h1 className="font-display font-extrabold text-2xl sm:text-3xl lg:text-4xl text-ink leading-tight">
           {currentRound?.question_text ?? 'Mesa de Julgamento'}
@@ -167,6 +180,8 @@ export const TvGroupingView: React.FC<TvGroupingViewProps> = ({
           {branches.map((branch, idx) => {
             const theme = getBranchTheme(branch.category);
             const activeProtest = activeProtests[branch.groupId];
+            const protestCount = protestCounts[branch.groupId] ?? 0;
+            const isTribunalRequested = protestCount >= 2;
             const counts = branchReactionCounts[branch.groupId] ?? {
               laugh: 0,
               what: 0,
@@ -250,6 +265,8 @@ export const TvGroupingView: React.FC<TvGroupingViewProps> = ({
                     theme.cardBg,
                     activeProtest
                       ? 'border-rebel-coral ring-4 ring-rebel-coral/60'
+                      : isTribunalRequested
+                      ? 'border-amber-500 ring-2 ring-amber-400/75'
                       : 'border-ink',
                   ].join(' ')}
                 >

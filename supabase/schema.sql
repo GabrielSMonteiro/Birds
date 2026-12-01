@@ -48,7 +48,8 @@ create table if not exists rounds (
   question_text text not null,
   question_category text not null,
   modifier text not null default 'normal'
-    check (modifier in ('normal', 'golden_nest', 'fast_wind', 'double_flock')),
+    check (modifier in ('normal', 'golden_nest', 'fast_wind', 'double_flock', 'forbidden_word')),
+  forbidden_word text,                           -- Palavra proibida na rodada Bico Calado (v3.3)
   author_name text,                              -- Preenchido quando a pergunta veio da Cartola Secreta
   ends_at timestamptz,
   majority_group_ids text[] not null default '{}',

@@ -13,6 +13,7 @@ import {
   Zap,
   Clock,
   UserPlus,
+  HeartHandshake,
 } from 'lucide-react';
 import { TactileButton } from '../ui/TactileButton';
 import { TactileCard } from '../ui/TactileCard';
@@ -44,6 +45,7 @@ import {
 import { supabase } from '../../lib/supabase';
 import type { ReactionKey, ThrowableItem } from '../../hooks/useRoomReactions';
 import type { PlayerStatusBadge } from '../../utils/playerMood';
+import type { LiveTelepathyPair } from '../../utils/liveRivalry';
 import type { Answer, Player, Room, Round } from '../../types/game';
 
 interface BirdsFlyingViewProps {
@@ -54,6 +56,7 @@ interface BirdsFlyingViewProps {
   answers: Answer[];
   onlineTokens: Set<string>;
   playerStatusBadges?: Record<string, PlayerStatusBadge>;
+  liveTelepathyPairs?: LiveTelepathyPair[];
   onSendReaction: (key: ReactionKey) => void;
   isReactionThrottled: boolean;
   onSendBirdCall: () => void;
@@ -101,6 +104,7 @@ export const BirdsFlyingView: React.FC<BirdsFlyingViewProps> = ({
   answers: propAnswers,
   onlineTokens,
   playerStatusBadges = {},
+  liveTelepathyPairs = [],
   onSendReaction,
   isReactionThrottled,
   onSendBirdCall,
@@ -714,7 +718,11 @@ export const BirdsFlyingView: React.FC<BirdsFlyingViewProps> = ({
                 {(currentRound?.modifier && currentRound.modifier !== 'normal') ||
                 currentRound?.author_name ? (
                   <div className="flex flex-col items-center gap-1.5">
-                    <RoundModifierBanner modifier={currentRound?.modifier} compact />
+                    <RoundModifierBanner
+                      modifier={currentRound?.modifier}
+                      forbiddenWord={currentRound?.forbidden_word}
+                      compact
+                    />
                     <SecretAuthorBadge authorName={currentRound?.author_name} revealed />
                   </div>
                 ) : null}
@@ -741,6 +749,22 @@ export const BirdsFlyingView: React.FC<BirdsFlyingViewProps> = ({
                 ) : (
                   <div className="p-2 bg-[#FEF5C3] border-2 border-ink rounded-btn text-center text-xs font-display font-bold text-ink">
                     Rodada sem maioria!
+                  </div>
+                )}
+
+                {liveTelepathyPairs.length > 0 && (
+                  <div className="flex flex-wrap items-center justify-center gap-1.5 pt-0.5">
+                    {liveTelepathyPairs.map((pair) => (
+                      <span
+                        key={`${pair.playerA.id}-${pair.playerB.id}`}
+                        className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-nest-soft border border-amber-500 shadow-hard-xs text-[11px] font-display font-extrabold text-ink"
+                      >
+                        <HeartHandshake size={13} className="text-amber-600 shrink-0" />
+                        <span>
+                          Telepatia! {pair.playerA.name} + {pair.playerB.name} ({pair.streak}x seguidas)
+                        </span>
+                      </span>
+                    ))}
                   </div>
                 )}
               </div>

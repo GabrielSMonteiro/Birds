@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Check, Sparkles, Trophy, Clock } from 'lucide-react';
+import { Check, Sparkles, Trophy, Clock, HeartHandshake } from 'lucide-react';
 import { TactileCard } from '../ui/TactileCard';
 import { CentralNest } from '../game/CentralNest';
 import { PlayerSeat } from '../game/PlayerSeat';
@@ -16,6 +16,7 @@ import {
 } from '../../utils/sound';
 import { supabase } from '../../lib/supabase';
 import type { PlayerStatusBadge } from '../../utils/playerMood';
+import type { LiveTelepathyPair } from '../../utils/liveRivalry';
 import type { Answer, Player, Room, Round } from '../../types/game';
 
 interface TvBirdsFlyingViewProps {
@@ -25,6 +26,7 @@ interface TvBirdsFlyingViewProps {
   answers: Answer[];
   onlineTokens: Set<string>;
   playerStatusBadges: Record<string, PlayerStatusBadge>;
+  liveTelepathyPairs?: LiveTelepathyPair[];
 }
 
 function getVisibleRect(elements: Set<HTMLElement> | undefined): DOMRect | null {
@@ -44,6 +46,7 @@ export const TvBirdsFlyingView: React.FC<TvBirdsFlyingViewProps> = ({
   answers: propAnswers,
   onlineTokens,
   playerStatusBadges,
+  liveTelepathyPairs = [],
 }) => {
   const nestElementsRef = useRef<Set<HTMLElement>>(new Set());
   const seatElementsRef = useRef<Map<string, Set<HTMLElement>>>(new Map());
@@ -542,7 +545,11 @@ export const TvBirdsFlyingView: React.FC<TvBirdsFlyingViewProps> = ({
                   {(currentRound?.modifier && currentRound.modifier !== 'normal') ||
                   currentRound?.author_name ? (
                     <div className="flex flex-col items-center gap-1.5">
-                      <RoundModifierBanner modifier={currentRound?.modifier} compact />
+                      <RoundModifierBanner
+                        modifier={currentRound?.modifier}
+                        forbiddenWord={currentRound?.forbidden_word}
+                        compact
+                      />
                       <SecretAuthorBadge authorName={currentRound?.author_name} revealed />
                     </div>
                   ) : null}
@@ -563,6 +570,22 @@ export const TvBirdsFlyingView: React.FC<TvBirdsFlyingViewProps> = ({
                           className="font-hand text-2xl text-ink font-bold bg-surface px-3 py-0.5 rounded border border-ink"
                         >
                           {g.label} ({g.count})
+                        </span>
+                      ))}
+                    </div>
+                  )}
+
+                  {liveTelepathyPairs.length > 0 && (
+                    <div className="flex flex-wrap items-center justify-center gap-2">
+                      {liveTelepathyPairs.map((pair) => (
+                        <span
+                          key={`${pair.playerA.id}-${pair.playerB.id}`}
+                          className="inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full bg-nest-soft border-2 border-amber-500 shadow-hard-xs text-sm font-display font-extrabold text-ink"
+                        >
+                          <HeartHandshake size={15} className="text-amber-600 shrink-0" />
+                          <span>
+                            Telepatia! {pair.playerA.name} + {pair.playerB.name} ({pair.streak}x seguidas)
+                          </span>
                         </span>
                       ))}
                     </div>

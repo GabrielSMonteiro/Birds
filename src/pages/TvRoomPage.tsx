@@ -32,6 +32,7 @@ import {
   getPlayerStatusBadges,
 } from '../utils/playerMood';
 import { calculateMatchAwards } from '../utils/awards';
+import { computeLiveTelepathyPairs } from '../utils/liveRivalry';
 import { getSavedPlayerToken } from '../utils/session';
 import {
   isAudioContextRunning,
@@ -77,6 +78,7 @@ export const TvRoomPage: React.FC = () => {
     activeBirdCalls,
     incomingThrows,
     activeProtests,
+    protestCounts,
     branchReactionCounts,
     floatingBranchStickers,
     secretPool,
@@ -134,6 +136,11 @@ export const TvRoomPage: React.FC = () => {
 
   const awardsResult = useMemo(
     () => calculateMatchAwards(players, historyRounds, historyAnswers),
+    [players, historyRounds, historyAnswers]
+  );
+
+  const liveTelepathyPairs = useMemo(
+    () => computeLiveTelepathyPairs(players, historyRounds, historyAnswers),
     [players, historyRounds, historyAnswers]
   );
 
@@ -368,6 +375,7 @@ export const TvRoomPage: React.FC = () => {
           answers={answers}
           playerStatusBadges={playerStatusBadges}
           activeProtests={activeProtests}
+          protestCounts={protestCounts}
           branchReactionCounts={branchReactionCounts}
           floatingBranchStickers={floatingBranchStickers}
         />
@@ -381,6 +389,7 @@ export const TvRoomPage: React.FC = () => {
           answers={answers}
           onlineTokens={onlineTokens}
           playerStatusBadges={playerStatusBadges}
+          liveTelepathyPairs={liveTelepathyPairs}
         />
       )}
 

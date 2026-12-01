@@ -4,9 +4,19 @@ import { Clock, Check, Users, Feather, Loader2 } from 'lucide-react';
 import { TactileCard } from '../ui/TactileCard';
 import { BirdAvatar } from '../birds/BirdAvatar';
 import { CentralNest } from '../game/CentralNest';
-import { RoundModifierBanner, SecretAuthorBadge } from '../game/RoundModifierBanner';
+import {
+  RoundModifierBanner,
+  SecretAuthorBadge,
+  SuddenDeathBanner,
+} from '../game/RoundModifierBanner';
 import { useRoundTimer } from '../../hooks/useRoundTimer';
-import { playCardFlip, playSpecialRoundAlert, playTick } from '../../utils/sound';
+import { isSuddenDeathRound } from '../../utils/forbiddenWords';
+import {
+  playCardFlip,
+  playSpecialRoundAlert,
+  playSuddenDeathBell,
+  playTick,
+} from '../../utils/sound';
 import type { PlayerStatusBadge } from '../../utils/playerMood';
 import type { Answer, Player, Room, Round } from '../../types/game';
 
@@ -41,6 +51,7 @@ export const TvAnsweringView: React.FC<TvAnsweringViewProps> = ({
   const allAnswered = players.length > 0 && answeredCount >= players.length;
 
   const roundModifier = currentRound?.modifier ?? 'normal';
+  const isSuddenDeath = isSuddenDeathRound(room, currentRound?.round_number);
   const effectiveTimerSeconds =
     roundModifier === 'fast_wind' ? 12 : room.timer_seconds;
   const timer = useRoundTimer(currentRound?.ends_at ?? null, effectiveTimerSeconds);
@@ -49,13 +60,15 @@ export const TvAnsweringView: React.FC<TvAnsweringViewProps> = ({
     lastTickSecondRef.current = null;
     if (currentRound?.id && flippedRoundIdRef.current !== currentRound.id) {
       flippedRoundIdRef.current = currentRound.id;
-      if (currentRound.modifier && currentRound.modifier !== 'normal') {
+      if (isSuddenDeath) {
+        playSuddenDeathBell();
+      } else if (currentRound.modifier && currentRound.modifier !== 'normal') {
         playSpecialRoundAlert();
       } else {
         playCardFlip();
       }
     }
-  }, [currentRound?.id, currentRound?.modifier]);
+  }, [currentRound?.id, currentRound?.modifier, isSuddenDeath]);
 
   useEffect(() => {
     if (
@@ -103,8 +116,12 @@ export const TvAnsweringView: React.FC<TvAnsweringViewProps> = ({
           <SecretAuthorBadge authorName={currentRound.author_name} revealed={false} />
         </div>
 
-        <div className="w-full max-w-3xl">
-          <RoundModifierBanner modifier={roundModifier} />
+        <div className="w-full max-w-3xl space-y-2">
+          {isSuddenDeath && <SuddenDeathBanner />}
+          <RoundModifierBanner
+            modifier={roundModifier}
+            forbiddenWord={currentRound.forbidden_word}
+          />
         </div>
 
         <motion.div

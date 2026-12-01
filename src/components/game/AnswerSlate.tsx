@@ -1,7 +1,8 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Check, Edit2, Send, Loader2, Clock } from 'lucide-react';
+import { Ban, Check, Edit2, Send, Loader2, Clock } from 'lucide-react';
 import { TactileButton } from '../ui/TactileButton';
+import { violatesForbiddenWord } from '../../utils/forbiddenWords';
 import { playPop } from '../../utils/sound';
 
 interface AnswerSlateProps {
@@ -15,6 +16,8 @@ interface AnswerSlateProps {
   isSubmitting?: boolean;
   /** Permite ativar a ficha "Aposto Tudo!" (1x por partida, fora de Morte Súbita) */
   canUseAllIn?: boolean;
+  /** Palavra proibida da rodada Bico Calado */
+  forbiddenWord?: string | null;
   /** Altere este valor a cada nova rodada para limpar o input automaticamente */
   resetKey?: string | number;
 }
@@ -30,6 +33,7 @@ export const AnswerSlate: React.FC<AnswerSlateProps> = ({
   canEdit = true,
   isSubmitting = false,
   canUseAllIn = false,
+  forbiddenWord = null,
   resetKey,
 }) => {
   const [text, setText] = useState('');
@@ -59,10 +63,11 @@ export const AnswerSlate: React.FC<AnswerSlateProps> = ({
   }, [isLocked, disabled, timeUp]);
 
   const effectiveAllIn = lockedAllIn || (canUseAllIn && allInArmed);
+  const isForbiddenViolation = !isLocked && violatesForbiddenWord(text, forbiddenWord);
 
   const handleSubmit = () => {
     const trimmed = text.trim();
-    if (!trimmed || isLocked || disabled || timeUp || isSubmitting) return;
+    if (!trimmed || isLocked || disabled || timeUp || isSubmitting || isForbiddenViolation) return;
     onSubmit(trimmed, effectiveAllIn);
   };
 
@@ -93,7 +98,9 @@ export const AnswerSlate: React.FC<AnswerSlateProps> = ({
       <div
         className={[
           'relative bg-surface border-2 rounded-card shadow-hard-lg overflow-hidden transition-all duration-200',
-          effectiveAllIn
+          isForbiddenViolation
+            ? 'border-rebel-coral ring-2 ring-rebel-coral/60'
+            : effectiveAllIn
             ? 'border-amber-500 ring-2 ring-amber-400/80 hot-streak-aura'
             : isLocked
             ? 'border-ink ring-2 ring-flow-green ring-offset-1'
@@ -184,6 +191,12 @@ export const AnswerSlate: React.FC<AnswerSlateProps> = ({
         </div>
 
         {/* Rodapé com botão de ação */}
+        {isForbiddenViolation && forbiddenWord && (
+          <div className="px-3 py-1.5 bg-rebel-coral-soft border-t border-rebel-coral/50 flex items-center justify-center gap-1.5 text-xs font-display font-bold text-rebel-coral">
+            <Ban size={13} strokeWidth={2.6} className="shrink-0" />
+            <span>Bico calado! &ldquo;{forbiddenWord}&rdquo; está proibida nesta rodada.</span>
+          </div>
+        )}
         <div className="border-t-2 border-ink bg-sand px-3 py-2 flex items-center gap-2">
           {isLocked ? (
             <>
@@ -208,7 +221,7 @@ export const AnswerSlate: React.FC<AnswerSlateProps> = ({
               size="sm"
               fullWidth
               onClick={handleSubmit}
-              disabled={!text.trim() || disabled || timeUp || isSubmitting}
+              disabled={!text.trim() || disabled || timeUp || isSubmitting || isForbiddenViolation}
             >
               {isSubmitting ? (
                 <>

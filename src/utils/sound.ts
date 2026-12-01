@@ -1161,3 +1161,34 @@ export function playReturnBirdChime(): void {
     // ignore
   }
 }
+
+/**
+ * 16. Sino dramático grave + acorde de tensão ao iniciar Voo de Desempate (Morte Súbita)
+ */
+export function playSuddenDeathBell(): void {
+  const ctx = canPlay();
+  if (!ctx) return;
+  try {
+    const now = ctx.currentTime;
+    const bellFreqs = [220, 329.63, 440, 659.25];
+    bellFreqs.forEach((freq, i) => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = i === 0 ? 'triangle' : 'sine';
+      osc.frequency.setValueAtTime(freq, now);
+      osc.frequency.exponentialRampToValueAtTime(freq * 0.992, now + 0.85);
+
+      const peak = i === 0 ? 0.14 : 0.065;
+      gain.gain.setValueAtTime(0.001, now);
+      gain.gain.linearRampToValueAtTime(peak, now + 0.015);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.85);
+
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(now);
+      osc.stop(now + 0.9);
+    });
+  } catch {
+    // ignore
+  }
+}

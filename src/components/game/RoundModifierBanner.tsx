@@ -1,10 +1,11 @@
 import React from 'react';
 import { motion } from 'framer-motion';
-import { Wind, Zap, EyeOff } from 'lucide-react';
+import { Ban, Wind, Zap, EyeOff, Trophy } from 'lucide-react';
 import type { RoundModifier } from '../../types/game';
 
 interface RoundModifierBannerProps {
   modifier?: RoundModifier;
+  forbiddenWord?: string | null;
   compact?: boolean;
   className?: string;
 }
@@ -36,10 +37,17 @@ const MODIFIER_META: Record<
     bgClass: 'bg-rebel-coral-soft border-rebel-coral text-ink',
     iconColor: 'text-rebel-coral',
   },
+  forbidden_word: {
+    title: 'Bico Calado',
+    description: 'A resposta mais óbvia foi proibida nesta rodada!',
+    bgClass: 'bg-rebel-coral-soft border-rebel-coral text-ink',
+    iconColor: 'text-rebel-coral',
+  },
 };
 
 export const RoundModifierBanner: React.FC<RoundModifierBannerProps> = ({
   modifier = 'normal',
+  forbiddenWord,
   compact = false,
   className = '',
 }) => {
@@ -64,6 +72,9 @@ export const RoundModifierBanner: React.FC<RoundModifierBannerProps> = ({
     if (modifier === 'fast_wind') {
       return <Wind size={size} className={`${meta.iconColor} shrink-0`} strokeWidth={2.5} />;
     }
+    if (modifier === 'forbidden_word') {
+      return <Ban size={size} className={`${meta.iconColor} shrink-0`} strokeWidth={2.6} />;
+    }
     return <Zap size={size} className={`${meta.iconColor} shrink-0`} strokeWidth={2.5} />;
   };
 
@@ -73,7 +84,7 @@ export const RoundModifierBanner: React.FC<RoundModifierBannerProps> = ({
       animate={{ opacity: 1, y: 0, scale: 1 }}
       transition={{ type: 'spring', stiffness: 320, damping: 24 }}
       className={[
-        'w-full rounded-btn border-2 shadow-hard-xs flex items-center justify-center gap-2 text-center',
+        'w-full rounded-btn border-2 shadow-hard-xs flex flex-wrap items-center justify-center gap-x-2 gap-y-1 text-center',
         compact ? 'px-2.5 py-1.5 text-xs' : 'px-3.5 py-2 text-xs sm:text-sm',
         meta.bgClass,
         className,
@@ -81,10 +92,49 @@ export const RoundModifierBanner: React.FC<RoundModifierBannerProps> = ({
     >
       {renderIcon()}
       <span className="font-display font-extrabold shrink-0">{meta.title}:</span>
-      <span className="font-sans font-semibold leading-snug">{meta.description}</span>
+      {modifier === 'forbidden_word' && forbiddenWord ? (
+        <span className="font-sans font-semibold leading-snug">
+          Proibido escrever{' '}
+          <strong className="px-1.5 py-0.5 rounded bg-surface border border-rebel-coral text-rebel-coral font-display font-extrabold">
+            {forbiddenWord}
+          </strong>
+        </span>
+      ) : (
+        <span className="font-sans font-semibold leading-snug">{meta.description}</span>
+      )}
     </motion.div>
   );
 };
+
+interface SuddenDeathBannerProps {
+  compact?: boolean;
+  className?: string;
+}
+
+/** Banner dramático exibido quando a rodada atual é um Voo de Desempate (Morte Súbita) */
+export const SuddenDeathBanner: React.FC<SuddenDeathBannerProps> = ({
+  compact = false,
+  className = '',
+}) => (
+  <motion.div
+    initial={{ opacity: 0, scale: 0.95, y: -6 }}
+    animate={{ opacity: 1, scale: 1, y: 0 }}
+    transition={{ type: 'spring', stiffness: 320, damping: 22 }}
+    className={[
+      'w-full rounded-btn border-2 border-amber-500 bg-nest text-[#262322] shadow-hard hot-streak-aura flex flex-wrap items-center justify-center gap-1.5 text-center',
+      compact ? 'px-2.5 py-1.5 text-xs' : 'px-4 py-2 text-xs sm:text-sm',
+      className,
+    ].join(' ')}
+  >
+    <Trophy size={compact ? 14 : 16} strokeWidth={2.6} className="shrink-0" />
+    <span className="font-display font-extrabold uppercase tracking-wide shrink-0">
+      Voo de Desempate!
+    </span>
+    <span className="font-sans font-bold leading-snug">
+      Morte Súbita pelo 1º lugar. Quem sair do bando pode perder o troféu!
+    </span>
+  </motion.div>
+);
 
 interface SecretAuthorBadgeProps {
   authorName?: string | null;

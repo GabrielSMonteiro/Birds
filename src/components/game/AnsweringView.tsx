@@ -12,7 +12,11 @@ import { CentralNest } from './CentralNest';
 import { QuestionCard } from './QuestionCard';
 import { AnswerSlate } from './AnswerSlate';
 import { PlayerSeat } from './PlayerSeat';
-import { RoundModifierBanner, SecretAuthorBadge } from './RoundModifierBanner';
+import {
+  RoundModifierBanner,
+  SecretAuthorBadge,
+  SuddenDeathBanner,
+} from './RoundModifierBanner';
 import { TactileCard } from '../ui/TactileCard';
 import { SoundToggle } from '../ui/SoundToggle';
 import { HowToPlayButton } from '../ui/HowToPlayModal';
@@ -23,6 +27,7 @@ import {
   playCardFlip,
   playPop,
   playSpecialRoundAlert,
+  playSuddenDeathBell,
   playTick,
 } from '../../utils/sound';
 import {
@@ -132,13 +137,15 @@ export const AnsweringView: React.FC<AnsweringViewProps> = ({
 
     if (currentRound?.id && flippedRoundIdRef.current !== currentRound.id) {
       flippedRoundIdRef.current = currentRound.id;
-      if (currentRound.modifier && currentRound.modifier !== 'normal') {
+      if (isSuddenDeath) {
+        playSuddenDeathBell();
+      } else if (currentRound.modifier && currentRound.modifier !== 'normal') {
         playSpecialRoundAlert();
       } else {
         playCardFlip();
       }
     }
-  }, [currentRound?.id, currentRound?.modifier]);
+  }, [currentRound?.id, currentRound?.modifier, isSuddenDeath]);
 
   // Tic-tac nos últimos 5 segundos do cronômetro
   useEffect(() => {
@@ -407,9 +414,14 @@ export const AnsweringView: React.FC<AnsweringViewProps> = ({
           <div className="flex-1 flex flex-col items-center justify-center gap-3.5 min-w-0">
             <CentralNest birdCount={room.birds_pool} totalPlayers={players.length} />
 
-            {(roundModifier !== 'normal' || currentRound.author_name) && (
+            {(isSuddenDeath || roundModifier !== 'normal' || currentRound.author_name) && (
               <div className="w-full max-w-md flex flex-col items-center gap-1.5">
-                <RoundModifierBanner modifier={roundModifier} compact />
+                {isSuddenDeath && <SuddenDeathBanner compact />}
+                <RoundModifierBanner
+                  modifier={roundModifier}
+                  forbiddenWord={currentRound.forbidden_word}
+                  compact
+                />
                 <SecretAuthorBadge authorName={currentRound.author_name} revealed={false} />
               </div>
             )}
@@ -430,6 +442,7 @@ export const AnsweringView: React.FC<AnsweringViewProps> = ({
               lockedAnswer={lockedText}
               lockedAllIn={Boolean(myAnswer?.is_all_in)}
               canUseAllIn={canUseAllIn}
+              forbiddenWord={currentRound.forbidden_word}
               onUnlock={() => setIsEditing(true)}
               canEdit={!allAnswered && !timer.isExpired}
               timeUp={timer.isExpired}
@@ -510,10 +523,15 @@ export const AnsweringView: React.FC<AnsweringViewProps> = ({
             })}
           </div>
 
-          {/* Banners de Rodada Especial / Pergunta Secreta (Mobile) */}
-          {(roundModifier !== 'normal' || currentRound.author_name) && (
+          {/* Banners de Rodada Especial / Pergunta Secreta / Desempate (Mobile) */}
+          {(isSuddenDeath || roundModifier !== 'normal' || currentRound.author_name) && (
             <div className="w-full max-w-md mx-auto flex flex-col items-center gap-1.5">
-              <RoundModifierBanner modifier={roundModifier} compact />
+              {isSuddenDeath && <SuddenDeathBanner compact />}
+              <RoundModifierBanner
+                modifier={roundModifier}
+                forbiddenWord={currentRound.forbidden_word}
+                compact
+              />
               <SecretAuthorBadge authorName={currentRound.author_name} revealed={false} />
             </div>
           )}
@@ -536,6 +554,7 @@ export const AnsweringView: React.FC<AnsweringViewProps> = ({
             lockedAnswer={lockedText}
             lockedAllIn={Boolean(myAnswer?.is_all_in)}
             canUseAllIn={canUseAllIn}
+            forbiddenWord={currentRound.forbidden_word}
             onUnlock={() => setIsEditing(true)}
             canEdit={!allAnswered && !timer.isExpired}
             timeUp={timer.isExpired}
