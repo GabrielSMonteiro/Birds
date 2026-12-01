@@ -314,6 +314,132 @@ export function importCustomQuestionsJson(
   return res;
 }
 
+const MAX_SHARED_URL_PARAM_LENGTH = 3600;
+const MAX_SHARED_DECK_ITEMS = 80;
+
+function bytesToBase64Url(bytes: Uint8Array): string {
+  let binary = '';
+  for (let i = 0; i < bytes.length; i++) {
+    binary += String.fromCharCode(bytes[i]);
+  }
+  return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/g, '');
+}
+
+function base64UrlToBytes(b64url: string): Uint8Array {
+  const normalized = b64url.replace(/-/g, '+').replace(/_/g, '/');
+  const pad = normalized.length % 4 === 0 ? '' : '='.repeat(4 - (normalized.length % 4));
+  const binary = atob(normalized + pad);
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i++) {
+    bytes[i] = binary.charCodeAt(i);
+  }
+  return bytes;
+}
+
+/**
+ * Serializa uma lista de cards pessoais em um parâmetro URL-safe (`?deck=...`)
+ * respeitando um limite confortável para compartilhamento no WhatsApp.
+ */
+export function encodeDeckToParam(list?: CustomQuestion[]): {
+  param: string;
+  includedCount: number;
+  truncated: boolean;
+} {
+  const items = (list ?? getCustomQuestions())
+    .map((q) => sanitizeQuestionText(q.text))
+    .filter((t) => t.length > 0);
+
+  if (items.length === 0) {
+    return { param: '', includedCount: 0, truncated: false };
+  }
+
+  const encoder = new TextEncoder();
+  const selected: string[] = [];
+  let lastParam = '';
+
+  for (const text of items.slice(0, MAX_SHARED_DECK_ITEMS)) {
+    const candidate = [...selected, text];
+    const encoded = bytesToBase64Url(encoder.encode(JSON.stringify(candidate)));
+    if (encoded.length > MAX_SHARED_URL_PARAM_LENGTH && selected.length > 0) {
+      break;
+    }
+    selected.push(text);
+    lastParam = encoded;
+  }
+
+  return {
+    param: lastParam,
+    includedCount: selected.length,
+    truncated: selected.length < items.length,
+  };
+}
+
+/**
+ * Decodifica o parâmetro `?deck=...` retornando uma lista sanitizada e sem duplicatas.
+ */
+export function decodeDeckFromParam(rawParam: string): string[] {
+  if (!rawParam || rawParam.length > MAX_SHARED_URL_PARAM_LENGTH * 2) return [];
+  try {
+    const bytes = base64UrlToBytes(rawParam.trim());
+    const json = new TextDecoder().decode(bytes);
+    const parsed = JSON.parse(json);
+    if (!Array.isArray(parsed)) return [];
+
+    const seen = new Set<string>();
+    const result: string[] = [];
+
+    for (const item of parsed) {
+      const rawText =
+        typeof item === 'string'
+          ? item
+          : typeof item?.text === 'string'
+          ? item.text
+          : '';
+      const clean = sanitizeQuestionText(rawText);
+      if (!clean) continue;
+      const key = normalizeForDedup(clean);
+      if (seen.has(key)) continue;
+      seen.add(key);
+      result.push(clean);
+      if (result.length >= MAX_SHARED_DECK_ITEMS) break;
+    }
+
+    return result;
+  } catch {
+    return [];
+  }
+}
+
+export function importSharedDeckTexts(
+  texts: string[]
+): { list: CustomQuestion[]; importedCount: number } {
+  const current = getCustomQuestions();
+  const seen = new Set(current.map((q) => normalizeForDedup(q.text)));
+  const additions: CustomQuestion[] = [];
+
+  for (const raw of texts) {
+    const text = sanitizeQuestionText(raw);
+    if (!text) continue;
+    const key = normalizeForDedup(text);
+    if (seen.has(key)) continue;
+    seen.add(key);
+    additions.push({
+      id: createCustomQuestionId(),
+      text,
+      category: DEFAULT_CUSTOM_CATEGORY,
+    });
+  }
+
+  if (additions.length === 0) {
+    return { list: current, importedCount: 0 };
+  }
+
+  return {
+    list: saveCustomQuestions([...additions, ...current]),
+    importedCount: additions.length,
+  };
+}
+
 function normalizeDeckMode(raw: string | null): DeckMode {
   if (raw === 'custom' || raw === 'mixed' || raw === 'default') return raw;
   return 'default';

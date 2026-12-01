@@ -5,7 +5,11 @@ export type QuestionPackId =
   | 'brasilidades'
   | 'cultura_pop'
   | 'cotidiano'
-  | 'caotico';
+  | 'caotico'
+  | 'festa_churrasco'
+  | 'escritorio'
+  | 'anos_2000'
+  | 'familia';
 
 export interface QuestionPackDef {
   id: QuestionPackId;
@@ -45,11 +49,36 @@ export const QUESTION_PACKS: QuestionPackDef[] = [
     shortLabel: 'Caótico',
     description: 'Dilemas absurdos e debates na mesa',
   },
+  {
+    id: 'festa_churrasco',
+    label: 'Festa & Churrasco',
+    shortLabel: 'Churrasco',
+    description: 'Picanha, pagode, rolê e resenha de domingo',
+  },
+  {
+    id: 'escritorio',
+    label: 'Escritório & Firma',
+    shortLabel: 'Firma',
+    description: 'Reuniões, café, home office e jargões',
+  },
+  {
+    id: 'anos_2000',
+    label: 'Nostalgia Anos 2000',
+    shortLabel: 'Anos 2000',
+    description: 'MSN, Orkut, lan house e infância raiz',
+  },
+  {
+    id: 'familia',
+    label: 'Família',
+    shortLabel: 'Família',
+    description: 'Leve e divertida para todas as idades',
+  },
 ];
 
 export const ALL_PACK_IDS: QuestionPackId[] = QUESTION_PACKS.map((p) => p.id);
 
 export const ACTIVE_PACKS_STORAGE_KEY = 'segue_o_bando_active_packs';
+const KNOWN_PACKS_STORAGE_KEY = 'segue_o_bando_known_packs';
 
 export interface StandardQuestion {
   id: number;
@@ -88,7 +117,7 @@ function classifyLegacyQuestion(raw: RawJsonQuestion): QuestionPackId {
 }
 
 const EXTRA_QUESTIONS: StandardQuestion[] = [
-  // +15 Brasilidades (total >= 45)
+  // +15 Brasilidades
   { id: 201, categoria: 'Brasilidades', category: 'brasilidades', texto: 'Uma frase que toda mãe brasileira já disse.' },
   { id: 202, categoria: 'Brasilidades', category: 'brasilidades', texto: 'Melhor sabor de coxinha ou salgado de padaria.' },
   { id: 203, categoria: 'Brasilidades', category: 'brasilidades', texto: 'Um clássico da TV aberta brasileira.' },
@@ -105,7 +134,7 @@ const EXTRA_QUESTIONS: StandardQuestion[] = [
   { id: 214, categoria: 'Brasilidades', category: 'brasilidades', texto: 'Algo clássico de almoço na casa da avó.' },
   { id: 215, categoria: 'Brasilidades', category: 'brasilidades', texto: 'Uma música sertaneja ou pagode que todo mundo sabe cantar.' },
 
-  // +15 Cultura Pop & Internet (total = 40)
+  // +15 Cultura Pop & Internet
   { id: 216, categoria: 'Cultura Pop & Internet', category: 'cultura_pop', texto: 'Um aplicativo que você abre sem nem perceber.' },
   { id: 217, categoria: 'Cultura Pop & Internet', category: 'cultura_pop', texto: 'Melhor vilão da cultura pop.' },
   { id: 218, categoria: 'Cultura Pop & Internet', category: 'cultura_pop', texto: 'Um jogo de videogame que marcou gerações.' },
@@ -122,7 +151,7 @@ const EXTRA_QUESTIONS: StandardQuestion[] = [
   { id: 229, categoria: 'Cultura Pop & Internet', category: 'cultura_pop', texto: 'Tipo de vídeo que te prende de madrugada na internet.' },
   { id: 230, categoria: 'Cultura Pop & Internet', category: 'cultura_pop', texto: 'Um clássico do cinema que todo mundo finge que já assistiu.' },
 
-  // +15 Caótico (total = 40)
+  // +15 Caótico
   { id: 231, categoria: 'Caótico', category: 'caotico', texto: 'Um crime leve que quase todo mundo já cometeu.' },
   { id: 232, categoria: 'Caótico', category: 'caotico', texto: 'A pior desculpa para furar um rolê de última hora.' },
   { id: 233, categoria: 'Caótico', category: 'caotico', texto: 'Um animal que você acha que venceria no mano a mano.' },
@@ -138,6 +167,189 @@ const EXTRA_QUESTIONS: StandardQuestion[] = [
   { id: 243, categoria: 'Caótico', category: 'caotico', texto: 'Um objeto da sua sala que seria sua arma num apocalipse zumbi.' },
   { id: 244, categoria: 'Caótico', category: 'caotico', texto: 'A pior frase para mandar sem querer no grupo da família.' },
   { id: 245, categoria: 'Caótico', category: 'caotico', texto: 'Se os animais falassem, qual seria o mais fofoqueiro?' },
+
+  // +25 Perguntas Dinâmicas com {JOGADOR} (distribuídas entre os pacotes existentes)
+  { id: 246, categoria: 'Caótico', category: 'caotico', texto: 'Qual superpoder combinaria perfeitamente com {JOGADOR}?' },
+  { id: 247, categoria: 'Caótico', category: 'caotico', texto: 'O que {JOGADOR} compraria primeiro se ganhasse na loteria hoje?' },
+  { id: 248, categoria: 'Caótico', category: 'caotico', texto: 'Em um filme de terror, qual seria o primeiro erro de {JOGADOR}?' },
+  { id: 249, categoria: 'Caótico', category: 'caotico', texto: 'Qual animal de estimação exótico {JOGADOR} teria em casa?' },
+  { id: 250, categoria: 'Caótico', category: 'caotico', texto: 'Por qual motivo bobo {JOGADOR} viraria manchete de jornal?' },
+  { id: 251, categoria: 'Caótico', category: 'caotico', texto: 'Se {JOGADOR} abrisse um restaurante, qual seria o prato chefe?' },
+  { id: 252, categoria: 'Caótico', category: 'caotico', texto: 'Qual profissão alternativa {JOGADOR} exerceria com excelência?' },
+  { id: 253, categoria: 'Caótico', category: 'caotico', texto: 'O que não pode faltar na mochila de {JOGADOR} numa ilha deserta?' },
+  { id: 254, categoria: 'Caótico', category: 'caotico', texto: 'Qual mentira clássica {JOGADOR} contaria para sair cedo de uma festa?' },
+  { id: 255, categoria: 'Caótico', category: 'caotico', texto: 'Se {JOGADOR} entrasse num reality show, quanto tempo duraria?' },
+  { id: 256, categoria: 'Cotidiano & Faculdade', category: 'cotidiano', texto: 'O que {JOGADOR} mais esquece em casa quando sai com pressa?' },
+  { id: 257, categoria: 'Cotidiano & Faculdade', category: 'cotidiano', texto: 'Qual aplicativo ocupa mais tempo no celular de {JOGADOR}?' },
+  { id: 258, categoria: 'Cotidiano & Faculdade', category: 'cotidiano', texto: 'Qual comida {JOGADOR} pediria de madrugada sem pensar duas vezes?' },
+  { id: 259, categoria: 'Cotidiano & Faculdade', category: 'cotidiano', texto: 'Qual viagem dos sonhos combina mais com {JOGADOR}?' },
+  { id: 260, categoria: 'Cotidiano & Faculdade', category: 'cotidiano', texto: 'O que faz {JOGADOR} perder a paciência em menos de 5 segundos?' },
+  { id: 261, categoria: 'Cotidiano & Faculdade', category: 'cotidiano', texto: 'Um presente certeiro para dar no aniversário de {JOGADOR}.' },
+  { id: 262, categoria: 'Cotidiano & Faculdade', category: 'cotidiano', texto: 'O que {JOGADOR} costuma fazer no domingo à noite?' },
+  { id: 263, categoria: 'Cultura Pop & Internet', category: 'cultura_pop', texto: 'Qual personagem de filme ou desenho é a cara de {JOGADOR}?' },
+  { id: 264, categoria: 'Cultura Pop & Internet', category: 'cultura_pop', texto: 'Qual música tocaria quando {JOGADOR} entra em câmera lenta na sala?' },
+  { id: 265, categoria: 'Cultura Pop & Internet', category: 'cultura_pop', texto: 'Que tipo de vídeo {JOGADOR} gravaria se virasse influencer?' },
+  { id: 266, categoria: 'Brasilidades', category: 'brasilidades', texto: 'Qual sabor de pastel {JOGADOR} pediria na feira de domingo?' },
+  { id: 267, categoria: 'Brasilidades', category: 'brasilidades', texto: 'Qual gíria brasileira {JOGADOR} fala sem nem perceber?' },
+  { id: 268, categoria: 'Clássico', category: 'classico', texto: 'Se {JOGADOR} fosse um sabor de sorvete, qual seria?' },
+  { id: 269, categoria: 'Clássico', category: 'classico', texto: 'Qual esporte olímpico {JOGADOR} teria mais chance de ganhar medalha?' },
+  { id: 270, categoria: 'Clássico', category: 'classico', texto: 'Qual animal melhor representa a personalidade de {JOGADOR}?' },
+
+  // =========================================================
+  // NOVO PACOTE: Festa & Churrasco (35 perguntas)
+  // =========================================================
+  { id: 271, categoria: 'Festa & Churrasco', category: 'festa_churrasco', texto: 'Item que nunca pode faltar num churrasco de respeito.' },
+  { id: 272, categoria: 'Festa & Churrasco', category: 'festa_churrasco', texto: 'Melhor acompanhamento de churrasco além da carne.' },
+  { id: 273, categoria: 'Festa & Churrasco', category: 'festa_churrasco', texto: 'Uma música que levanta todo mundo na festa quando toca.' },
+  { id: 274, categoria: 'Festa & Churrasco', category: 'festa_churrasco', texto: 'O que acaba primeiro em qualquer churrasco com amigos?' },
+  { id: 275, categoria: 'Festa & Churrasco', category: 'festa_churrasco', texto: 'Um clássico salgadinho de festa de aniversário.' },
+  { id: 276, categoria: 'Festa & Churrasco', category: 'festa_churrasco', texto: 'A bebida oficial de domingo no sol.' },
+  { id: 277, categoria: 'Festa & Churrasco', category: 'festa_churrasco', texto: 'Algo que o churrasqueiro sempre fala enquanto assa a carne.' },
+  { id: 278, categoria: 'Festa & Churrasco', category: 'festa_churrasco', texto: 'Melhor corte de carne para colocar na grelha.' },
+  { id: 279, categoria: 'Festa & Churrasco', category: 'festa_churrasco', texto: 'Um jogo clássico de mesa ou baralho para jogar na resenha.' },
+  { id: 280, categoria: 'Festa & Churrasco', category: 'festa_churrasco', texto: 'O que todo mundo leva quando dizem "cada um traz uma coisa"?' },
+  { id: 281, categoria: 'Festa & Churrasco', category: 'festa_churrasco', texto: 'A melhor comida para curar o cansaço pós-festa.' },
+  { id: 282, categoria: 'Festa & Churrasco', category: 'festa_churrasco', texto: 'Algo que sempre estraga o clima de uma festa.' },
+  { id: 283, categoria: 'Festa & Churrasco', category: 'festa_churrasco', texto: 'Melhor música para cantar gritando no karaokê.' },
+  { id: 284, categoria: 'Festa & Churrasco', category: 'festa_churrasco', texto: 'Qual doce de festa infantil desaparece primeiro da mesa?' },
+  { id: 285, categoria: 'Festa & Churrasco', category: 'festa_churrasco', texto: 'Um petisco obrigatório de boteco.' },
+  { id: 286, categoria: 'Festa & Churrasco', category: 'festa_churrasco', texto: 'O que sempre acontece quando a caixinha Bluetooth fica liberada?' },
+  { id: 287, categoria: 'Festa & Churrasco', category: 'festa_churrasco', texto: 'Qual sabor de bolo de aniversário agrada quase todo mundo?' },
+  { id: 288, categoria: 'Festa & Churrasco', category: 'festa_churrasco', texto: 'Algo que todo mundo esquece de comprar antes da festa começar.' },
+  { id: 289, categoria: 'Festa & Churrasco', category: 'festa_churrasco', texto: 'Melhor tema para uma festa à fantasia.' },
+  { id: 290, categoria: 'Festa & Churrasco', category: 'festa_churrasco', texto: 'O que fazer quando a chuva cai bem no meio do churrasco?' },
+  { id: 291, categoria: 'Festa & Churrasco', category: 'festa_churrasco', texto: 'Um clássico drink ou batida de festa.' },
+  { id: 292, categoria: 'Festa & Churrasco', category: 'festa_churrasco', texto: 'A melhor hora do churrasco (pão de alho, sobremesa, etc.).' },
+  { id: 293, categoria: 'Festa & Churrasco', category: 'festa_churrasco', texto: 'Algo que sempre sobra na geladeira no dia seguinte da festa.' },
+  { id: 294, categoria: 'Festa & Churrasco', category: 'festa_churrasco', texto: 'Uma música de pagode anos 90 que todo brasileiro sabe.' },
+  { id: 295, categoria: 'Festa & Churrasco', category: 'festa_churrasco', texto: 'Qual fruta fica incrível na caipirinha ou no suco gelado?' },
+  { id: 296, categoria: 'Festa & Churrasco', category: 'festa_churrasco', texto: 'O que não pode faltar numa festa junina.' },
+  { id: 297, categoria: 'Festa & Churrasco', category: 'festa_churrasco', texto: 'Aquele amigo clássico que existe em todo rolê.' },
+  { id: 298, categoria: 'Festa & Churrasco', category: 'festa_churrasco', texto: 'Melhor comida de madrugada depois de voltar da balada.' },
+  { id: 299, categoria: 'Festa & Churrasco', category: 'festa_churrasco', texto: 'Um sinal claro de que a festa já está chegando ao fim.' },
+  { id: 300, categoria: 'Festa & Churrasco', category: 'festa_churrasco', texto: 'Qual sabor de espetinho de rua é imbatível?' },
+  { id: 301, categoria: 'Festa & Churrasco', category: 'festa_churrasco', texto: 'O que {JOGADOR} sempre faz primeiro quando chega num churrasco?' },
+  { id: 302, categoria: 'Festa & Churrasco', category: 'festa_churrasco', texto: 'Qual função {JOGADOR} assumiria num churrasco da turma?' },
+  { id: 303, categoria: 'Festa & Churrasco', category: 'festa_churrasco', texto: 'Qual música {JOGADOR} colocaria na caixinha de som da festa?' },
+  { id: 304, categoria: 'Festa & Churrasco', category: 'festa_churrasco', texto: 'Melhor lugar para comemorar um aniversário em grupo.' },
+  { id: 305, categoria: 'Festa & Churrasco', category: 'festa_churrasco', texto: 'O famoso "marmitex" que todo convidado leva no final da festa.' },
+
+  // =========================================================
+  // NOVO PACOTE: Escritório & Firma (35 perguntas)
+  // =========================================================
+  { id: 306, categoria: 'Escritório & Firma', category: 'escritorio', texto: 'A frase mais repetida em reuniões online.' },
+  { id: 307, categoria: 'Escritório & Firma', category: 'escritorio', texto: 'Um jargão corporativo que quase ninguém aguenta mais ouvir.' },
+  { id: 308, categoria: 'Escritório & Firma', category: 'escritorio', texto: 'A melhor parte do trabalho em home office.' },
+  { id: 309, categoria: 'Escritório & Firma', category: 'escritorio', texto: 'A pior coisa que pode acontecer com a câmera ligada na call.' },
+  { id: 310, categoria: 'Escritório & Firma', category: 'escritorio', texto: 'O que nunca pode faltar na mesa do escritório.' },
+  { id: 311, categoria: 'Escritório & Firma', category: 'escritorio', texto: 'Melhor horário do dia no expediente.' },
+  { id: 312, categoria: 'Escritório & Firma', category: 'escritorio', texto: 'Algo que todo mundo faz na sexta-feira depois das 16h.' },
+  { id: 313, categoria: 'Escritório & Firma', category: 'escritorio', texto: 'Um clássico lanche da tarde na firma.' },
+  { id: 314, categoria: 'Escritório & Firma', category: 'escritorio', texto: 'O pior dia da semana para marcar uma reunião às 8h.' },
+  { id: 315, categoria: 'Escritório & Firma', category: 'escritorio', texto: 'Um benefício corporativo que todo mundo valoriza.' },
+  { id: 316, categoria: 'Escritório & Firma', category: 'escritorio', texto: 'O que todo mundo finge que leu antes de clicar em "Concordo".' },
+  { id: 317, categoria: 'Escritório & Firma', category: 'escritorio', texto: 'Algo que some misteriosamente na copa ou geladeira da firma.' },
+  { id: 318, categoria: 'Escritório & Firma', category: 'escritorio', texto: 'A desculpa mais clássica para atrasar numa reunião.' },
+  { id: 319, categoria: 'Escritório & Firma', category: 'escritorio', texto: 'Um som que dá arrepio em quem trabalha no computador.' },
+  { id: 320, categoria: 'Escritório & Firma', category: 'escritorio', texto: 'O que todo mundo faz quando a internet da empresa cai.' },
+  { id: 321, categoria: 'Escritório & Firma', category: 'escritorio', texto: 'Melhor lugar para o happy hour depois do expediente.' },
+  { id: 322, categoria: 'Escritório & Firma', category: 'escritorio', texto: 'Algo que só quem já usou Excel entende.' },
+  { id: 323, categoria: 'Escritório & Firma', category: 'escritorio', texto: 'O presente clássico de amigo secreto da firma.' },
+  { id: 324, categoria: 'Escritório & Firma', category: 'escritorio', texto: 'Uma mensagem de bom dia ou despedida clássica no chat do trabalho.' },
+  { id: 325, categoria: 'Escritório & Firma', category: 'escritorio', texto: 'A melhor sensação de todas no trabalho.' },
+  { id: 326, categoria: 'Escritório & Firma', category: 'escritorio', texto: 'O que todo mundo checa primeiro quando abre o computador na segunda.' },
+  { id: 327, categoria: 'Escritório & Firma', category: 'escritorio', texto: 'Algo que faz uma reunião de 15 minutos virar 1 hora.' },
+  { id: 328, categoria: 'Escritório & Firma', category: 'escritorio', texto: 'Qual bebida mantém o escritório inteiro funcionando?' },
+  { id: 329, categoria: 'Escritório & Firma', category: 'escritorio', texto: 'A roupa oficial da cintura para baixo no home office.' },
+  { id: 330, categoria: 'Escritório & Firma', category: 'escritorio', texto: 'Um erro clássico ao mandar um e-mail importante.' },
+  { id: 331, categoria: 'Escritório & Firma', category: 'escritorio', texto: 'O que nunca pode faltar na festa de fim de ano da empresa.' },
+  { id: 332, categoria: 'Escritório & Firma', category: 'escritorio', texto: 'Uma desculpa clássica para sair da mesa e ir tomar café.' },
+  { id: 333, categoria: 'Escritório & Firma', category: 'escritorio', texto: 'Qual aba fica escondida aberta enquanto o chefe passa atrás?' },
+  { id: 334, categoria: 'Escritório & Firma', category: 'escritorio', texto: 'O que todo mundo espera na semana do feriado prolongado.' },
+  { id: 335, categoria: 'Escritório & Firma', category: 'escritorio', texto: 'Um item de papelaria que todo mundo adora usar.' },
+  { id: 336, categoria: 'Escritório & Firma', category: 'escritorio', texto: 'Qual seria o cargo de {JOGADOR} se a turma abrisse uma startup?' },
+  { id: 337, categoria: 'Escritório & Firma', category: 'escritorio', texto: 'O que {JOGADOR} faria durante uma reunião que podia ter sido um e-mail?' },
+  { id: 338, categoria: 'Escritório & Firma', category: 'escritorio', texto: 'Qual brinde da empresa todo funcionário realmente gosta de ganhar?' },
+  { id: 339, categoria: 'Escritório & Firma', category: 'escritorio', texto: 'O primeiro pensamento quando chega o aviso "férias aprovadas".' },
+  { id: 340, categoria: 'Escritório & Firma', category: 'escritorio', texto: 'Qual ferramenta de trabalho salva vidas todo dia?' },
+
+  // =========================================================
+  // NOVO PACOTE: Nostalgia Anos 2000 (35 perguntas)
+  // =========================================================
+  { id: 341, categoria: 'Nostalgia Anos 2000', category: 'anos_2000', texto: 'Um desenho clássico que passava de manhã na TV Globinho ou Bom Dia & Cia.' },
+  { id: 342, categoria: 'Nostalgia Anos 2000', category: 'anos_2000', texto: 'Algo inesquecível da época do Orkut.' },
+  { id: 343, categoria: 'Nostalgia Anos 2000', category: 'anos_2000', texto: 'Um jogo obrigatório de lan house nos anos 2000.' },
+  { id: 344, categoria: 'Nostalgia Anos 2000', category: 'anos_2000', texto: 'Algo que todo mundo fazia no MSN Messenger.' },
+  { id: 345, categoria: 'Nostalgia Anos 2000', category: 'anos_2000', texto: 'Um doce ou salgadinho da infância que traz nostalgia na hora.' },
+  { id: 346, categoria: 'Nostalgia Anos 2000', category: 'anos_2000', texto: 'Um jogo lendário de PlayStation 2.' },
+  { id: 347, categoria: 'Nostalgia Anos 2000', category: 'anos_2000', texto: 'Um brinquedo que virou febre na escola.' },
+  { id: 348, categoria: 'Nostalgia Anos 2000', category: 'anos_2000', texto: 'Algo que só quem usou internet discada vai lembrar.' },
+  { id: 349, categoria: 'Nostalgia Anos 2000', category: 'anos_2000', texto: 'Uma banda ou cantor que marcou os anos 2000 no Brasil.' },
+  { id: 350, categoria: 'Nostalgia Anos 2000', category: 'anos_2000', texto: 'Um filme da Sessão da Tarde que passou mil vezes.' },
+  { id: 351, categoria: 'Nostalgia Anos 2000', category: 'anos_2000', texto: 'Um celular indestrutível ou icônico daquela época.' },
+  { id: 352, categoria: 'Nostalgia Anos 2000', category: 'anos_2000', texto: 'Algo que todo mundo colecionava na infância.' },
+  { id: 353, categoria: 'Nostalgia Anos 2000', category: 'anos_2000', texto: 'Um jogo clássico de navegador (Click Jogos, Friv, Habbo, etc.).' },
+  { id: 354, categoria: 'Nostalgia Anos 2000', category: 'anos_2000', texto: 'Uma brincadeira de rua clássica do fim de tarde.' },
+  { id: 355, categoria: 'Nostalgia Anos 2000', category: 'anos_2000', texto: 'Um programa de auditório ou humorístico marcante dos anos 2000.' },
+  { id: 356, categoria: 'Nostalgia Anos 2000', category: 'anos_2000', texto: 'O que todo mundo fazia quando o CD do jogo arranhava.' },
+  { id: 357, categoria: 'Nostalgia Anos 2000', category: 'anos_2000', texto: 'Uma música pop internacional que tocava em toda festa de 15 anos.' },
+  { id: 358, categoria: 'Nostalgia Anos 2000', category: 'anos_2000', texto: 'Um item de material escolar que todo mundo queria ter.' },
+  { id: 359, categoria: 'Nostalgia Anos 2000', category: 'anos_2000', texto: 'Uma novela teen ou série adolescente que marcou geração.' },
+  { id: 360, categoria: 'Nostalgia Anos 2000', category: 'anos_2000', texto: 'Um site ou programa usado para baixar músicas naquela época.' },
+  { id: 361, categoria: 'Nostalgia Anos 2000', category: 'anos_2000', texto: 'Algo que sumiu das casas depois que o streaming chegou.' },
+  { id: 362, categoria: 'Nostalgia Anos 2000', category: 'anos_2000', texto: 'Um anime que todo mundo corria da escola para assistir.' },
+  { id: 363, categoria: 'Nostalgia Anos 2000', category: 'anos_2000', texto: 'Uma moda ou penteado dos anos 2000 que hoje dá risada.' },
+  { id: 364, categoria: 'Nostalgia Anos 2000', category: 'anos_2000', texto: 'O que vinha de brinde dentro do salgadinho ou cereal.' },
+  { id: 365, categoria: 'Nostalgia Anos 2000', category: 'anos_2000', texto: 'Um jogo que já vinha instalado no Windows.' },
+  { id: 366, categoria: 'Nostalgia Anos 2000', category: 'anos_2000', texto: 'Uma frase clássica de locadora de DVD.' },
+  { id: 367, categoria: 'Nostalgia Anos 2000', category: 'anos_2000', texto: 'Um desenho do Cartoon Network ou Nickelodeon inesquecível.' },
+  { id: 368, categoria: 'Nostalgia Anos 2000', category: 'anos_2000', texto: 'Algo que dava muito medo quando você era criança.' },
+  { id: 369, categoria: 'Nostalgia Anos 2000', category: 'anos_2000', texto: 'Um toque de celular famoso da era dos botões.' },
+  { id: 370, categoria: 'Nostalgia Anos 2000', category: 'anos_2000', texto: 'O maior drama de usar computador compartilhado com a família.' },
+  { id: 371, categoria: 'Nostalgia Anos 2000', category: 'anos_2000', texto: 'Uma comunidade engraçada que existia no Orkut.' },
+  { id: 372, categoria: 'Nostalgia Anos 2000', category: 'anos_2000', texto: 'O melhor lanche da cantina da escola.' },
+  { id: 373, categoria: 'Nostalgia Anos 2000', category: 'anos_2000', texto: 'Um livro ou saga que todo jovem leu nos anos 2000.' },
+  { id: 374, categoria: 'Nostalgia Anos 2000', category: 'anos_2000', texto: 'Qual brinquedo ou jogo antigo {JOGADOR} ainda jogaria hoje?' },
+  { id: 375, categoria: 'Nostalgia Anos 2000', category: 'anos_2000', texto: 'Um clássico comercial de TV da infância que todo mundo lembra.' },
+
+  // =========================================================
+  // NOVO PACOTE: Família (35 perguntas)
+  // =========================================================
+  { id: 376, categoria: 'Família', category: 'familia', texto: 'Melhor comida de almoço de domingo em família.' },
+  { id: 377, categoria: 'Família', category: 'familia', texto: 'Uma sobremesa que agrada avós, pais e crianças.' },
+  { id: 378, categoria: 'Família', category: 'familia', texto: 'Melhor filme para assistir com a família inteira no sofá.' },
+  { id: 379, categoria: 'Família', category: 'familia', texto: 'Um jogo de tabuleiro clássico de reuniões de família.' },
+  { id: 380, categoria: 'Família', category: 'familia', texto: 'O que nunca pode faltar na ceia de Natal.' },
+  { id: 381, categoria: 'Família', category: 'familia', texto: 'Melhor sabor de bolo caseiro para o café da tarde.' },
+  { id: 382, categoria: 'Família', category: 'familia', texto: 'Um destino perfeito para férias em família.' },
+  { id: 383, categoria: 'Família', category: 'familia', texto: 'Algo que sempre acontece quando a família tenta tirar uma foto junto.' },
+  { id: 384, categoria: 'Família', category: 'familia', texto: 'Um animal fofo que toda criança pede de presente.' },
+  { id: 385, categoria: 'Família', category: 'familia', texto: 'Melhor passeio de fim de semana com a família.' },
+  { id: 386, categoria: 'Família', category: 'familia', texto: 'Uma fruta favorita da maioria das pessoas.' },
+  { id: 387, categoria: 'Família', category: 'familia', texto: 'A tarefa doméstica que ninguém gosta de fazer.' },
+  { id: 388, categoria: 'Família', category: 'familia', texto: 'Algo gostoso de fazer em um dia chuvoso em casa.' },
+  { id: 389, categoria: 'Família', category: 'familia', texto: 'Um cheiro de comida que dá água na boca na hora.' },
+  { id: 390, categoria: 'Família', category: 'familia', texto: 'Qual sabor de pizza une toda a família sem briga?' },
+  { id: 391, categoria: 'Família', category: 'familia', texto: 'Uma brincadeira clássica para jogar em viagem de carro.' },
+  { id: 392, categoria: 'Família', category: 'familia', texto: 'O que toda avó sempre oferece quando você visita.' },
+  { id: 393, categoria: 'Família', category: 'familia', texto: 'Melhor sabor de suco natural bem gelado.' },
+  { id: 394, categoria: 'Família', category: 'familia', texto: 'Um lugar clássico para levar as crianças no feriado.' },
+  { id: 395, categoria: 'Família', category: 'familia', texto: 'Algo que todo mundo procura e ninguém acha dentro de casa.' },
+  { id: 396, categoria: 'Família', category: 'familia', texto: 'Melhor cor para pintar um quarto aconchegante.' },
+  { id: 397, categoria: 'Família', category: 'familia', texto: 'Um super-herói que crianças e adultos conhecem.' },
+  { id: 398, categoria: 'Família', category: 'familia', texto: 'Qual estação do ano a maioria prefere?' },
+  { id: 399, categoria: 'Família', category: 'familia', texto: 'Algo essencial para levar na mala da praia.' },
+  { id: 400, categoria: 'Família', category: 'familia', texto: 'Melhor acompanhamento para comer com pipoca assistindo filme.' },
+  { id: 401, categoria: 'Família', category: 'familia', texto: 'Um conto de fadas ou história infantil que todo mundo sabe.' },
+  { id: 402, categoria: 'Família', category: 'familia', texto: 'O que costuma sumir sempre na hora de lavar roupa?' },
+  { id: 403, categoria: 'Família', category: 'familia', texto: 'Melhor comida de café da manhã de hotel.' },
+  { id: 404, categoria: 'Família', category: 'familia', texto: 'Um instrumento musical bonito de ouvir ao vivo.' },
+  { id: 405, categoria: 'Família', category: 'familia', texto: 'Algo que deixa a casa inteira mais alegre.' },
+  { id: 406, categoria: 'Família', category: 'familia', texto: 'Qual talento especial {JOGADOR} tem ou deveria ter?' },
+  { id: 407, categoria: 'Família', category: 'familia', texto: 'Se {JOGADOR} fosse cozinhar hoje para todo mundo, o que faria?' },
+  { id: 408, categoria: 'Família', category: 'familia', texto: 'Um esporte divertido de assistir na televisão.' },
+  { id: 409, categoria: 'Família', category: 'familia', texto: 'Melhor presente de Dia das Mães ou Dia dos Pais.' },
+  { id: 410, categoria: 'Família', category: 'familia', texto: 'A melhor invenção para facilitar a vida dentro de casa.' },
 ];
 
 export const STANDARD_QUESTIONS: StandardQuestion[] = [
@@ -160,12 +372,34 @@ export function getActiveQuestionPacks(): QuestionPackId[] {
   try {
     if (typeof localStorage === 'undefined') return [...ALL_PACK_IDS];
     const raw = localStorage.getItem(ACTIVE_PACKS_STORAGE_KEY);
-    if (!raw) return [...ALL_PACK_IDS];
+    if (!raw) {
+      localStorage.setItem(KNOWN_PACKS_STORAGE_KEY, JSON.stringify(ALL_PACK_IDS));
+      return [...ALL_PACK_IDS];
+    }
     const parsed = JSON.parse(raw);
     if (!Array.isArray(parsed)) return [...ALL_PACK_IDS];
     const valid = parsed.filter((id): id is QuestionPackId =>
       ALL_PACK_IDS.includes(id as QuestionPackId)
     );
+
+    // Ativa automaticamente novos pacotes lançados que o usuário ainda não conhecia
+    const rawKnown = localStorage.getItem(KNOWN_PACKS_STORAGE_KEY);
+    let knownSet: Set<string>;
+    if (rawKnown) {
+      const parsedKnown = JSON.parse(rawKnown);
+      knownSet = new Set(Array.isArray(parsedKnown) ? parsedKnown : []);
+    } else {
+      knownSet = new Set(['classico', 'brasilidades', 'cultura_pop', 'cotidiano', 'caotico']);
+    }
+
+    const newlyAdded = ALL_PACK_IDS.filter((id) => !knownSet.has(id));
+    if (newlyAdded.length > 0) {
+      const merged = Array.from(new Set([...valid, ...newlyAdded]));
+      localStorage.setItem(ACTIVE_PACKS_STORAGE_KEY, JSON.stringify(merged));
+      localStorage.setItem(KNOWN_PACKS_STORAGE_KEY, JSON.stringify(ALL_PACK_IDS));
+      return merged.length > 0 ? merged : [...ALL_PACK_IDS];
+    }
+
     return valid.length > 0 ? Array.from(new Set(valid)) : [...ALL_PACK_IDS];
   } catch {
     return [...ALL_PACK_IDS];
@@ -180,6 +414,7 @@ export function setActiveQuestionPacks(packs: QuestionPackId[]): QuestionPackId[
   try {
     if (typeof localStorage !== 'undefined') {
       localStorage.setItem(ACTIVE_PACKS_STORAGE_KEY, JSON.stringify(safe));
+      localStorage.setItem(KNOWN_PACKS_STORAGE_KEY, JSON.stringify(ALL_PACK_IDS));
     }
   } catch {
     // ignore storage errors

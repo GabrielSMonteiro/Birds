@@ -7,6 +7,12 @@ import {
 import { getActiveQuestionPacks } from '../data/questions';
 import { getSecretHatQueue, popNextSecretHatQuestion } from '../utils/secretHat';
 import {
+  getLastPickedPlaceholderPlayerId,
+  hasPlayerPlaceholder,
+  resolveQuestionPlaceholders,
+  saveLastPickedPlaceholderPlayerId,
+} from '../utils/questionTemplates';
+import {
   autoGroupAnswers,
   calculateRoundScores,
   isValidAnswer,
@@ -167,21 +173,24 @@ export async function startGame(
 
   saveSpecialTracker(room.id, { lastModifier: 'normal', normalStreak: 0 });
 
-  return startNextRound({
-    ...room,
-    birds_pool: initialPool,
-    current_round: 0,
-  });
+  return startNextRound(
+    {
+      ...room,
+      birds_pool: initialPool,
+      current_round: 0,
+    },
+    { players }
+  );
 }
 
 /**
  * Sorteia a próxima pergunta (intercalando a Cartola Secreta quando houver),
- * define modificador de rodada especial e avança a sala para ANSWERING.
+ * resolve placeholders `{JOGADOR}`, define modificador de rodada especial e avança a sala para ANSWERING.
  * Ordem crítica: primeiro INSERT em rounds, e somente após sucesso UPDATE em rooms.
  */
 export async function startNextRound(
   room: Room,
-  options?: { isSuddenDeath?: boolean }
+  options?: { isSuddenDeath?: boolean; players?: Player[] }
 ): Promise<{ round: Round; room: Room }> {
   const supabase = getSupabaseClient();
 
@@ -233,6 +242,24 @@ export async function startNextRound(
     questionText = picked.question.texto;
     questionCategory = picked.question.categoria;
     nextUsedIds = picked.nextUsedIds;
+  }
+
+  // 1.5) Resolve marcador dinâmico `{JOGADOR}` com um participante real da sala
+  if (hasPlayerPlaceholder(questionText)) {
+    let roomPlayers: Pick<Player, 'id' | 'name'>[] = options?.players ?? [];
+    if (roomPlayers.length === 0) {
+      const { data: fetchedPlayers } = await supabase
+        .from('players')
+        .select('id, name')
+        .eq('room_id', room.id);
+      roomPlayers = (fetchedPlayers ?? []) as Pick<Player, 'id' | 'name'>[];
+    }
+    const lastPickedId = getLastPickedPlaceholderPlayerId(room.id);
+    const resolved = resolveQuestionPlaceholders(questionText, roomPlayers, {
+      lastPickedId,
+    });
+    questionText = resolved.text;
+    saveLastPickedPlaceholderPlayerId(room.id, resolved.pickedPlayerId);
   }
 
   // 2) Sorteia modificador de Rodada Especial

@@ -11,6 +11,8 @@ import {
   Loader2,
   Tv,
   Volume2,
+  Check,
+  X,
 } from 'lucide-react';
 import { TactileButton } from '../components/ui/TactileButton';
 import { TactileCard } from '../components/ui/TactileCard';
@@ -23,8 +25,10 @@ import { STANDARD_QUESTIONS } from '../data/questions';
 import { supabase, isSupabaseConfigured, supabaseConfigError } from '../lib/supabase';
 import { BIRD_CALL_LABELS, playBirdCall, playPop } from '../utils/sound';
 import {
+  decodeDeckFromParam,
   getCustomQuestions,
   getSavedPreferredDeckMode,
+  importSharedDeckTexts,
   setRoomDeckMode,
   setSavedPreferredDeckMode,
   subscribeCustomQuestions,
@@ -56,16 +60,53 @@ export const HomePage: React.FC = () => {
   const [callPulseKey, setCallPulseKey] = useState(0);
   const callTimerRef = useRef<number | null>(null);
 
-  // Baralho local pessoal
+  // Baralho local pessoal + importação via link ?deck=...
   const [customCount, setCustomCount] = useState<number>(() => getCustomQuestions().length);
   const [deckMode, setDeckMode] = useState<DeckMode>(() => getSavedPreferredDeckMode());
   const [isDeckModalOpen, setIsDeckModalOpen] = useState(false);
+  const [sharedDeckPreview, setSharedDeckPreview] = useState<string[] | null>(null);
+  const [sharedDeckNotice, setSharedDeckNotice] = useState<string | null>(null);
 
   useEffect(() => {
     return subscribeCustomQuestions(() => {
       setCustomCount(getCustomQuestions().length);
     });
   }, []);
+
+  // Detecta baralho compartilhado via URL (?deck=...)
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const params = new URLSearchParams(window.location.search);
+    const rawDeck = params.get('deck');
+    if (!rawDeck) return;
+
+    const decoded = decodeDeckFromParam(rawDeck);
+    if (decoded.length > 0) {
+      setSharedDeckPreview(decoded);
+    }
+
+    params.delete('deck');
+    const cleanSearch = params.toString();
+    const cleanUrl = `${window.location.pathname}${cleanSearch ? `?${cleanSearch}` : ''}${window.location.hash}`;
+    window.history.replaceState({}, '', cleanUrl);
+  }, []);
+
+  const handleConfirmImportSharedDeck = () => {
+    if (!sharedDeckPreview || sharedDeckPreview.length === 0) return;
+    const res = importSharedDeckTexts(sharedDeckPreview);
+    playPop();
+    setSharedDeckPreview(null);
+    if (res.importedCount > 0) {
+      setDeckMode('mixed');
+      setSavedPreferredDeckMode('mixed');
+      setSharedDeckNotice(
+        `${res.importedCount} ${res.importedCount === 1 ? 'card importado' : 'cards importados'} para Meus Cards!`
+      );
+    } else {
+      setSharedDeckNotice('Todos os cards desse link já estavam salvos em Meus Cards.');
+    }
+    window.setTimeout(() => setSharedDeckNotice(null), 4000);
+  };
 
   useEffect(() => {
     return () => {
@@ -454,6 +495,17 @@ export const HomePage: React.FC = () => {
                 </motion.div>
               )}
 
+              {sharedDeckNotice && (
+                <motion.div
+                  initial={{ opacity: 0, y: -4 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  className="order-3 md:order-none flex items-center gap-2 p-2 bg-flow-green-soft border-2 border-flow-green rounded-btn text-xs font-display font-bold text-flow-green"
+                >
+                  <Check size={14} strokeWidth={3} className="shrink-0" />
+                  <span>{sharedDeckNotice}</span>
+                </motion.div>
+              )}
+
               {/* 2. Criar Sala + Baralho & 3. Entrar em uma Sala */}
               <div className="order-4 md:order-none space-y-2.5">
                 {/* Bloco Criar Nova Sala + Seletor de Baralho integrado */}
@@ -737,6 +789,104 @@ export const HomePage: React.FC = () => {
         isOpen={isDeckModalOpen}
         onClose={() => setIsDeckModalOpen(false)}
       />
+
+      {/* Modal de Confirmação de Importação de Baralho Compartilhado (?deck=...) */}
+      <AnimatePresence>
+        {sharedDeckPreview && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            onClick={() => setSharedDeckPreview(null)}
+            className="fixed inset-0 z-[85] bg-ink/55 flex items-center justify-center p-4"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="shared-deck-title"
+          >
+            <motion.div
+              initial={{ scale: 0.92, y: 12, opacity: 0 }}
+              animate={{ scale: 1, y: 0, opacity: 1 }}
+              exit={{ scale: 0.94, opacity: 0 }}
+              transition={{ type: 'spring', stiffness: 320, damping: 26 }}
+              onClick={(e) => e.stopPropagation()}
+              className="w-full max-w-md"
+            >
+              <TactileCard className="p-5 space-y-4" size="lg">
+                <div className="flex items-start justify-between gap-2">
+                  <div className="flex items-center gap-2.5">
+                    <div className="w-10 h-10 rounded-btn bg-sand border border-sepia/45 flex items-center justify-center shrink-0 p-1">
+                      <img
+                        src="/art/icon-deck.webp"
+                        alt=""
+                        aria-hidden="true"
+                        draggable={false}
+                        className="w-full h-full object-contain"
+                      />
+                    </div>
+                    <div>
+                      <h3
+                        id="shared-deck-title"
+                        className="font-display font-extrabold text-lg text-ink leading-tight"
+                      >
+                        Baralho Compartilhado
+                      </h3>
+                      <p className="text-xs font-sans text-ink-muted">
+                        Alguém te enviou {sharedDeckPreview.length}{' '}
+                        {sharedDeckPreview.length === 1 ? 'pergunta personalizada' : 'perguntas personalizadas'}
+                      </p>
+                    </div>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => setSharedDeckPreview(null)}
+                    aria-label="Fechar"
+                    className="p-1.5 rounded-btn border border-sepia bg-sand hover:bg-nest/30 text-ink transition-colors cursor-pointer"
+                  >
+                    <X size={16} />
+                  </button>
+                </div>
+
+                <div className="max-h-48 overflow-y-auto space-y-1.5 pr-1">
+                  {sharedDeckPreview.slice(0, 6).map((q, idx) => (
+                    <div
+                      key={`shared-q-${idx}`}
+                      className="px-2.5 py-1.5 rounded-btn bg-sand/70 border border-sepia/25 text-xs font-sans text-ink leading-snug"
+                    >
+                      {q}
+                    </div>
+                  ))}
+                  {sharedDeckPreview.length > 6 && (
+                    <p className="text-[11px] font-display font-bold text-ink-muted text-center pt-1">
+                      + {sharedDeckPreview.length - 6} outras perguntas
+                    </p>
+                  )}
+                </div>
+
+                <div className="grid grid-cols-2 gap-2">
+                  <TactileButton
+                    variant="secondary"
+                    size="sm"
+                    fullWidth
+                    onClick={() => setSharedDeckPreview(null)}
+                  >
+                    Agora não
+                  </TactileButton>
+                  <TactileButton
+                    variant="primary"
+                    size="sm"
+                    fullWidth
+                    onClick={handleConfirmImportSharedDeck}
+                  >
+                    <Check size={14} strokeWidth={3} />
+                    Importar ({sharedDeckPreview.length})
+                  </TactileButton>
+                </div>
+              </TactileCard>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </div>
   );
 };

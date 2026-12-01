@@ -9,6 +9,8 @@ import {
   Check,
   Download,
   Upload,
+  Link2,
+  UserPlus,
   ListPlus,
   AlertCircle,
 } from 'lucide-react';
@@ -17,6 +19,7 @@ import { TactileCard } from './TactileCard';
 import {
   addBulkCustomQuestions,
   addCustomQuestion,
+  encodeDeckToParam,
   exportCustomQuestionsJson,
   getCustomQuestions,
   importCustomQuestionsJson,
@@ -26,6 +29,7 @@ import {
   updateCustomQuestion,
   type CustomQuestion,
 } from '../../utils/customQuestions';
+import { PLAYER_PLACEHOLDER } from '../../utils/questionTemplates';
 import { playPop } from '../../utils/sound';
 
 interface CustomDeckModalProps {
@@ -119,6 +123,46 @@ export const CustomDeckModal: React.FC<CustomDeckModalProps> = ({ isOpen, onClos
     if (editingId === id) {
       setEditingId(null);
       setEditingText('');
+    }
+  };
+
+  const handleCopyShareLink = async () => {
+    if (questions.length === 0) {
+      showFeedback('err', 'Adicione ao menos um card antes de compartilhar.');
+      return;
+    }
+    const { param, includedCount, truncated } = encodeDeckToParam(questions);
+    if (!param) {
+      showFeedback('err', 'Não foi possível gerar o link do baralho.');
+      return;
+    }
+    const shareUrl = `${window.location.origin}/?deck=${param}`;
+    try {
+      await navigator.clipboard.writeText(shareUrl);
+      playPop();
+      showFeedback(
+        'ok',
+        truncated
+          ? `Link copiado com ${includedCount} cards (limite da URL)! Mande para a turma.`
+          : `Link com ${includedCount} ${includedCount === 1 ? 'card' : 'cards'} copiado! Mande no WhatsApp.`
+      );
+    } catch {
+      showFeedback('err', 'Não foi possível copiar o link automaticamente.');
+    }
+  };
+
+  const handleInsertPlaceholder = () => {
+    playPop();
+    if (tab === 'single') {
+      setSingleText((prev) => {
+        const sep = prev.length > 0 && !prev.endsWith(' ') ? ' ' : '';
+        return `${prev}${sep}${PLAYER_PLACEHOLDER}`.slice(0, MAX_CUSTOM_QUESTION_LENGTH);
+      });
+    } else {
+      setBulkText((prev) => {
+        const sep = prev.length > 0 && !prev.endsWith(' ') && !prev.endsWith('\n') ? ' ' : '';
+        return `${prev}${sep}${PLAYER_PLACEHOLDER}`;
+      });
     }
   };
 
@@ -262,28 +306,43 @@ export const CustomDeckModal: React.FC<CustomDeckModalProps> = ({ isOpen, onClos
 
               {/* Formulário de adição */}
               {tab === 'single' ? (
-                <form onSubmit={handleAddSingle} className="flex gap-2 shrink-0">
-                  <input
-                    type="text"
-                    value={singleText}
-                    maxLength={MAX_CUSTOM_QUESTION_LENGTH}
-                    onChange={(e) => {
-                      setSingleText(e.target.value);
-                      if (feedback) setFeedback(null);
-                    }}
-                    placeholder="Ex.: Quem do grupo sempre chega atrasado?"
-                    className="flex-1 min-w-0 h-10 px-3 font-sans text-sm text-ink bg-sand border-[1.5px] border-sepia rounded-btn outline-none placeholder:text-ink-muted/70 focus:ring-2 focus:ring-nest"
-                  />
-                  <TactileButton
-                    type="submit"
-                    variant="primary"
-                    size="sm"
-                    disabled={!singleText.trim()}
-                    className="h-10 px-3.5 py-0 shrink-0"
-                  >
-                    <Plus size={15} />
-                    <span>Adicionar</span>
-                  </TactileButton>
+                <form onSubmit={handleAddSingle} className="space-y-1.5 shrink-0">
+                  <div className="flex gap-2">
+                    <input
+                      type="text"
+                      value={singleText}
+                      maxLength={MAX_CUSTOM_QUESTION_LENGTH}
+                      onChange={(e) => {
+                        setSingleText(e.target.value);
+                        if (feedback) setFeedback(null);
+                      }}
+                      placeholder="Ex.: Qual superpoder combinaria com {JOGADOR}?"
+                      className="flex-1 min-w-0 h-10 px-3 font-sans text-sm text-ink bg-sand border-[1.5px] border-sepia rounded-btn outline-none placeholder:text-ink-muted/70 focus:ring-2 focus:ring-nest"
+                    />
+                    <TactileButton
+                      type="submit"
+                      variant="primary"
+                      size="sm"
+                      disabled={!singleText.trim()}
+                      className="h-10 px-3.5 py-0 shrink-0"
+                    >
+                      <Plus size={15} />
+                      <span>Adicionar</span>
+                    </TactileButton>
+                  </div>
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[11px] font-sans text-ink-muted">
+                      Use <code className="px-1 py-0.5 rounded bg-sand text-ink font-bold">{'{JOGADOR}'}</code> para sortear um nome da sala.
+                    </span>
+                    <button
+                      type="button"
+                      onClick={handleInsertPlaceholder}
+                      className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-sand hover:bg-nest/30 border border-sepia/40 font-display font-bold text-[11px] text-ink transition-colors cursor-pointer shrink-0"
+                    >
+                      <UserPlus size={11} />
+                      <span>Inserir {'{JOGADOR}'}</span>
+                    </button>
+                  </div>
                 </form>
               ) : (
                 <form onSubmit={handleAddBulk} className="space-y-2 shrink-0">
@@ -295,14 +354,19 @@ export const CustomDeckModal: React.FC<CustomDeckModalProps> = ({ isOpen, onClos
                     }}
                     rows={4}
                     placeholder={
-                      'Cole uma pergunta por linha:\nQuem do grupo sobreviveria menos num apocalipse?\nMelhor comida de madrugada?\nQual gíria todo mundo aqui repete?'
+                      'Cole uma pergunta por linha:\nQual superpoder combinaria com {JOGADOR}?\nMelhor comida de madrugada?\nQual gíria todo mundo aqui repete?'
                     }
                     className="w-full p-2.5 font-sans text-xs sm:text-sm text-ink bg-sand border-[1.5px] border-sepia rounded-btn outline-none resize-none placeholder:text-ink-muted/70 focus:ring-2 focus:ring-nest"
                   />
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-[11px] font-sans text-ink-muted">
-                      Linhas repetidas ou vazias são ignoradas automaticamente.
-                    </span>
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <button
+                      type="button"
+                      onClick={handleInsertPlaceholder}
+                      className="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-sand hover:bg-nest/30 border border-sepia/40 font-display font-bold text-[11px] text-ink transition-colors cursor-pointer shrink-0"
+                    >
+                      <UserPlus size={11} />
+                      <span>Inserir {'{JOGADOR}'}</span>
+                    </button>
                     <TactileButton
                       type="submit"
                       variant="primary"
@@ -427,9 +491,9 @@ export const CustomDeckModal: React.FC<CustomDeckModalProps> = ({ isOpen, onClos
                 )}
               </div>
 
-              {/* Rodapé: Importar / Exportar JSON + Fechar */}
+              {/* Rodapé: Compartilhar Link + Importar / Exportar JSON + Fechar */}
               <div className="pt-2 border-t border-sepia/20 flex flex-wrap items-center justify-between gap-2 shrink-0">
-                <div className="flex items-center gap-1.5">
+                <div className="flex flex-wrap items-center gap-1.5">
                   <input
                     ref={fileInputRef}
                     type="file"
@@ -439,11 +503,20 @@ export const CustomDeckModal: React.FC<CustomDeckModalProps> = ({ isOpen, onClos
                   />
                   <button
                     type="button"
+                    onClick={handleCopyShareLink}
+                    disabled={questions.length === 0}
+                    className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-btn bg-nest-soft hover:bg-nest/40 border border-sepia/45 text-[11px] font-display font-bold text-ink transition-colors cursor-pointer disabled:opacity-45"
+                  >
+                    <Link2 size={12} />
+                    <span>Copiar Link</span>
+                  </button>
+                  <button
+                    type="button"
                     onClick={() => fileInputRef.current?.click()}
                     className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-btn bg-sand hover:bg-nest/25 border border-sepia/30 text-[11px] font-display font-bold text-ink transition-colors cursor-pointer"
                   >
                     <Upload size={12} />
-                    <span>Importar JSON</span>
+                    <span>Importar</span>
                   </button>
                   <button
                     type="button"
@@ -452,7 +525,7 @@ export const CustomDeckModal: React.FC<CustomDeckModalProps> = ({ isOpen, onClos
                     className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-btn bg-sand hover:bg-nest/25 border border-sepia/30 text-[11px] font-display font-bold text-ink transition-colors cursor-pointer disabled:opacity-45"
                   >
                     <Download size={12} />
-                    <span>Exportar JSON</span>
+                    <span>JSON</span>
                   </button>
                 </div>
 
