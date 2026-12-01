@@ -1,6 +1,6 @@
 import React, { forwardRef, useEffect, useRef, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import type { GameMode } from '../../types/game';
+import type { GameMode, RoundModifier } from '../../types/game';
 
 interface CentralNestProps {
   birdCount: number;
@@ -8,14 +8,16 @@ interface CentralNestProps {
   mode?: GameMode;
   roundNumber?: number;
   totalRounds?: number;
+  modifier?: RoundModifier;
   className?: string;
 }
 
 /** Ninho central em aquarela com selo de papelaria para o contador do bando ou progresso das rodadas */
 export const CentralNest = forwardRef<HTMLDivElement, CentralNestProps>(
-  ({ birdCount, mode = 'POOL', roundNumber, totalRounds, className = '' }, ref) => {
+  ({ birdCount, mode = 'POOL', roundNumber, totalRounds, modifier = 'normal', className = '' }, ref) => {
     const isRoundsMode =
       mode === 'ROUNDS' && typeof roundNumber === 'number' && typeof totalRounds === 'number';
+    const isGolden = modifier === 'golden_nest';
     const [isBouncing, setIsBouncing] = useState(false);
     const prevValueRef = useRef(isRoundsMode ? roundNumber : birdCount);
 
@@ -31,6 +33,14 @@ export const CentralNest = forwardRef<HTMLDivElement, CentralNestProps>(
 
     return (
       <div ref={ref} className={`relative inline-flex flex-col items-center select-none ${className}`}>
+        {/* Aura dourada pulsante ao redor do ninho durante Ninho Dourado */}
+        {isGolden && (
+          <div
+            aria-hidden="true"
+            className="golden-nest-aura pointer-events-none absolute -inset-4 rounded-full"
+          />
+        )}
+
         {/* Ilustração em aquarela do ninho com respiro suave e pulo ao disparar */}
         <motion.div
           animate={
@@ -43,18 +53,30 @@ export const CentralNest = forwardRef<HTMLDivElement, CentralNestProps>(
               ? { duration: 0.44, ease: 'easeInOut' }
               : { duration: 3.6, repeat: Infinity, ease: 'easeInOut' }
           }
-          className="relative w-32 h-28 sm:w-36 sm:h-32 flex items-center justify-center"
+          className="relative z-10 w-32 h-28 sm:w-36 sm:h-32 flex items-center justify-center"
         >
           <img
             src="/art/nest.webp"
             alt="Ninho Central"
             draggable={false}
-            className="w-full h-full object-contain drop-shadow-[0_6px_10px_rgba(90,74,66,0.18)]"
+            className={[
+              'w-full h-full object-contain transition-[filter] duration-500',
+              isGolden
+                ? 'drop-shadow-[0_0_16px_rgba(245,197,66,0.75)]'
+                : 'drop-shadow-[0_6px_10px_rgba(90,74,66,0.18)]',
+            ].join(' ')}
           />
         </motion.div>
 
         {/* Selo de papelaria colado na base do ninho */}
-        <div className="-mt-4 relative z-10 inline-flex items-center gap-2 px-3.5 py-1.5 bg-surface border-[1.5px] border-sepia rounded-full shadow-hard">
+        <div
+          className={[
+            '-mt-4 relative z-20 inline-flex items-center gap-2 px-3.5 py-1.5 bg-surface rounded-full shadow-hard transition-colors duration-500',
+            isGolden
+              ? 'border-2 border-amber-500 ring-2 ring-amber-400/45'
+              : 'border-[1.5px] border-sepia',
+          ].join(' ')}
+        >
           {isRoundsMode ? (
             <>
               <span className="font-display font-bold text-xs text-ink-muted leading-none">

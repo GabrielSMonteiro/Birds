@@ -679,6 +679,7 @@ export const BirdsFlyingView: React.FC<BirdsFlyingViewProps> = ({
         mode={room.mode}
         roundNumber={room.current_round}
         totalRounds={room.total_rounds}
+        modifier={currentRound?.modifier ?? 'normal'}
       />
 
       {/* Aviso discreto para quem entrou com a rodada em andamento */}

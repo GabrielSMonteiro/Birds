@@ -2,7 +2,9 @@ import '@testing-library/jest-dom/vitest';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { OfflineBanner } from '../../src/components/ui/OfflineBanner';
+import { AmbientBirdsLayer } from '../../src/components/ui/AmbientBirdsLayer';
 import { CentralNest } from '../../src/components/game/CentralNest';
+import { SpecialRoundAtmosphere } from '../../src/components/game/SpecialRoundAtmosphere';
 import {
   RoundModifierBanner,
   SecretAuthorBadge,
@@ -52,8 +54,48 @@ describe('Componentes de UI e Jogo — cobertura completa de ramos e estados', (
     expect(screen.getByText('de 8')).toBeInTheDocument();
     expect(screen.queryByText(/pássaros no bando/i)).not.toBeInTheDocument();
 
-    rerender(<CentralNest birdCount={50} mode="ROUNDS" roundNumber={3} totalRounds={8} />);
+    rerender(<CentralNest birdCount={50} mode="ROUNDS" roundNumber={3} totalRounds={8} modifier="golden_nest" />);
     expect(screen.getByText('3')).toBeInTheDocument();
+  });
+
+  it('SpecialRoundAtmosphere e AmbientBirdsLayer reagem a fast_wind, golden_nest e double_flock', () => {
+    const { container, rerender } = render(
+      <div>
+        <AmbientBirdsLayer modifier="normal" />
+        <SpecialRoundAtmosphere modifier="normal" />
+      </div>
+    );
+    expect(container.querySelectorAll('.ambient-bird-track')).toHaveLength(5);
+    expect(container.querySelector('[data-atmosphere]')).toBeNull();
+
+    rerender(
+      <div>
+        <AmbientBirdsLayer modifier="fast_wind" />
+        <SpecialRoundAtmosphere modifier="fast_wind" />
+      </div>
+    );
+    expect(container.querySelector('[data-atmosphere="fast_wind"]')).toBeInTheDocument();
+    expect(container.querySelectorAll('.special-rain-drop').length).toBeGreaterThanOrEqual(24);
+    expect(container.querySelectorAll('.ambient-bound-ltr-wind, .ambient-bound-rtl-wind')).toHaveLength(5);
+
+    rerender(
+      <div>
+        <AmbientBirdsLayer modifier="golden_nest" />
+        <SpecialRoundAtmosphere modifier="golden_nest" />
+      </div>
+    );
+    expect(container.querySelector('[data-atmosphere="golden_nest"]')).toBeInTheDocument();
+    expect(container.querySelectorAll('.special-gold-particle').length).toBeGreaterThanOrEqual(18);
+
+    rerender(
+      <div>
+        <AmbientBirdsLayer modifier="double_flock" />
+        <SpecialRoundAtmosphere modifier="double_flock" />
+      </div>
+    );
+    expect(container.querySelector('[data-atmosphere="double_flock"]')).toBeInTheDocument();
+    expect(container.querySelectorAll('.ambient-bird-track')).toHaveLength(10);
+    expect(screen.getByText('2×')).toBeInTheDocument();
   });
 
   it('RoundModifierBanner, SuddenDeathBanner e SecretAuthorBadge cobrem todos os modificadores', () => {

@@ -1,11 +1,13 @@
-import { Suspense, lazy } from 'react';
+import { Suspense, lazy, useState } from 'react';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { Loader2 } from 'lucide-react';
 import { HomePage } from './pages/HomePage';
 import { OfflineBanner } from './components/ui/OfflineBanner';
 import { AmbientBirdsLayer } from './components/ui/AmbientBirdsLayer';
+import { SpecialRoundAtmosphere } from './components/game/SpecialRoundAtmosphere';
 import { TactileCard } from './components/ui/TactileCard';
 import { useThemePalette } from './hooks/useThemePalette';
+import type { RoundModifier } from './types/game';
 
 const RoomPage = lazy(() =>
   import('./pages/RoomPage').then((m) => ({ default: m.RoomPage }))
@@ -26,17 +28,22 @@ function RouteLoadingFallback() {
 
 export default function App() {
   useThemePalette();
+  const [activeModifier, setActiveModifier] = useState<RoundModifier>('normal');
 
   return (
-    <div className="relative min-h-[100dvh] overflow-x-hidden">
-      <AmbientBirdsLayer />
+    <div className="relative min-h-[100dvh] overflow-x-clip">
+      <AmbientBirdsLayer modifier={activeModifier} />
+      <SpecialRoundAtmosphere modifier={activeModifier} />
       <OfflineBanner />
       <div className="relative z-10 min-h-[100dvh]">
         <BrowserRouter>
           <Suspense fallback={<RouteLoadingFallback />}>
             <Routes>
               <Route path="/" element={<HomePage />} />
-              <Route path="/sala/:code" element={<RoomPage />} />
+              <Route
+                path="/sala/:code"
+                element={<RoomPage onActiveModifierChange={setActiveModifier} />}
+              />
               <Route path="*" element={<Navigate to="/" replace />} />
             </Routes>
           </Suspense>

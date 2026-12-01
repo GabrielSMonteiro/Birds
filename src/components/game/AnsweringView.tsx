@@ -147,7 +147,7 @@ export const AnsweringView: React.FC<AnsweringViewProps> = ({
       if (isSuddenDeath) {
         playSuddenDeathBell();
       } else if (currentRound.modifier && currentRound.modifier !== 'normal') {
-        playSpecialRoundAlert();
+        playSpecialRoundAlert(currentRound.modifier);
       } else {
         playCardFlip();
       }
@@ -455,6 +455,7 @@ export const AnsweringView: React.FC<AnsweringViewProps> = ({
               mode={room.mode}
               roundNumber={room.current_round}
               totalRounds={room.total_rounds}
+              modifier={roundModifier}
             />
 
             {(isSuddenDeath || roundModifier !== 'normal' || currentRound.author_name) && (

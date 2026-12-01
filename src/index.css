@@ -461,20 +461,219 @@
   }
 }
 
+/* Inclinação reforçada lutando contra o vento em Vento Forte (fast_wind) */
+.ambient-bound-ltr-wind {
+  animation-name: ambient-bound-wind-ltr;
+  animation-timing-function: ease-in-out;
+  animation-iteration-count: infinite;
+  will-change: transform;
+}
+
+.ambient-bound-rtl-wind {
+  animation-name: ambient-bound-wind-rtl;
+  animation-timing-function: ease-in-out;
+  animation-iteration-count: infinite;
+  will-change: transform;
+}
+
+@keyframes ambient-bound-wind-ltr {
+  0% {
+    transform: translate3d(0, 8px, 0) rotate(-11deg);
+  }
+  30% {
+    transform: translate3d(0, -6px, 0) rotate(-16deg);
+  }
+  65% {
+    transform: translate3d(0, -14px, 0) rotate(-8deg);
+  }
+  100% {
+    transform: translate3d(0, 8px, 0) rotate(-11deg);
+  }
+}
+
+@keyframes ambient-bound-wind-rtl {
+  0% {
+    transform: translate3d(0, 8px, 0) rotate(11deg);
+  }
+  30% {
+    transform: translate3d(0, -6px, 0) rotate(16deg);
+  }
+  65% {
+    transform: translate3d(0, -14px, 0) rotate(8deg);
+  }
+  100% {
+    transform: translate3d(0, 8px, 0) rotate(11deg);
+  }
+}
+
+/* =========================================================
+   ATMOSFERAS DE RODADAS ESPECIAIS (GPU-ONLY, 60FPS MOBILE)
+   ========================================================= */
+.special-rain-drop {
+  animation-name: special-rain-fall;
+  animation-timing-function: linear;
+  animation-iteration-count: infinite;
+  will-change: transform;
+}
+
+@keyframes special-rain-fall {
+  0% {
+    transform: translate3d(0, -14vh, 0) rotate(-18deg);
+  }
+  100% {
+    transform: translate3d(-18vw, 114vh, 0) rotate(-18deg);
+  }
+}
+
+.special-lightning-flash {
+  opacity: 0;
+  animation: special-lightning-flash-kf 6.2s linear infinite;
+  will-change: opacity;
+}
+
+@keyframes special-lightning-flash-kf {
+  0%, 84% {
+    opacity: 0;
+  }
+  85.5% {
+    opacity: 0.28;
+  }
+  87% {
+    opacity: 0;
+  }
+  89% {
+    opacity: 0.16;
+  }
+  91.5%, 100% {
+    opacity: 0;
+  }
+}
+
+.special-bolt-a {
+  opacity: 0;
+  animation: special-bolt-flash-kf 6.2s linear infinite;
+  will-change: opacity;
+}
+
+.special-bolt-b {
+  opacity: 0;
+  animation: special-bolt-flash-kf 7.4s linear -2.8s infinite;
+  will-change: opacity;
+}
+
+@keyframes special-bolt-flash-kf {
+  0%, 84% {
+    opacity: 0;
+  }
+  85.5% {
+    opacity: 0.55;
+  }
+  87% {
+    opacity: 0;
+  }
+  89% {
+    opacity: 0.3;
+  }
+  91.5%, 100% {
+    opacity: 0;
+  }
+}
+
+.special-gold-particle {
+  animation-name: special-gold-rise;
+  animation-timing-function: ease-in-out;
+  animation-iteration-count: infinite;
+  will-change: transform, opacity;
+}
+
+@keyframes special-gold-rise {
+  0% {
+    transform: translate3d(0, 106vh, 0) scale(0.7);
+    opacity: 0;
+  }
+  15% {
+    opacity: 0.85;
+  }
+  50% {
+    transform: translate3d(14px, 50vh, 0) scale(1.08);
+    opacity: 0.9;
+  }
+  85% {
+    opacity: 0.65;
+  }
+  100% {
+    transform: translate3d(-10px, -10vh, 0) scale(0.75);
+    opacity: 0;
+  }
+}
+
+.golden-nest-aura {
+  background: radial-gradient(
+    circle,
+    rgba(245, 197, 66, 0.52) 0%,
+    rgba(245, 197, 66, 0.22) 48%,
+    rgba(245, 197, 66, 0) 74%
+  );
+  animation: golden-nest-pulse 2.4s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+
+@keyframes golden-nest-pulse {
+  0%, 100% {
+    transform: scale(0.96);
+    opacity: 0.72;
+  }
+  50% {
+    transform: scale(1.1);
+    opacity: 1;
+  }
+}
+
+.special-double-pulse {
+  animation: special-double-pulse-kf 3.6s ease-in-out infinite;
+  will-change: transform;
+}
+
+@keyframes special-double-pulse-kf {
+  0%, 100% {
+    transform: scale(1) rotate(-6deg);
+  }
+  50% {
+    transform: scale(1.055) rotate(-4deg);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .ambient-fly-ltr,
   .ambient-fly-rtl,
   .ambient-bound-ltr,
   .ambient-bound-rtl,
+  .ambient-bound-ltr-wind,
+  .ambient-bound-rtl-wind,
   .bird-sprite-ambient,
   .night-star,
   .mood-float,
   .mood-float-slow,
-  .hot-streak-aura {
+  .hot-streak-aura,
+  .special-rain-drop,
+  .special-lightning-flash,
+  .special-bolt-a,
+  .special-bolt-b,
+  .special-gold-particle,
+  .golden-nest-aura,
+  .special-double-pulse {
     animation: none !important;
   }
-  .ambient-bird-track {
+  .ambient-bird-track,
+  .special-rain-drop,
+  .special-lightning-flash,
+  .special-bolt-a,
+  .special-bolt-b,
+  .special-gold-particle {
     display: none;
+  }
+  .special-double-pulse {
+    transform: rotate(-6deg);
   }
   .bird-sprite-flight {
     animation: none !important;

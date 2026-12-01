@@ -2,6 +2,7 @@
 // Sem arquivos externos .mp3 e com proteção segura antes da primeira interação do usuário
 
 import type { BirdId } from '../components/birds/BirdAvatar';
+import type { RoundModifier } from '../types/game';
 
 export const BIRD_CALL_LABELS: Record<BirdId, string> = {
   'bem-te-vi': 'Bem-te-vi!',
@@ -1252,15 +1253,174 @@ export function playBranchReact(): void {
 }
 
 /**
- * 14. Acorde dramático curto com sopro de vento ao abrir uma Rodada Especial
+ * 14. Áudio temático procedural ao abrir uma Rodada Especial:
+ * - fast_wind: trovão grave + rajada de vento (~1.1s)
+ * - golden_nest: harpa/sinos dourados em arpejo ascendente cristalino
+ * - double_flock: batida dupla dramática estilo tambor de tensão
+ * - forbidden_word / padrão: brisa rápida + acorde ascendente
  */
-export function playSpecialRoundAlert(): void {
+export function playSpecialRoundAlert(modifier?: RoundModifier): void {
   const ctx = canPlay();
   if (!ctx) return;
   try {
     const now = ctx.currentTime;
 
-    // Brisa rápida de abertura
+    if (modifier === 'fast_wind') {
+      // Trovão grave com ruído passa-baixa (~1.12s)
+      const thunder = ctx.createBufferSource();
+      thunder.buffer = createNoiseBuffer(ctx, 1.15);
+      const tFilter = ctx.createBiquadFilter();
+      tFilter.type = 'lowpass';
+      tFilter.frequency.setValueAtTime(240, now);
+      tFilter.frequency.exponentialRampToValueAtTime(62, now + 1.1);
+      tFilter.Q.value = 1.4;
+
+      const tGain = ctx.createGain();
+      tGain.gain.setValueAtTime(0.001, now);
+      tGain.gain.linearRampToValueAtTime(0.24, now + 0.05);
+      tGain.gain.exponentialRampToValueAtTime(0.09, now + 0.35);
+      tGain.gain.exponentialRampToValueAtTime(0.001, now + 1.12);
+
+      thunder.connect(tFilter);
+      tFilter.connect(tGain);
+      tGain.connect(ctx.destination);
+      thunder.start(now);
+      thunder.stop(now + 1.16);
+
+      // Sub-impacto inicial do raio
+      const boom = ctx.createOscillator();
+      const boomGain = ctx.createGain();
+      boom.type = 'triangle';
+      boom.frequency.setValueAtTime(98, now);
+      boom.frequency.exponentialRampToValueAtTime(36, now + 0.42);
+      boomGain.gain.setValueAtTime(0.001, now);
+      boomGain.gain.linearRampToValueAtTime(0.18, now + 0.02);
+      boomGain.gain.exponentialRampToValueAtTime(0.001, now + 0.44);
+      boom.connect(boomGain);
+      boomGain.connect(ctx.destination);
+      boom.start(now);
+      boom.stop(now + 0.46);
+
+      // Rajada assobiante de vento
+      const gust = ctx.createBufferSource();
+      gust.buffer = createNoiseBuffer(ctx, 0.85);
+      const gFilter = ctx.createBiquadFilter();
+      gFilter.type = 'bandpass';
+      gFilter.frequency.setValueAtTime(620, now + 0.06);
+      gFilter.frequency.exponentialRampToValueAtTime(1850, now + 0.4);
+      gFilter.frequency.exponentialRampToValueAtTime(740, now + 0.88);
+      gFilter.Q.value = 3.2;
+
+      const gGain = ctx.createGain();
+      gGain.gain.setValueAtTime(0.001, now + 0.06);
+      gGain.gain.linearRampToValueAtTime(0.09, now + 0.24);
+      gGain.gain.exponentialRampToValueAtTime(0.001, now + 0.9);
+
+      gust.connect(gFilter);
+      gFilter.connect(gGain);
+      gGain.connect(ctx.destination);
+      gust.start(now + 0.06);
+      gust.stop(now + 0.92);
+      return;
+    }
+
+    if (modifier === 'golden_nest') {
+      // Harpa / sinos dourados em arpejo cristalino ascendente (C5 - E5 - G5 - B5 - D6 - G6)
+      const harpNotes = [523.25, 659.25, 783.99, 987.77, 1174.66, 1567.98];
+      harpNotes.forEach((freq, i) => {
+        const start = now + i * 0.062;
+        const mainOsc = ctx.createOscillator();
+        const shimmerOsc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        const shimmerGain = ctx.createGain();
+
+        mainOsc.type = 'sine';
+        mainOsc.frequency.setValueAtTime(freq, start);
+        shimmerOsc.type = 'triangle';
+        shimmerOsc.frequency.setValueAtTime(freq * 2, start);
+
+        const dur = i === harpNotes.length - 1 ? 0.62 : 0.42;
+        gain.gain.setValueAtTime(0.001, start);
+        gain.gain.linearRampToValueAtTime(0.11, start + 0.012);
+        gain.gain.exponentialRampToValueAtTime(0.001, start + dur);
+
+        shimmerGain.gain.setValueAtTime(0.001, start);
+        shimmerGain.gain.linearRampToValueAtTime(0.032, start + 0.01);
+        shimmerGain.gain.exponentialRampToValueAtTime(0.001, start + dur * 0.72);
+
+        mainOsc.connect(gain);
+        gain.connect(ctx.destination);
+        shimmerOsc.connect(shimmerGain);
+        shimmerGain.connect(ctx.destination);
+
+        mainOsc.start(start);
+        mainOsc.stop(start + dur + 0.02);
+        shimmerOsc.start(start);
+        shimmerOsc.stop(start + dur * 0.75);
+      });
+      return;
+    }
+
+    if (modifier === 'double_flock') {
+      // Batida dupla dramática estilo tambor de tensão (TUM... TUM!)
+      const hits = [
+        { offset: 0.0, f0: 132, f1: 44, peak: 0.24, dur: 0.24 },
+        { offset: 0.22, f0: 152, f1: 48, peak: 0.28, dur: 0.36 },
+      ];
+      hits.forEach((hit) => {
+        const t0 = now + hit.offset;
+        const drum = ctx.createOscillator();
+        const dGain = ctx.createGain();
+        drum.type = 'triangle';
+        drum.frequency.setValueAtTime(hit.f0, t0);
+        drum.frequency.exponentialRampToValueAtTime(hit.f1, t0 + hit.dur);
+        dGain.gain.setValueAtTime(0.001, t0);
+        dGain.gain.linearRampToValueAtTime(hit.peak, t0 + 0.012);
+        dGain.gain.exponentialRampToValueAtTime(0.001, t0 + hit.dur);
+        drum.connect(dGain);
+        dGain.connect(ctx.destination);
+        drum.start(t0);
+        drum.stop(t0 + hit.dur + 0.02);
+
+        // Ataque percussivo de pele de tambor
+        const snap = ctx.createBufferSource();
+        snap.buffer = createNoiseBuffer(ctx, 0.07);
+        const sFilter = ctx.createBiquadFilter();
+        sFilter.type = 'lowpass';
+        sFilter.frequency.value = 420;
+        const sGain = ctx.createGain();
+        sGain.gain.setValueAtTime(0.14, t0);
+        sGain.gain.exponentialRampToValueAtTime(0.001, t0 + 0.065);
+        snap.connect(sFilter);
+        sFilter.connect(sGain);
+        sGain.connect(ctx.destination);
+        snap.start(t0);
+        snap.stop(t0 + 0.07);
+      });
+
+      // Quinta grave de tensão na segunda batida
+      [110, 164.81].forEach((freq) => {
+        const t0 = now + 0.22;
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(freq, t0);
+        const lp = ctx.createBiquadFilter();
+        lp.type = 'lowpass';
+        lp.frequency.value = 520;
+        gain.gain.setValueAtTime(0.001, t0);
+        gain.gain.linearRampToValueAtTime(0.065, t0 + 0.02);
+        gain.gain.exponentialRampToValueAtTime(0.001, t0 + 0.42);
+        osc.connect(lp);
+        lp.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(t0);
+        osc.stop(t0 + 0.44);
+      });
+      return;
+    }
+
+    // Padrão / Bico Calado: brisa rápida + acorde ascendente brilhante
     const wind = ctx.createBufferSource();
     wind.buffer = createNoiseBuffer(ctx, 0.28);
     const wFilter = ctx.createBiquadFilter();
@@ -1278,7 +1438,6 @@ export function playSpecialRoundAlert(): void {
     wind.start(now);
     wind.stop(now + 0.3);
 
-    // Acorde ascendente brilhante (D5 - F#5 - A5 - D6)
     const notes = [587.33, 739.99, 880.0, 1174.66];
     notes.forEach((freq, i) => {
       const start = now + 0.04 + i * 0.055;

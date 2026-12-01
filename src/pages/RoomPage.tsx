@@ -52,9 +52,13 @@ import {
   savePlayerBird,
   savePlayerNickname,
 } from '../utils/session';
-import type { Answer, Player, Room, Round } from '../types/game';
+import type { Answer, Player, Room, Round, RoundModifier } from '../types/game';
 
-export const RoomPage: React.FC = () => {
+interface RoomPageProps {
+  onActiveModifierChange?: (modifier: RoundModifier) => void;
+}
+
+export const RoomPage: React.FC<RoomPageProps> = ({ onActiveModifierChange }) => {
   const { code = '' } = useParams<{ code: string }>();
   const navigate = useNavigate();
 
@@ -115,6 +119,29 @@ export const RoomPage: React.FC = () => {
     () => players.find((p) => p.player_token === playerToken) ?? null,
     [players, playerToken]
   );
+
+  // Propaga modificador da rodada especial ativa para a atmosfera e pássaros de fundo
+  const activeSpecialModifier: RoundModifier = useMemo(() => {
+    if (!room || !currentPlayer || !currentRound?.modifier) return 'normal';
+    if (
+      room.status === 'ANSWERING' ||
+      room.status === 'GROUPING' ||
+      room.status === 'BIRDS_FLYING'
+    ) {
+      return currentRound.modifier;
+    }
+    return 'normal';
+  }, [room, currentPlayer, currentRound?.modifier]);
+
+  useEffect(() => {
+    onActiveModifierChange?.(activeSpecialModifier);
+  }, [activeSpecialModifier, onActiveModifierChange]);
+
+  useEffect(() => {
+    return () => {
+      onActiveModifierChange?.('normal');
+    };
+  }, [onActiveModifierChange]);
 
   // Bots de teste respondem automaticamente (controlado exclusivamente pelo Host)
   const botSubmittingKeysRef = useRef<Set<string>>(new Set());

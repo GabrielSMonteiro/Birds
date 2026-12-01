@@ -1,6 +1,7 @@
 import React from 'react';
 import { AnimatedBirdSprite } from './AnimatedBirdSprite';
 import { useThemePalette } from '../../hooks/useThemePalette';
+import type { RoundModifier } from '../../types/game';
 
 interface NightStarSpec {
   id: string;
@@ -116,14 +117,90 @@ const AMBIENT_BIRDS: AmbientBirdConfig[] = [
   },
 ];
 
+const EXTRA_DOUBLE_FLOCK_BIRDS: AmbientBirdConfig[] = [
+  {
+    id: 'bird-double-1',
+    variant: 'gold',
+    top: '15%',
+    size: 46,
+    opacity: 0.56,
+    crossDurationSec: 27,
+    crossDelaySec: -8,
+    cycleMs: 2800,
+    cycleDelayMs: -600,
+    direction: 'ltr',
+  },
+  {
+    id: 'bird-double-2',
+    variant: 'blue',
+    top: '31%',
+    size: 52,
+    opacity: 0.58,
+    crossDurationSec: 24,
+    crossDelaySec: -16,
+    cycleMs: 2600,
+    cycleDelayMs: -1450,
+    direction: 'rtl',
+  },
+  {
+    id: 'bird-double-3',
+    variant: 'gold',
+    top: '58%',
+    size: 44,
+    opacity: 0.52,
+    crossDurationSec: 32,
+    crossDelaySec: -4,
+    cycleMs: 3000,
+    cycleDelayMs: -1100,
+    direction: 'rtl',
+  },
+  {
+    id: 'bird-double-4',
+    variant: 'blue',
+    top: '64%',
+    size: 38,
+    opacity: 0.45,
+    crossDurationSec: 36,
+    crossDelaySec: -22,
+    cycleMs: 3200,
+    cycleDelayMs: -2000,
+    direction: 'ltr',
+  },
+  {
+    id: 'bird-double-5',
+    variant: 'gold',
+    top: '80%',
+    size: 56,
+    opacity: 0.6,
+    crossDurationSec: 22,
+    crossDelaySec: -13,
+    cycleMs: 2700,
+    cycleDelayMs: -800,
+    direction: 'rtl',
+  },
+];
+
+interface AmbientBirdsLayerProps {
+  modifier?: RoundModifier;
+}
+
 /**
  * Camada viva em aquarela no plano de fundo:
- * 5 aves com profundidade (parallax) fazendo voo em arco (3 batidas + planada)
- * e galhinhos em aquarela emoldurando os cantos em desktop/tablet.
+ * aves com profundidade (parallax) fazendo voo em arco (3 batidas + planada)
+ * e reagindo às Rodadas Especiais (vento forte, ninho dourado, bando dobrado).
  */
-export const AmbientBirdsLayer: React.FC = () => {
+export const AmbientBirdsLayer: React.FC<AmbientBirdsLayerProps> = ({
+  modifier = 'normal',
+}) => {
   const { theme } = useThemePalette();
   const isNight = theme === 'night';
+  const isFastWind = modifier === 'fast_wind';
+  const isGoldenNest = modifier === 'golden_nest';
+  const isDoubleFlock = modifier === 'double_flock';
+
+  const birdsToRender = isDoubleFlock
+    ? [...AMBIENT_BIRDS, ...EXTRA_DOUBLE_FLOCK_BIRDS]
+    : AMBIENT_BIRDS;
 
   return (
     <div
@@ -155,39 +232,60 @@ export const AmbientBirdsLayer: React.FC = () => {
         ))}
 
       {/* Aves voando continuamente ao fundo */}
-      {AMBIENT_BIRDS.map((bird) => (
-        <div
-          key={bird.id}
-          style={{
-            top: bird.top,
-            opacity: bird.opacity,
-            animationDuration: `${bird.crossDurationSec}s`,
-            animationDelay: `${bird.crossDelaySec}s`,
-          }}
-          className={
-            bird.direction === 'ltr'
-              ? 'ambient-bird-track ambient-fly-ltr'
-              : 'ambient-bird-track ambient-fly-rtl'
-          }
-        >
+      {birdsToRender.map((bird) => {
+        const crossDurationSec = isFastWind
+          ? Number((bird.crossDurationSec / 2.2).toFixed(2))
+          : bird.crossDurationSec;
+        const crossDelaySec = isFastWind
+          ? Number((bird.crossDelaySec / 2.2).toFixed(2))
+          : bird.crossDelaySec;
+        const cycleMs = isFastWind ? Math.round(bird.cycleMs / 1.45) : bird.cycleMs;
+        const variant = isGoldenNest ? 'gold' : bird.variant;
+        const boundClass = isFastWind
+          ? bird.direction === 'ltr'
+            ? 'ambient-bound-ltr-wind'
+            : 'ambient-bound-rtl-wind'
+          : bird.direction === 'ltr'
+          ? 'ambient-bound-ltr'
+          : 'ambient-bound-rtl';
+
+        return (
           <div
-            className={bird.direction === 'ltr' ? 'ambient-bound-ltr' : 'ambient-bound-rtl'}
+            key={bird.id}
             style={{
-              animationDuration: `${bird.cycleMs}ms`,
-              animationDelay: `${bird.cycleDelayMs}ms`,
+              top: bird.top,
+              opacity: isGoldenNest ? Math.min(0.85, bird.opacity + 0.14) : bird.opacity,
+              animationDuration: `${crossDurationSec}s`,
+              animationDelay: `${crossDelaySec}s`,
             }}
+            className={
+              bird.direction === 'ltr'
+                ? 'ambient-bird-track ambient-fly-ltr'
+                : 'ambient-bird-track ambient-fly-rtl'
+            }
           >
-            <AnimatedBirdSprite
-              variant={bird.variant}
-              size={bird.size}
-              direction={bird.direction === 'rtl' ? 'left' : 'right'}
-              mode="ambient"
-              flapDurationMs={bird.cycleMs}
-              animationDelayMs={bird.cycleDelayMs}
-            />
+            <div
+              className={[
+                boundClass,
+                isGoldenNest ? 'drop-shadow-[0_0_8px_rgba(245,197,66,0.75)]' : '',
+              ].join(' ')}
+              style={{
+                animationDuration: `${cycleMs}ms`,
+                animationDelay: `${bird.cycleDelayMs}ms`,
+              }}
+            >
+              <AnimatedBirdSprite
+                variant={variant}
+                size={bird.size}
+                direction={bird.direction === 'rtl' ? 'left' : 'right'}
+                mode="ambient"
+                flapDurationMs={cycleMs}
+                animationDelayMs={bird.cycleDelayMs}
+              />
+            </div>
           </div>
-        </div>
-      ))}
+        );
+      })}
 
       {/* Galhinhos de aquarela emoldurando os cantos (desktop/tablet) */}
       <img

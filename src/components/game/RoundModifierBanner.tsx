@@ -1,6 +1,6 @@
 import React from 'react';
 import { motion } from 'framer-motion';
-import { Ban, Wind, Zap, EyeOff, Trophy } from 'lucide-react';
+import { Ban, CloudLightning, Layers, EyeOff, Trophy } from 'lucide-react';
 import type { RoundModifier } from '../../types/game';
 
 interface RoundModifierBannerProps {
@@ -70,12 +70,21 @@ export const RoundModifierBanner: React.FC<RoundModifierBannerProps> = ({
       );
     }
     if (modifier === 'fast_wind') {
-      return <Wind size={size} className={`${meta.iconColor} shrink-0`} strokeWidth={2.5} />;
+      return (
+        <CloudLightning size={size} className={`${meta.iconColor} shrink-0`} strokeWidth={2.5} />
+      );
     }
     if (modifier === 'forbidden_word') {
       return <Ban size={size} className={`${meta.iconColor} shrink-0`} strokeWidth={2.6} />;
     }
-    return <Zap size={size} className={`${meta.iconColor} shrink-0`} strokeWidth={2.5} />;
+    return (
+      <span className="inline-flex items-center gap-1 shrink-0">
+        <Layers size={size} className={`${meta.iconColor} shrink-0`} strokeWidth={2.5} />
+        <span className="px-1.5 py-0.5 rounded-md bg-rebel-coral text-white border border-ink/40 font-display font-extrabold text-[10px] leading-none tracking-tight">
+          2×
+        </span>
+      </span>
+    );
   };
 
   return (

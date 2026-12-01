@@ -114,6 +114,10 @@ describe('sound.ts — motor de áudio procedural Web Audio API', () => {
     sound.playGavelProtest();
     sound.playBranchReact();
     sound.playSpecialRoundAlert();
+    sound.playSpecialRoundAlert('fast_wind');
+    sound.playSpecialRoundAlert('golden_nest');
+    sound.playSpecialRoundAlert('double_flock');
+    sound.playSpecialRoundAlert('forbidden_word');
     sound.playReturnBirdChime();
     sound.playSuddenDeathBell();
 
@@ -139,6 +143,10 @@ describe('sound.ts — motor de áudio procedural Web Audio API', () => {
     sound.playGavelProtest();
     sound.playBranchReact();
     sound.playSpecialRoundAlert();
+    sound.playSpecialRoundAlert('fast_wind');
+    sound.playSpecialRoundAlert('golden_nest');
+    sound.playSpecialRoundAlert('double_flock');
+    sound.playSpecialRoundAlert('forbidden_word');
     sound.playReturnBirdChime();
     sound.playSuddenDeathBell();
 
