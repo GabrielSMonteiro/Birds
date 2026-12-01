@@ -26,8 +26,12 @@ import { ThrowablesOverlay } from '../components/game/ThrowablesOverlay';
 import { useRoomRealtime } from '../hooks/useRoomRealtime';
 import { useRoundRealtime } from '../hooks/useRoundRealtime';
 import { useRoomReactions, type ThrowableItem } from '../hooks/useRoomReactions';
-import { claimHost, leaveRoom } from '../services/gameActions';
+import { claimHost, fetchMatchHistory, leaveRoom } from '../services/gameActions';
 import { LATE_JOIN_GROUP_ID } from '../utils/grouping';
+import {
+  computeCurrentMajorityStreaks,
+  getPlayerStatusBadges,
+} from '../utils/playerMood';
 import { playPop } from '../utils/sound';
 import { supabase } from '../lib/supabase';
 import {
@@ -99,6 +103,45 @@ export const RoomPage: React.FC = () => {
     () => players.find((p) => p.player_token === playerToken) ?? null,
     [players, playerToken]
   );
+
+  // Streaks consecutivos na maioria para reação dinâmica dos avatares (1 query leve por rodada/revoada)
+  const [playerStreaks, setPlayerStreaks] = useState<Record<string, number>>({});
+  const lastHistoryFetchKeyRef = useRef<string>('');
+
+  useEffect(() => {
+    if (!room || !currentPlayer) return;
+    if (room.status === 'LOBBY') {
+      setPlayerStreaks({});
+      lastHistoryFetchKeyRef.current = '';
+      return;
+    }
+
+    const roundNum = currentRound?.round_number ?? room.current_round ?? 0;
+    const triggerStatus = room.status === 'BIRDS_FLYING' ? 'BIRDS_FLYING' : 'ROUND';
+    const fetchKey = `${room.id}:${roundNum}:${triggerStatus}`;
+
+    if (lastHistoryFetchKeyRef.current === fetchKey) return;
+    lastHistoryFetchKeyRef.current = fetchKey;
+
+    let active = true;
+    fetchMatchHistory(room.id)
+      .then(({ rounds: histRounds, answers: histAnswers }) => {
+        if (!active) return;
+        setPlayerStreaks(computeCurrentMajorityStreaks(players, histRounds, histAnswers));
+      })
+      .catch(() => {
+        // fallback silencioso se falhar a leitura do histórico
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [room?.id, room?.status, room?.current_round, currentRound?.round_number, currentPlayer?.id, players]);
+
+  const playerStatusBadges = useMemo(() => {
+    if (!room || room.status === 'LOBBY') return {};
+    return getPlayerStatusBadges(players, playerStreaks);
+  }, [room, players, playerStreaks]);
 
   const socialChannelEnabled = Boolean(
     currentPlayer &&
@@ -572,6 +615,7 @@ export const RoomPage: React.FC = () => {
             currentRound={currentRound}
             answers={answers}
             onlineTokens={onlineTokens}
+            playerStatusBadges={playerStatusBadges}
             onAnswerSaved={handleAnswerSaved}
             onLeaveRoom={handleLeaveRoom}
             onRoomOptimisticUpdate={handleRoomOptimisticUpdate}
@@ -590,6 +634,7 @@ export const RoomPage: React.FC = () => {
             currentPlayer={currentPlayer}
             currentRound={currentRound}
             answers={answers}
+            playerStatusBadges={playerStatusBadges}
             onSendReaction={sendReaction}
             isReactionThrottled={isReactionThrottled}
             onSendBirdCall={sendBirdCall}
@@ -629,6 +674,7 @@ export const RoomPage: React.FC = () => {
             currentRound={currentRound}
             answers={answers}
             onlineTokens={onlineTokens}
+            playerStatusBadges={playerStatusBadges}
             onSendReaction={sendReaction}
             isReactionThrottled={isReactionThrottled}
             onSendBirdCall={sendBirdCall}

@@ -12,6 +12,10 @@ import {
   AlertCircle,
   Loader2,
   Users,
+  HeartHandshake,
+  Split,
+  Camera,
+  Check,
 } from 'lucide-react';
 import { TactileButton } from '../ui/TactileButton';
 import { TactileCard } from '../ui/TactileCard';
@@ -21,8 +25,10 @@ import { LeaveRoomButton } from '../ui/LeaveRoomButton';
 import { ThemeToggle } from '../ui/ThemeToggle';
 import { BirdAvatar } from '../birds/BirdAvatar';
 import { ReactionBar } from './ReactionBar';
+import { useThemePalette } from '../../hooks/useThemePalette';
 import { calculateMatchAwards, type AwardIconName } from '../../utils/awards';
-import { playVictoryFanfare } from '../../utils/sound';
+import { generatePodiumImageBlob } from '../../utils/podiumCard';
+import { playPop, playVictoryFanfare } from '../../utils/sound';
 import {
   fetchMatchHistory,
   returnToLobby,
@@ -111,6 +117,7 @@ export const FinishedView: React.FC<FinishedViewProps> = ({
   onPlayersOptimisticUpdate,
 }) => {
   const isHost = room.host_token === currentPlayer.player_token;
+  const { theme } = useThemePalette();
 
   const [historyRounds, setHistoryRounds] = useState<Round[]>([]);
   const [historyAnswers, setHistoryAnswers] = useState<Answer[]>([]);
@@ -118,6 +125,8 @@ export const FinishedView: React.FC<FinishedViewProps> = ({
 
   const [isRematchLoading, setIsRematchLoading] = useState(false);
   const [isLobbyLoading, setIsLobbyLoading] = useState(false);
+  const [isSavingPhoto, setIsSavingPhoto] = useState(false);
+  const [photoSavedFeedback, setPhotoSavedFeedback] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   // Carrega histórico completo da partida para os 4 prêmios
@@ -210,6 +219,67 @@ export const FinishedView: React.FC<FinishedViewProps> = ({
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : 'Erro ao voltar para o Lobby.');
       setIsLobbyLoading(false);
+    }
+  };
+
+  const triggerDownload = (blob: Blob) => {
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = 'segue-o-bando-podio.png';
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    window.setTimeout(() => URL.revokeObjectURL(url), 1500);
+  };
+
+  const handleSavePodiumPhoto = async () => {
+    if (isSavingPhoto) return;
+    setIsSavingPhoto(true);
+    setErrorMsg(null);
+
+    try {
+      const blob = await generatePodiumImageBlob({
+        players,
+        awards: result,
+        roomCode: room.code,
+        totalRounds: historyRounds.length || room.current_round,
+        theme,
+      });
+
+      const file = new File([blob], 'segue-o-bando-podio.png', { type: 'image/png' });
+      const canNativeShare =
+        typeof navigator !== 'undefined' &&
+        typeof navigator.share === 'function' &&
+        typeof navigator.canShare === 'function' &&
+        navigator.canShare({ files: [file] });
+
+      if (canNativeShare) {
+        try {
+          await navigator.share({
+            files: [file],
+            title: 'Segue o Bando | Pódio Final',
+            text: `Pódio da sala ${room.code} no Segue o Bando!`,
+          });
+          playPop();
+          setPhotoSavedFeedback(true);
+          window.setTimeout(() => setPhotoSavedFeedback(false), 2600);
+          return;
+        } catch {
+          // Se o usuário cancelar ou o compartilhamento nativo falhar, faz download automático
+        }
+      }
+
+      triggerDownload(blob);
+      playPop();
+      setPhotoSavedFeedback(true);
+      window.setTimeout(() => setPhotoSavedFeedback(false), 2600);
+    } catch (err) {
+      setErrorMsg(
+        err instanceof Error ? err.message : 'Não foi possível gerar a foto do pódio.'
+      );
+    } finally {
+      setIsSavingPhoto(false);
     }
   };
 
@@ -423,6 +493,34 @@ export const FinishedView: React.FC<FinishedViewProps> = ({
           </div>
         )}
 
+        {/* Botão de destaque para salvar/compartilhar Foto do Pódio (WhatsApp / Stories) */}
+        <div className="flex justify-center">
+          <TactileButton
+            variant={photoSavedFeedback ? 'success' : 'primary'}
+            size="md"
+            onClick={handleSavePodiumPhoto}
+            disabled={isSavingPhoto || loadingHistory}
+            className="px-5 py-2.5 text-sm"
+          >
+            {isSavingPhoto ? (
+              <>
+                <Loader2 size={16} className="animate-spin" />
+                <span>Gerando foto do pódio...</span>
+              </>
+            ) : photoSavedFeedback ? (
+              <>
+                <Check size={16} strokeWidth={3} />
+                <span>Foto salva!</span>
+              </>
+            ) : (
+              <>
+                <Camera size={16} />
+                <span>Salvar Foto do Pódio</span>
+              </>
+            )}
+          </TactileButton>
+        </div>
+
         {/* Grade dos 4 Prêmios Divertidos (2x2 desktop, 1x4 mobile) */}
         <section className="space-y-2.5">
           <div className="flex items-center justify-between">
@@ -481,7 +579,7 @@ export const FinishedView: React.FC<FinishedViewProps> = ({
 
                     <span
                       style={{
-                        borderColor: '#262322',
+                        borderColor: 'var(--ink-border)',
                         backgroundColor: `${award.accentColor}26`,
                       }}
                       className="px-2 py-0.5 rounded-full border font-display font-bold text-[10px] text-ink shrink-0"
@@ -494,6 +592,86 @@ export const FinishedView: React.FC<FinishedViewProps> = ({
             ))}
           </div>
         </section>
+
+        {/* Conexões do Bando (Almas Gêmeas + Polos Opostos) */}
+        {(result.pairAwards.soulmates || result.pairAwards.opposites) && (
+          <section className="space-y-2.5">
+            <h2 className="font-display font-extrabold text-lg text-ink flex items-center gap-2">
+              <HeartHandshake size={18} className="text-flow-green" />
+              <span>Conexões do Bando</span>
+            </h2>
+
+            <div
+              className={[
+                'grid gap-3',
+                result.pairAwards.soulmates && result.pairAwards.opposites
+                  ? 'grid-cols-1 sm:grid-cols-2'
+                  : 'grid-cols-1 max-w-md',
+              ].join(' ')}
+            >
+              {[result.pairAwards.soulmates, result.pairAwards.opposites]
+                .filter((p): p is NonNullable<typeof p> => p !== null)
+                .map((pair, idx) => {
+                  const isSoulmates = pair.id === 'soulmates';
+                  const [pA, pB] = pair.players;
+                  return (
+                    <motion.div
+                      key={pair.id}
+                      initial={{ opacity: 0, y: 10 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      transition={{ delay: 0.18 + idx * 0.08 }}
+                    >
+                      <TactileCard className="p-4 h-full flex flex-col justify-between gap-3" size="sm">
+                        <div className="flex items-start justify-between gap-2">
+                          <div>
+                            <div className="flex items-center gap-1.5">
+                              {isSoulmates ? (
+                                <HeartHandshake
+                                  size={18}
+                                  style={{ color: pair.accentColor }}
+                                  strokeWidth={2.5}
+                                />
+                              ) : (
+                                <Split
+                                  size={18}
+                                  style={{ color: pair.accentColor }}
+                                  strokeWidth={2.5}
+                                />
+                              )}
+                              <h3 className="font-display font-extrabold text-base text-ink">
+                                {pair.title}
+                              </h3>
+                            </div>
+                            <p className="text-[11px] font-sans text-ink-muted mt-0.5">
+                              {pair.subtitle}
+                            </p>
+                          </div>
+                        </div>
+
+                        <div className="flex items-center gap-3 pt-2 border-t border-ink/15">
+                          <div className="flex items-center -space-x-2 shrink-0">
+                            <BirdAvatar birdId={pA.avatar_bird} size="sm" />
+                            <BirdAvatar birdId={pB.avatar_bird} size="sm" />
+                          </div>
+                          <div className="min-w-0">
+                            <div className="font-display font-extrabold text-sm text-ink truncate">
+                              {pA.name} &amp; {pB.name}
+                            </div>
+                            <div
+                              className="text-xs font-sans font-semibold leading-snug"
+                              style={{ color: pair.accentColor }}
+                            >
+                              {pair.statLabel}
+                            </div>
+                          </div>
+                        </div>
+                      </TactileCard>
+                    </motion.div>
+                  );
+                })}
+            </div>
+          </section>
+        )}
 
         {/* Barra de Reações + Canto + Arremessáveis ao Vivo */}
         <div className="py-1">

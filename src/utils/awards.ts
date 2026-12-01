@@ -1,4 +1,4 @@
-import { isLateJoinAnswer, TIMEOUT_GROUP_ID } from './grouping';
+import { isLateJoinAnswer, isValidAnswer, TIMEOUT_GROUP_ID } from './grouping';
 import type { Answer, Player, Round } from '../types/game';
 
 export type AwardIconName = 'Crown' | 'Feather' | 'Compass' | 'Sparkles';
@@ -11,6 +11,18 @@ export interface MatchAward {
   statLabel: string;
   accentColor: string;
   iconName: AwardIconName;
+}
+
+export interface PairAward {
+  id: 'soulmates' | 'opposites';
+  title: string;
+  subtitle: string;
+  players: [Player, Player];
+  matches: number;
+  sharedRounds: number;
+  matchRate: number;
+  statLabel: string;
+  accentColor: string;
 }
 
 export interface RankedPlayer {
@@ -26,10 +38,131 @@ export interface MatchAwardsResult {
   firstPlaceWinners: Player[];
   hasFirstPlaceTie: boolean;
   awards: MatchAward[];
+  pairAwards: {
+    soulmates: PairAward | null;
+    opposites: PairAward | null;
+  };
+}
+
+interface PairStat {
+  key: string;
+  players: [Player, Player];
+  matches: number;
+  sharedRounds: number;
+  matchRate: number;
+  divergences: number;
+}
+
+function calculatePairAwards(
+  players: Player[],
+  orderedRounds: Round[],
+  answerIndex: Map<string, Answer>
+): { soulmates: PairAward | null; opposites: PairAward | null } {
+  if (players.length < 2 || orderedRounds.length === 0) {
+    return { soulmates: null, opposites: null };
+  }
+
+  const pairStats: PairStat[] = [];
+
+  for (let i = 0; i < players.length; i++) {
+    for (let j = i + 1; j < players.length; j++) {
+      const pA = players[i];
+      const pB = players[j];
+      let sharedRounds = 0;
+      let matches = 0;
+
+      for (const round of orderedRounds) {
+        const ansA = answerIndex.get(`${round.id}:${pA.id}`);
+        const ansB = answerIndex.get(`${round.id}:${pB.id}`);
+
+        // Considera apenas rodadas em que AMBOS deram respostas válidas (ignora __TIMEOUT__ e __LATE_JOIN__)
+        if (!isValidAnswer(ansA) || !isValidAnswer(ansB)) {
+          continue;
+        }
+
+        sharedRounds += 1;
+        if (ansA.group_id && ansA.group_id === ansB.group_id) {
+          matches += 1;
+        }
+      }
+
+      if (sharedRounds > 0) {
+        pairStats.push({
+          key: `${pA.id}::${pB.id}`,
+          players: [pA, pB],
+          matches,
+          sharedRounds,
+          matchRate: matches / sharedRounds,
+          divergences: sharedRounds - matches,
+        });
+      }
+    }
+  }
+
+  if (pairStats.length === 0) {
+    return { soulmates: null, opposites: null };
+  }
+
+  // Almas Gêmeas: maior nº de concordâncias (desempate por maior taxa %), mínimo 1 concordância
+  const soulmateCandidates = pairStats
+    .filter((s) => s.matches >= 1)
+    .sort((a, b) => {
+      if (b.matches !== a.matches) return b.matches - a.matches;
+      if (b.matchRate !== a.matchRate) return b.matchRate - a.matchRate;
+      return b.sharedRounds - a.sharedRounds;
+    });
+
+  const bestSoulmate = soulmateCandidates[0] ?? null;
+  const soulmates: PairAward | null = bestSoulmate
+    ? {
+        id: 'soulmates',
+        title: 'Almas Gêmeas',
+        subtitle: 'Sintonia telepática no mesmo galho',
+        players: bestSoulmate.players,
+        matches: bestSoulmate.matches,
+        sharedRounds: bestSoulmate.sharedRounds,
+        matchRate: Math.round(bestSoulmate.matchRate * 100),
+        statLabel: `Pensaram igual em ${bestSoulmate.matches} de ${bestSoulmate.sharedRounds} ${
+          bestSoulmate.sharedRounds === 1 ? 'rodada' : 'rodadas'
+        } (${Math.round(bestSoulmate.matchRate * 100)}%)`,
+        accentColor: '#2E8B57',
+      }
+    : null;
+
+  // Polos Opostos: jogaram pelo menos 2 rodadas válidas juntas, menor taxa de concordância
+  // (desempate por maior nº de rodadas divergindo); nunca duplica a mesma dupla de Almas Gêmeas
+  const oppositeCandidates = pairStats
+    .filter((s) => {
+      if (s.sharedRounds < 2) return false;
+      if (bestSoulmate && s.key === bestSoulmate.key) return false;
+      return true;
+    })
+    .sort((a, b) => {
+      if (a.matchRate !== b.matchRate) return a.matchRate - b.matchRate;
+      if (b.divergences !== a.divergences) return b.divergences - a.divergences;
+      return b.sharedRounds - a.sharedRounds;
+    });
+
+  const bestOpposite = oppositeCandidates[0] ?? null;
+  const opposites: PairAward | null = bestOpposite
+    ? {
+        id: 'opposites',
+        title: 'Polos Opostos',
+        subtitle: 'Cada um voando para um lado diferente',
+        players: bestOpposite.players,
+        matches: bestOpposite.matches,
+        sharedRounds: bestOpposite.sharedRounds,
+        matchRate: Math.round(bestOpposite.matchRate * 100),
+        statLabel: `Concordaram só ${bestOpposite.matches} de ${bestOpposite.sharedRounds} rodadas`,
+        accentColor: '#E05A47',
+      }
+    : null;
+
+  return { soulmates, opposites };
 }
 
 /**
- * Calcula a classificação final e os 4 prêmios divertidos do Pódio Final
+ * Calcula a classificação final, os 4 prêmios individuais e os prêmios de dupla do Pódio Final
  * com base em todo o histórico de rodadas e respostas da partida atual.
  */
 export function calculateMatchAwards(
@@ -137,6 +270,7 @@ export function calculateMatchAwards(
       firstPlaceWinners: [],
       hasFirstPlaceTie: false,
       awards: [],
+      pairAwards: { soulmates: null, opposites: null },
     };
   }
 
@@ -211,10 +345,13 @@ export function calculateMatchAwards(
     },
   ];
 
+  const pairAwards = calculatePairAwards(sortedPlayers, orderedRounds, answerIndex);
+
   return {
     ranking,
     firstPlaceWinners,
     hasFirstPlaceTie: firstPlaceWinners.length >= 2,
     awards,
+    pairAwards,
   };
 }

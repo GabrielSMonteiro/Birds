@@ -41,6 +41,7 @@ import {
 } from '../../services/gameActions';
 import { supabase } from '../../lib/supabase';
 import type { ReactionKey, ThrowableItem } from '../../hooks/useRoomReactions';
+import type { PlayerStatusBadge } from '../../utils/playerMood';
 import type { Answer, Player, Room, Round } from '../../types/game';
 
 interface BirdsFlyingViewProps {
@@ -50,6 +51,7 @@ interface BirdsFlyingViewProps {
   currentRound: Round | null;
   answers: Answer[];
   onlineTokens: Set<string>;
+  playerStatusBadges?: Record<string, PlayerStatusBadge>;
   onSendReaction: (key: ReactionKey) => void;
   isReactionThrottled: boolean;
   onSendBirdCall: () => void;
@@ -96,6 +98,7 @@ export const BirdsFlyingView: React.FC<BirdsFlyingViewProps> = ({
   currentRound,
   answers: propAnswers,
   onlineTokens,
+  playerStatusBadges = {},
   onSendReaction,
   isReactionThrottled,
   onSendBirdCall,
@@ -823,6 +826,7 @@ export const BirdsFlyingView: React.FC<BirdsFlyingViewProps> = ({
             <div className="flex flex-col gap-2 w-36 shrink-0 justify-center">
               {leftPlayers.map((p) => {
                 const canThrow = Boolean(armedThrowItem && p.id !== currentPlayer.id);
+                const mood = playerStatusBadges[p.id];
                 return (
                   <PlayerSeat
                     key={p.id}
@@ -834,6 +838,10 @@ export const BirdsFlyingView: React.FC<BirdsFlyingViewProps> = ({
                       birdCount: displayedPlayerBirds[p.id] ?? p.birds_count,
                       isHost: p.player_token === room.host_token,
                       isConnected: p.is_connected,
+                      isLeader: mood?.isLeader,
+                      isLastPlace: mood?.isLastPlace,
+                      hasHotStreak: mood?.hasHotStreak,
+                      streakCount: mood?.streak,
                     }}
                     isShaking={shakingIds.has(p.id)}
                     isCurrentPlayer={p.id === currentPlayer.id}
@@ -856,6 +864,7 @@ export const BirdsFlyingView: React.FC<BirdsFlyingViewProps> = ({
             <div className="flex flex-col gap-2 w-36 shrink-0 justify-center">
               {rightPlayers.map((p) => {
                 const canThrow = Boolean(armedThrowItem && p.id !== currentPlayer.id);
+                const mood = playerStatusBadges[p.id];
                 return (
                   <PlayerSeat
                     key={p.id}
@@ -867,6 +876,10 @@ export const BirdsFlyingView: React.FC<BirdsFlyingViewProps> = ({
                       birdCount: displayedPlayerBirds[p.id] ?? p.birds_count,
                       isHost: p.player_token === room.host_token,
                       isConnected: p.is_connected,
+                      isLeader: mood?.isLeader,
+                      isLastPlace: mood?.isLastPlace,
+                      hasHotStreak: mood?.hasHotStreak,
+                      streakCount: mood?.streak,
                     }}
                     isShaking={shakingIds.has(p.id)}
                     isCurrentPlayer={p.id === currentPlayer.id}
@@ -892,6 +905,7 @@ export const BirdsFlyingView: React.FC<BirdsFlyingViewProps> = ({
             >
               {effectivePlayers.map((p) => {
                 const canThrow = Boolean(armedThrowItem && p.id !== currentPlayer.id);
+                const mood = playerStatusBadges[p.id];
                 return (
                   <PlayerSeat
                     key={p.id}
@@ -903,6 +917,10 @@ export const BirdsFlyingView: React.FC<BirdsFlyingViewProps> = ({
                       birdCount: displayedPlayerBirds[p.id] ?? p.birds_count,
                       isHost: p.player_token === room.host_token,
                       isConnected: p.is_connected,
+                      isLeader: mood?.isLeader,
+                      isLastPlace: mood?.isLastPlace,
+                      hasHotStreak: mood?.hasHotStreak,
+                      streakCount: mood?.streak,
                     }}
                     compact
                     isShaking={shakingIds.has(p.id)}

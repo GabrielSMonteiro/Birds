@@ -186,6 +186,39 @@
   }
 }
 
+/* Reações vivas nos avatares (coroa, nuvem de chuva e aura quente 3x+) */
+.mood-float {
+  animation: mood-bob 2.6s ease-in-out infinite;
+  will-change: transform;
+}
+
+.mood-float-slow {
+  animation: mood-bob 3.2s ease-in-out infinite;
+  will-change: transform;
+}
+
+.hot-streak-aura {
+  animation: hot-streak-glow 2.2s ease-in-out infinite;
+}
+
+@keyframes mood-bob {
+  0%, 100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-3px);
+  }
+}
+
+@keyframes hot-streak-glow {
+  0%, 100% {
+    box-shadow: 0 0 0 2px rgba(251, 191, 36, 0.72), 0 0 10px 1px rgba(245, 158, 11, 0.35);
+  }
+  50% {
+    box-shadow: 0 0 0 3px rgba(251, 191, 36, 0.95), 0 0 16px 4px rgba(245, 158, 11, 0.58);
+  }
+}
+
 @layer utilities {
 
   .font-display { font-family: 'Bricolage Grotesque', sans-serif; }
@@ -355,7 +388,10 @@
   .ambient-bound-ltr,
   .ambient-bound-rtl,
   .bird-sprite-ambient,
-  .night-star {
+  .night-star,
+  .mood-float,
+  .mood-float-slow,
+  .hot-streak-aura {
     animation: none !important;
   }
   .ambient-bird-track {

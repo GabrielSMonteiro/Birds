@@ -24,6 +24,7 @@ import {
   returnToLobby,
   submitAnswer,
 } from '../../services/gameActions';
+import type { PlayerStatusBadge } from '../../utils/playerMood';
 import type { Answer, Player, Room, Round } from '../../types/game';
 
 interface AnsweringViewProps {
@@ -33,6 +34,7 @@ interface AnsweringViewProps {
   currentRound: Round | null;
   answers: Answer[];
   onlineTokens: Set<string>;
+  playerStatusBadges?: Record<string, PlayerStatusBadge>;
   onAnswerSaved: (saved: Answer) => void;
   onLeaveRoom: () => Promise<void>;
   onRoomOptimisticUpdate: (patch: Partial<Room>) => void;
@@ -60,6 +62,7 @@ export const AnsweringView: React.FC<AnsweringViewProps> = ({
   currentRound,
   answers,
   onlineTokens,
+  playerStatusBadges = {},
   onAnswerSaved,
   onLeaveRoom,
   onRoomOptimisticUpdate,
@@ -339,22 +342,29 @@ export const AnsweringView: React.FC<AnsweringViewProps> = ({
         <div className="flex flex-1 gap-4 p-4 max-w-6xl w-full mx-auto items-center">
           {/* Coluna Esquerda */}
           <div className="flex flex-col gap-2 w-36 shrink-0 justify-center">
-            {leftPlayers.map((p) => (
-              <PlayerSeat
-                key={p.id}
-                player={{
-                  id: p.id,
-                  name: p.name,
-                  birdId: p.avatar_bird,
-                  birdCount: p.birds_count,
-                  isHost: p.player_token === room.host_token,
-                  isReady: answeredPlayerIds.has(p.id),
-                  isConnected: p.is_connected,
-                }}
-                isCurrentPlayer={p.id === currentPlayer.id}
-                isOnline={p.id === currentPlayer.id || onlineTokens.has(p.player_token)}
-              />
-            ))}
+            {leftPlayers.map((p) => {
+              const mood = playerStatusBadges[p.id];
+              return (
+                <PlayerSeat
+                  key={p.id}
+                  player={{
+                    id: p.id,
+                    name: p.name,
+                    birdId: p.avatar_bird,
+                    birdCount: p.birds_count,
+                    isHost: p.player_token === room.host_token,
+                    isReady: answeredPlayerIds.has(p.id),
+                    isConnected: p.is_connected,
+                    isLeader: mood?.isLeader,
+                    isLastPlace: mood?.isLastPlace,
+                    hasHotStreak: mood?.hasHotStreak,
+                    streakCount: mood?.streak,
+                  }}
+                  isCurrentPlayer={p.id === currentPlayer.id}
+                  isOnline={p.id === currentPlayer.id || onlineTokens.has(p.player_token)}
+                />
+              );
+            })}
           </div>
 
           {/* Centro: Ninho + Pergunta + Lousinha */}
@@ -391,22 +401,29 @@ export const AnsweringView: React.FC<AnsweringViewProps> = ({
 
           {/* Coluna Direita */}
           <div className="flex flex-col gap-2 w-36 shrink-0 justify-center">
-            {rightPlayers.map((p) => (
-              <PlayerSeat
-                key={p.id}
-                player={{
-                  id: p.id,
-                  name: p.name,
-                  birdId: p.avatar_bird,
-                  birdCount: p.birds_count,
-                  isHost: p.player_token === room.host_token,
-                  isReady: answeredPlayerIds.has(p.id),
-                  isConnected: p.is_connected,
-                }}
-                isCurrentPlayer={p.id === currentPlayer.id}
-                isOnline={p.id === currentPlayer.id || onlineTokens.has(p.player_token)}
-              />
-            ))}
+            {rightPlayers.map((p) => {
+              const mood = playerStatusBadges[p.id];
+              return (
+                <PlayerSeat
+                  key={p.id}
+                  player={{
+                    id: p.id,
+                    name: p.name,
+                    birdId: p.avatar_bird,
+                    birdCount: p.birds_count,
+                    isHost: p.player_token === room.host_token,
+                    isReady: answeredPlayerIds.has(p.id),
+                    isConnected: p.is_connected,
+                    isLeader: mood?.isLeader,
+                    isLastPlace: mood?.isLastPlace,
+                    hasHotStreak: mood?.hasHotStreak,
+                    streakCount: mood?.streak,
+                  }}
+                  isCurrentPlayer={p.id === currentPlayer.id}
+                  isOnline={p.id === currentPlayer.id || onlineTokens.has(p.player_token)}
+                />
+              );
+            })}
           </div>
         </div>
       ) : (
@@ -422,23 +439,30 @@ export const AnsweringView: React.FC<AnsweringViewProps> = ({
               players.length > 8 ? 'max-h-[30dvh] overflow-y-auto scrollbar-hide' : '',
             ].join(' ')}
           >
-            {players.map((p) => (
-              <PlayerSeat
-                key={p.id}
-                player={{
-                  id: p.id,
-                  name: p.name,
-                  birdId: p.avatar_bird,
-                  birdCount: p.birds_count,
-                  isHost: p.player_token === room.host_token,
-                  isReady: answeredPlayerIds.has(p.id),
-                  isConnected: p.is_connected,
-                }}
-                compact
-                isCurrentPlayer={p.id === currentPlayer.id}
-                isOnline={p.id === currentPlayer.id || onlineTokens.has(p.player_token)}
-              />
-            ))}
+            {players.map((p) => {
+              const mood = playerStatusBadges[p.id];
+              return (
+                <PlayerSeat
+                  key={p.id}
+                  player={{
+                    id: p.id,
+                    name: p.name,
+                    birdId: p.avatar_bird,
+                    birdCount: p.birds_count,
+                    isHost: p.player_token === room.host_token,
+                    isReady: answeredPlayerIds.has(p.id),
+                    isConnected: p.is_connected,
+                    isLeader: mood?.isLeader,
+                    isLastPlace: mood?.isLastPlace,
+                    hasHotStreak: mood?.hasHotStreak,
+                    streakCount: mood?.streak,
+                  }}
+                  compact
+                  isCurrentPlayer={p.id === currentPlayer.id}
+                  isOnline={p.id === currentPlayer.id || onlineTokens.has(p.player_token)}
+                />
+              );
+            })}
           </div>
 
           {/* Carta de Pergunta */}

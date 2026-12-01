@@ -46,9 +46,17 @@ interface BirdAvatarProps {
   birdCount?: number;
   /** Exibe a coroa SVG de host */
   isHost?: boolean;
+  /** Líder do placar atual (coroa em aquarela flutuante) */
+  isLeader?: boolean;
+  /** Lanterna do placar atual (nuvenzinha de chuva flutuante + leve dessaturação) */
+  isLastPlace?: boolean;
+  /** Em sequência de 3+ rodadas seguidas na maioria (aura dourada pulsante) */
+  hasHotStreak?: boolean;
+  /** Quantidade de rodadas seguidas na maioria para exibir no mini selo (ex.: 3x) */
+  streakCount?: number;
 }
 
-/** Coroa minimalista em traço sépia para o líder */
+/** Coroa minimalista em traço sépia para o anfitrião da sala */
 const CrownIcon: React.FC = () => (
   <svg viewBox="0 0 24 16" fill="none" xmlns="http://www.w3.org/2000/svg" className="w-full h-full">
     <path
@@ -68,19 +76,66 @@ export const BirdAvatar: React.FC<BirdAvatarProps> = ({
   className = '',
   birdCount,
   isHost = false,
+  isLeader = false,
+  isLastPlace = false,
+  hasHotStreak = false,
+  streakCount,
 }) => {
   const def = BIRD_MAP[birdId] ?? BIRD_LIST[0];
   const px = SIZE_PX[size] ?? 60;
   const showCount = birdCount !== undefined && birdCount > 0;
   const paddingPx = size === 'xs' ? 1 : size === 'sm' ? 1.5 : 2;
+  const badgeSize = Math.max(20, Math.round(px * 0.48));
+  const showStreakBadge = hasHotStreak && px >= 36;
 
   return (
     <div
       className={`relative inline-flex items-center justify-center shrink-0 select-none ${className}`}
       style={{ width: px, height: px }}
     >
-      {/* Coroa do Host acima do medalhão */}
-      {isHost && (
+      {/* Emblema em aquarela: Líder do placar (coroa inclinada flutuante) */}
+      {isLeader && (
+        <div
+          title="Líder do bando"
+          className="absolute left-1/2 -translate-x-1/2 z-20 pointer-events-none mood-float"
+          style={{
+            top: -Math.round(badgeSize * 0.56),
+            width: badgeSize,
+            height: badgeSize,
+          }}
+        >
+          <img
+            src="/art/badge-crown.webp"
+            alt=""
+            draggable={false}
+            className="w-full h-full object-contain -rotate-12 drop-shadow-[0_2px_3px_rgba(38,35,34,0.28)]"
+          />
+        </div>
+      )}
+
+      {/* Emblema em aquarela: Lanterna do placar (nuvem de chuva flutuante) */}
+      {!isLeader && isLastPlace && (
+        <div
+          title="Na lanterna da rodada"
+          className="absolute z-20 pointer-events-none mood-float-slow"
+          style={{
+            top: -Math.round(badgeSize * 0.48),
+            right: -Math.round(badgeSize * 0.24),
+            width: Math.round(badgeSize * 1.08),
+            height: Math.round(badgeSize * 1.08),
+          }}
+        >
+          <img
+            src="/art/badge-raincloud.webp"
+            alt=""
+            draggable={false}
+            className="w-full h-full object-contain drop-shadow-[0_2px_3px_rgba(38,35,34,0.25)]"
+          />
+        </div>
+      )}
+
+      {/* Coroa discreta do Host quando não está usando a coroa de líder nem nuvem */}
+      {isHost && !isLeader && !isLastPlace && (
         <div
           className="absolute -top-2.5 left-1/2 -translate-x-1/2 z-10 pointer-events-none"
           style={{ width: Math.max(18, px * 0.5), height: Math.max(12, px * 0.32) }}
@@ -91,7 +146,11 @@ export const BirdAvatar: React.FC<BirdAvatarProps> = ({
 
       {/* Medalhão de papel creme aquarelado */}
       <div
-        className="w-full h-full rounded-full bg-surface border border-sepia/80 shadow-hard-xs overflow-hidden flex items-center justify-center"
+        className={[
+          'w-full h-full rounded-full bg-surface border border-sepia/80 shadow-hard-xs overflow-hidden flex items-center justify-center transition-all',
+          hasHotStreak ? 'ring-2 ring-amber-400/80 hot-streak-aura' : '',
+          isLastPlace ? 'saturate-[0.65] brightness-[0.96]' : '',
+        ].join(' ')}
         style={{
           padding: paddingPx,
           backgroundImage: `radial-gradient(circle at 50% 58%, ${def.bgColor}55 0%, var(--bg-surface) 78%)`,
@@ -106,13 +165,26 @@ export const BirdAvatar: React.FC<BirdAvatarProps> = ({
         />
       </div>
 
+      {/* Mini selo discreto de sequência quente (3x, 4x...) */}
+      {showStreakBadge && (
+        <div
+          title={`${streakCount ?? 3} rodadas seguidas na maioria`}
+          className="absolute -bottom-1 -left-1 flex items-center justify-center
+                     px-1 min-w-[19px] h-[17px]
+                     bg-amber-400 text-[#262322] text-[9px] font-display font-extrabold
+                     border border-sepia rounded-full shadow-hard-xs z-20 leading-none"
+        >
+          {streakCount ?? 3}x
+        </div>
+      )}
+
       {/* Badge de pássaros acumulados (coral) */}
       {showCount && (
         <div
           className="absolute -bottom-1 -right-1 flex items-center justify-center
                      min-w-[19px] h-[19px] px-1
                      bg-rebel-coral text-white text-[10px] font-display font-bold
-                     border border-sepia rounded-full shadow-hard-xs z-10"
+                     border border-sepia rounded-full shadow-hard-xs z-20"
         >
           {birdCount}
         </div>

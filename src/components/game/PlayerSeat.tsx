@@ -12,6 +12,10 @@ export interface PlayerSeatData {
   isHost?: boolean;
   isReady?: boolean;
   isConnected?: boolean;
+  isLeader?: boolean;
+  isLastPlace?: boolean;
+  hasHotStreak?: boolean;
+  streakCount?: number;
 }
 
 interface PlayerSeatProps {
@@ -47,7 +51,18 @@ export const PlayerSeat = forwardRef<HTMLDivElement, PlayerSeatProps>(
     },
     ref
   ) => {
-    const { name, birdId, birdCount, isHost, isReady, isConnected = true } = player;
+    const {
+      name,
+      birdId,
+      birdCount,
+      isHost,
+      isReady,
+      isConnected = true,
+      isLeader = false,
+      isLastPlace = false,
+      hasHotStreak = false,
+      streakCount,
+    } = player;
 
     return (
       <motion.div
@@ -124,6 +139,10 @@ export const PlayerSeat = forwardRef<HTMLDivElement, PlayerSeatProps>(
               size={compact ? 'sm' : 'md'}
               birdCount={birdCount}
               isHost={isHost}
+              isLeader={isLeader}
+              isLastPlace={isLastPlace}
+              hasHotStreak={hasHotStreak}
+              streakCount={streakCount}
             />
             <span
               className="absolute -bottom-0.5 -right-0.5 w-5 h-5 rounded-full bg-surface group-hover:bg-nest text-ink border border-ink shadow-hard-xs flex items-center justify-center transition-colors"
@@ -137,6 +156,10 @@ export const PlayerSeat = forwardRef<HTMLDivElement, PlayerSeatProps>(
             size={compact ? 'sm' : 'md'}
             birdCount={birdCount}
             isHost={isHost}
+            isLeader={isLeader}
+            isLastPlace={isLastPlace}
+            hasHotStreak={hasHotStreak}
+            streakCount={streakCount}
           />
         )}
 

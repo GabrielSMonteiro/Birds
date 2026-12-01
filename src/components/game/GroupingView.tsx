@@ -43,6 +43,7 @@ import type {
   ReactionKey,
   ThrowableItem,
 } from '../../hooks/useRoomReactions';
+import type { PlayerStatusBadge } from '../../utils/playerMood';
 import type { Answer, Player, Room, Round } from '../../types/game';
 
 interface GroupingViewProps {
@@ -51,6 +52,7 @@ interface GroupingViewProps {
   currentPlayer: Player;
   currentRound: Round | null;
   answers: Answer[];
+  playerStatusBadges?: Record<string, PlayerStatusBadge>;
   onSendReaction: (key: ReactionKey) => void;
   isReactionThrottled: boolean;
   onSendBirdCall: () => void;
@@ -109,6 +111,7 @@ export const GroupingView: React.FC<GroupingViewProps> = ({
   currentPlayer,
   currentRound,
   answers,
+  playerStatusBadges = {},
   onSendReaction,
   isReactionThrottled,
   onSendBirdCall,
@@ -652,6 +655,10 @@ export const GroupingView: React.FC<GroupingViewProps> = ({
                                 birdId={player.avatar_bird}
                                 size="xs"
                                 isHost={player.player_token === room.host_token}
+                                isLeader={playerStatusBadges[player.id]?.isLeader}
+                                isLastPlace={playerStatusBadges[player.id]?.isLastPlace}
+                                hasHotStreak={playerStatusBadges[player.id]?.hasHotStreak}
+                                streakCount={playerStatusBadges[player.id]?.streak}
                               />
                             </div>
 
