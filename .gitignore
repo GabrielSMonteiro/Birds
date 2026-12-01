@@ -30,3 +30,7 @@ dist-ssr
 
 # Raw uncropped illustration sheets
 assets-raw/
+
+# Playwright E2E artifacts
+playwright-report/
+test-results/

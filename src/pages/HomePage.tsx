@@ -556,6 +556,7 @@ export const HomePage: React.FC = () => {
                   <button
                     type="button"
                     onClick={handlePreviewBirdCall}
+                    aria-label={`Ouvir canto: ${selectedBirdDef.name}`}
                     className="flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-sand border border-sepia/35 active:scale-95 transition-transform cursor-pointer"
                   >
                     <img
@@ -613,7 +614,8 @@ export const HomePage: React.FC = () => {
                       >
                         <img
                           src={`/art/${bird.id}.webp`}
-                          alt={bird.name}
+                          alt=""
+                          aria-hidden="true"
                           draggable={false}
                           loading="eager"
                           className="w-full h-full object-contain scale-[1.06] drop-shadow-[0_2px_4px_rgba(90,74,66,0.16)]"
