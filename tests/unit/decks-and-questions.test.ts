@@ -10,10 +10,14 @@ import {
   getCustomQuestions,
   getRoomDeckMode,
   getSavedPreferredDeckMode,
+  getSeenQuestionIds,
   importCustomQuestionsJson,
   importSharedDeckTexts,
+  mergeUsedQuestionIds,
   pickQuestionForDeck,
   removeCustomQuestion,
+  resetSeenQuestionIds,
+  saveSeenQuestionIds,
   setRoomDeckMode,
   setSavedPreferredDeckMode,
   updateCustomQuestion,
@@ -205,6 +209,106 @@ describe('customQuestions.ts — CRUD, compartilhamento ?deck= e sorteio', () =>
       rng: () => 0,
     });
     expect(mReset.source).toBe('custom');
+  });
+
+  it('passa por todo o baralho aleatoriamente entre múltiplas partidas/salas sem repetir antes de zerar', () => {
+    const customDeck = [
+      { id: 'custom_1', text: 'Pergunta Pessoal 1' },
+      { id: 'custom_2', text: 'Pergunta Pessoal 2' },
+      { id: 'custom_3', text: 'Pergunta Pessoal 3' },
+      { id: 'custom_4', text: 'Pergunta Pessoal 4' },
+      { id: 'custom_5', text: 'Pergunta Pessoal 5' },
+    ];
+    const stdDeck = [
+      { id: 10, categoria: 'Clássico', texto: 'Padrão 1' },
+      { id: 11, categoria: 'Clássico', texto: 'Padrão 2' },
+      { id: 12, categoria: 'Clássico', texto: 'Padrão 3' },
+    ];
+
+    // RNG pseudoaleatório determinístico para garantir ordem não sequencial
+    let seed = 42;
+    const seededRng = () => {
+      seed = (seed * 1664525 + 1013904223) % 4294967296;
+      return seed / 4294967296;
+    };
+
+    // Partida 1 (Sala A, 3 rodadas) + Partida 2 (Sala B nova com room.used_question_ids vazio, 2 rodadas)
+    const firstCycleIds: number[] = [];
+    let roomAUsed: number[] = [];
+    for (let r = 1; r <= 3; r++) {
+      const merged = mergeUsedQuestionIds(roomAUsed);
+      const picked = pickQuestionForDeck({
+        mode: 'custom',
+        usedIds: merged,
+        customQuestions: customDeck,
+        standardQuestions: stdDeck,
+        rng: seededRng,
+      });
+      roomAUsed = picked.nextUsedIds;
+      saveSeenQuestionIds(picked.nextUsedIds);
+      firstCycleIds.push(picked.question.id);
+    }
+
+    // Nova sala (roomBUsed começa vazio!), deve continuar de onde parou sem repetir as 3 da Sala A
+    let roomBUsed: number[] = [];
+    for (let r = 1; r <= 2; r++) {
+      const merged = mergeUsedQuestionIds(roomBUsed);
+      const picked = pickQuestionForDeck({
+        mode: 'custom',
+        usedIds: merged,
+        customQuestions: customDeck,
+        standardQuestions: stdDeck,
+        rng: seededRng,
+      });
+      roomBUsed = picked.nextUsedIds;
+      saveSeenQuestionIds(picked.nextUsedIds);
+      firstCycleIds.push(picked.question.id);
+    }
+
+    // Passou por todas as 5 perguntas pessoais sem repetir nenhuma
+    expect(firstCycleIds).toHaveLength(5);
+    expect(new Set(firstCycleIds).size).toBe(5);
+
+    // Próxima rodada reinicia ciclo sem repetir imediatamente a última da rodada anterior
+    const cycle2First = pickQuestionForDeck({
+      mode: 'custom',
+      usedIds: mergeUsedQuestionIds(roomBUsed),
+      customQuestions: customDeck,
+      standardQuestions: stdDeck,
+      rng: seededRng,
+    });
+    expect(cycle2First.question.id).not.toBe(firstCycleIds[firstCycleIds.length - 1]);
+    saveSeenQuestionIds(cycle2First.nextUsedIds);
+    expect(getSeenQuestionIds()).toEqual([cycle2First.question.id]);
+
+    // Modo mixed: passa por todas (5 custom + 3 padrão = 8) antes de repetir qualquer uma
+    resetSeenQuestionIds('all');
+    const mixedSeen: number[] = [];
+    for (let r = 1; r <= 8; r++) {
+      const picked = pickQuestionForDeck({
+        mode: 'mixed',
+        usedIds: getSeenQuestionIds(),
+        customQuestions: customDeck,
+        standardQuestions: stdDeck,
+        roundNumber: r,
+        rng: seededRng,
+      });
+      saveSeenQuestionIds(picked.nextUsedIds);
+      mixedSeen.push(picked.question.id);
+    }
+    expect(new Set(mixedSeen).size).toBe(8);
+
+    // Reset seletivo (custom vs default) + sanitização de storage corrompido
+    saveSeenQuestionIds([10, 11, -1001, -1002]);
+    resetSeenQuestionIds('custom');
+    expect(getSeenQuestionIds()).toEqual([10, 11]);
+
+    saveSeenQuestionIds([10, 11, -1001, -1002]);
+    resetSeenQuestionIds('default');
+    expect(getSeenQuestionIds()).toEqual([-1001, -1002]);
+
+    localStorage.setItem('segue_o_bando_seen_questions_v1', '{invalid-json');
+    expect(getSeenQuestionIds()).toEqual([]);
   });
 });
 

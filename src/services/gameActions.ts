@@ -3,7 +3,9 @@ import { isBotPlayer } from '../utils/bots';
 import {
   customIdToNumericId,
   getRoomDeckMode,
+  mergeUsedQuestionIds,
   pickQuestionForDeck,
+  saveSeenQuestionIds,
 } from '../utils/customQuestions';
 import { getActiveQuestionPacks } from '../data/questions';
 import { getSecretHatQueue, popNextSecretHatQuestion } from '../utils/secretHat';
@@ -228,9 +230,10 @@ export async function startNextRound(
       authorName = secret.authorName;
     } else {
       const deckMode = getRoomDeckMode(room.code);
+      const mergedUsedIds = mergeUsedQuestionIds(room.used_question_ids ?? []);
       const picked = pickQuestionForDeck({
         mode: deckMode,
-        usedIds: room.used_question_ids ?? [],
+        usedIds: mergedUsedIds,
         activePacks: getActiveQuestionPacks(),
         roundNumber: nextRoundNumber,
       });
@@ -238,12 +241,14 @@ export async function startNextRound(
       questionText = picked.question.texto;
       questionCategory = picked.question.categoria;
       nextUsedIds = picked.nextUsedIds;
+      saveSeenQuestionIds(nextUsedIds);
     }
   } else {
     const deckMode = getRoomDeckMode(room.code);
+    const mergedUsedIds = mergeUsedQuestionIds(room.used_question_ids ?? []);
     const picked = pickQuestionForDeck({
       mode: deckMode,
-      usedIds: room.used_question_ids ?? [],
+      usedIds: mergedUsedIds,
       activePacks: getActiveQuestionPacks(),
       roundNumber: nextRoundNumber,
     });
@@ -251,6 +256,7 @@ export async function startNextRound(
     questionText = picked.question.texto;
     questionCategory = picked.question.categoria;
     nextUsedIds = picked.nextUsedIds;
+    saveSeenQuestionIds(nextUsedIds);
   }
 
   // 1.5) Resolve marcador dinâmico `{JOGADOR}` com um participante real da sala
@@ -361,15 +367,17 @@ export async function swapRoundQuestion(
   const supabase = getSupabaseClient();
 
   const deckMode = getRoomDeckMode(room.code);
-  const usedIds = Array.from(
-    new Set([...(room.used_question_ids ?? []), currentRound.question_id])
-  );
+  const usedIds = mergeUsedQuestionIds([
+    ...(room.used_question_ids ?? []),
+    currentRound.question_id,
+  ]);
   const picked = pickQuestionForDeck({
     mode: deckMode,
     usedIds,
     activePacks: getActiveQuestionPacks(),
     roundNumber: currentRound.round_number,
   });
+  saveSeenQuestionIds(picked.nextUsedIds);
 
   let questionText = picked.question.texto;
   if (hasPlayerPlaceholder(questionText)) {

@@ -3,6 +3,7 @@ import { getActiveQuestionPacks, type QuestionPackId } from '../data/questions';
 
 export const CUSTOM_QUESTIONS_STORAGE_KEY = 'segue_o_bando_custom_questions';
 export const LAST_DECK_MODE_KEY = 'segue_o_bando_last_deck_mode';
+export const SEEN_QUESTIONS_KEY = 'segue_o_bando_seen_questions_v1';
 const ROOM_DECK_PREFIX = 'segue_o_bando_room_deck_';
 const CUSTOM_DECK_EVENT = 'segue-o-bando-custom-deck-change';
 
@@ -488,6 +489,90 @@ export function setRoomDeckMode(roomCode: string, mode: DeckMode): void {
   }
 }
 
+function sanitizeIdList(raw: unknown): number[] {
+  if (!Array.isArray(raw)) return [];
+  const seen = new Set<number>();
+  const clean: number[] = [];
+  for (const item of raw) {
+    if (typeof item === 'number' && Number.isFinite(item) && Number.isInteger(item)) {
+      if (!seen.has(item)) {
+        seen.add(item);
+        clean.push(item);
+      }
+    }
+  }
+  return clean;
+}
+
+/**
+ * Lê o histórico persistente de perguntas já sorteadas neste navegador (entre partidas e salas).
+ * Mantém a ordem cronológica (última pergunta sorteada no final) para evitar repetição seguida ao reiniciar o ciclo.
+ */
+export function getSeenQuestionIds(): number[] {
+  const storage = getStorage();
+  if (!storage) return [];
+  try {
+    const raw = storage.getItem(SEEN_QUESTIONS_KEY);
+    if (!raw) return [];
+    return sanitizeIdList(JSON.parse(raw));
+  } catch {
+    return [];
+  }
+}
+
+/**
+ * Salva o histórico persistente de perguntas já sorteadas no localStorage.
+ */
+export function saveSeenQuestionIds(ids: number[]): number[] {
+  const clean = sanitizeIdList(ids);
+  const storage = getStorage();
+  if (storage) {
+    try {
+      storage.setItem(SEEN_QUESTIONS_KEY, JSON.stringify(clean));
+    } catch {
+      // ignore storage errors
+    }
+  }
+  return clean;
+}
+
+/**
+ * Mescla o histórico persistente do navegador com `room.used_question_ids`,
+ * preservando a ordem cronológica (mais recentes por último).
+ */
+export function mergeUsedQuestionIds(roomUsedIds: number[] = []): number[] {
+  const persisted = getSeenQuestionIds();
+  const merged: number[] = [];
+  const seen = new Set<number>();
+  for (const id of [...persisted, ...roomUsedIds]) {
+    if (typeof id === 'number' && Number.isFinite(id) && Number.isInteger(id)) {
+      if (seen.has(id)) {
+        const idx = merged.indexOf(id);
+        if (idx >= 0) merged.splice(idx, 1);
+      }
+      seen.add(id);
+      merged.push(id);
+    }
+  }
+  return merged;
+}
+
+/**
+ * Limpa o histórico persistente de perguntas já vistas (total ou apenas padrão/custom).
+ */
+export function resetSeenQuestionIds(scope: 'all' | 'default' | 'custom' = 'all'): void {
+  if (scope === 'all') {
+    saveSeenQuestionIds([]);
+    return;
+  }
+  const current = getSeenQuestionIds();
+  const filtered =
+    scope === 'custom'
+      ? current.filter((id) => id >= 0)
+      : current.filter((id) => id < 0);
+  saveSeenQuestionIds(filtered);
+}
+
 export interface PickQuestionForDeckParams {
   mode: DeckMode;
   usedIds?: number[];
@@ -547,15 +632,31 @@ export function pickQuestionForDeck({
     return items[idx];
   };
 
+  // Encontra o último ID jogado dentro de um conjunto específico para evitar repetição consecutiva na virada do ciclo
+  const getLastUsedInSet = (poolIdSet: Set<number>): number | null => {
+    for (let i = usedIds.length - 1; i >= 0; i--) {
+      if (poolIdSet.has(usedIds[i])) return usedIds[i];
+    }
+    return null;
+  };
+
   // Fallback silencioso para o baralho padrão se não houver cards pessoais na máquina do Host
   const effectiveMode: DeckMode =
     mode === 'default' || customs.length === 0 ? 'default' : mode;
 
   if (effectiveMode === 'default') {
+    const activePoolIds = new Set(effectiveStandard.map((q) => q.id));
     const available = effectiveStandard.filter((q) => !usedSet.has(q.id));
     const shouldReset = available.length === 0;
-    const pool = shouldReset ? effectiveStandard : available;
-    const baseUsed = shouldReset ? usedIds.filter((id) => id < 0) : usedIds;
+    const lastId = shouldReset ? getLastUsedInSet(activePoolIds) : null;
+    const resetPool =
+      shouldReset && effectiveStandard.length > 1 && lastId !== null
+        ? effectiveStandard.filter((q) => q.id !== lastId)
+        : effectiveStandard;
+    const pool = shouldReset ? resetPool : available;
+    const baseUsed = shouldReset
+      ? usedIds.filter((id) => !activePoolIds.has(id))
+      : usedIds;
     const picked = pickFrom(pool);
     return {
       question: picked,
@@ -566,10 +667,17 @@ export function pickQuestionForDeck({
 
   if (effectiveMode === 'custom') {
     const mapped = customs.map((c) => ({ raw: c, item: customToQuestionItem(c) }));
+    const customPoolIds = new Set(mapped.map((m) => m.item.id));
     const available = mapped.filter((m) => !usedSet.has(m.item.id));
     const shouldReset = available.length === 0;
-    const pool = shouldReset ? mapped : available;
-    const baseUsed = shouldReset ? usedIds.filter((id) => id > 0) : usedIds;
+    const lastId = shouldReset ? getLastUsedInSet(customPoolIds) : null;
+    const resetPool =
+      shouldReset && mapped.length > 1 && lastId !== null
+        ? mapped.filter((m) => m.item.id !== lastId)
+        : mapped;
+    const pool = shouldReset ? resetPool : available;
+    // Ao reiniciar o baralho pessoal, limpa todos os IDs negativos (incluindo cards excluídos) preservando os padrão
+    const baseUsed = shouldReset ? usedIds.filter((id) => id >= 0) : usedIds;
     const picked = pickFrom(pool);
     return {
       question: picked.item,
@@ -579,24 +687,33 @@ export function pickQuestionForDeck({
     };
   }
 
-  // Modo 'mixed': junta os padrão ativos + cards pessoais, priorizando os pessoais nas primeiras rodadas
+  // Modo 'mixed': passa por TODAS as perguntas (pessoais + padrão ativos) aleatoriamente antes de repetir qualquer uma
   const mappedCustoms = customs.map((c) => ({ raw: c, item: customToQuestionItem(c) }));
   const availableCustoms = mappedCustoms.filter((m) => !usedSet.has(m.item.id));
   const availableStandard = effectiveStandard.filter((q) => !usedSet.has(q.id));
 
-  // Se acabaram todas as perguntas dos dois baralhos, reinicia o ciclo inteiro
+  // Se acabaram todas as perguntas dos dois baralhos ativos, reinicia o ciclo inteiro evitando repetir a última jogada
   if (availableCustoms.length === 0 && availableStandard.length === 0) {
-    const picked = pickFrom(mappedCustoms);
+    const activeMixedIds = new Set<number>([
+      ...mappedCustoms.map((m) => m.item.id),
+      ...effectiveStandard.map((q) => q.id),
+    ]);
+    const lastId = getLastUsedInSet(activeMixedIds);
+    const resetCustoms =
+      mappedCustoms.length > 1 && lastId !== null
+        ? mappedCustoms.filter((m) => m.item.id !== lastId)
+        : mappedCustoms;
+    const picked = pickFrom(resetCustoms);
+    const preservedOtherPacks = usedIds.filter((id) => id >= 0 && !activeMixedIds.has(id));
     return {
       question: picked.item,
       source: 'custom',
       customId: picked.raw.id,
-      nextUsedIds: [picked.item.id],
+      nextUsedIds: [...preservedOtherPacks, picked.item.id],
     };
   }
 
-  // Prioriza cards pessoais nas primeiras rodadas (rodada 1-2 sempre que houver,
-  // rodadas 3-5 com 70% de chance, depois 45% enquanto restarem cards pessoais)
+  // Prioriza cards pessoais ainda NÃO vistos nas primeiras rodadas sem nunca repetir antes de zerar o baralho
   if (availableCustoms.length > 0) {
     const preferCustom =
       availableStandard.length === 0 ||
