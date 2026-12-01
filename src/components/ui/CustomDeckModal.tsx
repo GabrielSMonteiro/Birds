@@ -177,7 +177,7 @@ export const CustomDeckModal: React.FC<CustomDeckModalProps> = ({ isOpen, onClos
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = 'meus-cards-segue-o-bando.json';
+      a.download = 'meus-cards-voe-junto.json';
       document.body.appendChild(a);
       a.click();
       document.body.removeChild(a);

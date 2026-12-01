@@ -12,7 +12,7 @@ export default defineConfig({
           if (id.includes('framer-motion')) return 'vendor-motion';
           if (id.includes('@supabase')) return 'vendor-supabase';
           if (id.includes('lucide-react')) return 'vendor-icons';
-          if (id.includes('qrcode.react') || id.includes('canvas-confetti')) {
+          if (id.includes('canvas-confetti')) {
             return 'vendor-extras';
           }
           if (

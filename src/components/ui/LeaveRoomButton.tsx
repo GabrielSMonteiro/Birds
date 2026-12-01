@@ -86,7 +86,7 @@ export const LeaveRoomButton: React.FC<LeaveRoomButtonProps> = ({
                         Sair da sala?
                       </h3>
                       <p className="text-xs font-sans text-ink-muted leading-relaxed">
-                        Você vai abandonar a partida atual.
+                        Seu pássaro será removido da partida.
                       </p>
                     </div>
                     <button

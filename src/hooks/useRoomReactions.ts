@@ -48,6 +48,12 @@ export interface PodiumStampPayload {
   authorName: string;
 }
 
+export interface PlayerLeftPayload {
+  id: string;
+  playerId: string;
+  playerName: string;
+}
+
 export interface ReactionDef {
   key: ReactionKey;
   label: string;
@@ -147,6 +153,7 @@ interface UseRoomReactionsParams {
   avatarBird?: BirdId;
   isHost?: boolean;
   playersCount?: number;
+  onPlayerLeft?: (payload: PlayerLeftPayload) => void;
 }
 
 export function useRoomReactions({
@@ -158,7 +165,10 @@ export function useRoomReactions({
   avatarBird = 'pombo',
   isHost = false,
   playersCount = 0,
+  onPlayerLeft,
 }: UseRoomReactionsParams) {
+  const onPlayerLeftRef = useRef(onPlayerLeft);
+  onPlayerLeftRef.current = onPlayerLeft;
   const [floatingReactions, setFloatingReactions] = useState<FloatingReaction[]>([]);
   const [activeBirdCalls, setActiveBirdCalls] = useState<ActiveBirdCall[]>([]);
   const [incomingThrows, setIncomingThrows] = useState<ThrowItemPayload[]>([]);
@@ -445,6 +455,10 @@ export function useRoomReactions({
           return;
         }
         triggerPodiumStamp(payload as PodiumStampPayload);
+      })
+      .on('broadcast', { event: 'player_left' }, ({ payload }) => {
+        if (!payload || !payload.playerId || !payload.playerName) return;
+        onPlayerLeftRef.current?.(payload as PlayerLeftPayload);
       })
       .on('broadcast', { event: 'submit_secret_question' }, ({ payload }) => {
         if (!isHost || !roomCode) return;
@@ -754,6 +768,24 @@ export function useRoomReactions({
     [playerId, playerName, podiumStamps, triggerPodiumStamp]
   );
 
+  const sendPlayerLeft = useCallback(async () => {
+    if (!playerId || !channelRef.current) return;
+    const payload: PlayerLeftPayload = {
+      id: createEventId(),
+      playerId,
+      playerName,
+    };
+    try {
+      await channelRef.current.send({
+        type: 'broadcast',
+        event: 'player_left',
+        payload,
+      });
+    } catch {
+      // ignora erro de broadcast para nunca bloquear a saída
+    }
+  }, [playerId, playerName]);
+
   return {
     floatingReactions,
     sendReaction,
@@ -774,6 +806,7 @@ export function useRoomReactions({
     isBranchReactThrottled,
     podiumStamps,
     sendPodiumStamp,
+    sendPlayerLeft,
     secretPool,
     submitSecretQuestion,
   };

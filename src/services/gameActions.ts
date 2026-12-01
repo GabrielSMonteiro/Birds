@@ -746,10 +746,39 @@ export async function fetchMatchHistory(
 }
 
 /**
+ * Limpa metadados efêmeros de uma sala específica no storage local
+ * (preservando apelido, pássaro favorito, Meus Cards e Diário de Voo).
+ */
+export function clearRoomLocalSession(roomId: string, roomCode?: string): void {
+  try {
+    if (typeof sessionStorage !== 'undefined') {
+      sessionStorage.removeItem(`${SPECIAL_TRACKER_PREFIX}${roomId}`);
+      sessionStorage.removeItem(`segue_o_bando_last_placeholder_${roomId}`);
+      if (roomCode) {
+        sessionStorage.removeItem(`segue_o_bando_secret_hat_${roomCode.trim().toUpperCase()}`);
+      }
+    }
+  } catch {
+    // ignore storage errors
+  }
+  try {
+    if (typeof localStorage !== 'undefined') {
+      localStorage.removeItem(`segue_o_bando_pool_${roomId}`);
+      if (roomCode) {
+        localStorage.removeItem(`segue_o_bando_room_deck_${roomCode.trim().toUpperCase()}`);
+      }
+    }
+  } catch {
+    // ignore storage errors
+  }
+}
+
+/**
  * Remove o jogador atual da sala:
  * 1) Se ele era o último jogador, apaga a sala inteira (cascade limpa tudo)
  * 2) Se ele era o Host e ainda há jogadores, transfere host_token para o próximo mais antigo (joined_at)
- * 3) Remove o registro do jogador em players
+ * 3) Remove o registro do jogador em players (DELETE imediato)
+ * 4) Limpa chaves efêmeras daquela sala no storage local
  */
 export async function leaveRoom(
   room: Room,
@@ -758,41 +787,45 @@ export async function leaveRoom(
 ): Promise<void> {
   const supabase = getSupabaseClient();
 
-  const { data: latestData } = await supabase
-    .from('players')
-    .select('*')
-    .eq('room_id', room.id)
-    .order('joined_at', { ascending: true });
+  try {
+    const { data: latestData } = await supabase
+      .from('players')
+      .select('*')
+      .eq('room_id', room.id)
+      .order('joined_at', { ascending: true });
 
-  const latestPlayers = (latestData ?? players) as Player[];
-  const remaining = latestPlayers.filter((p) => p.id !== currentPlayer.id);
+    const latestPlayers = (latestData ?? players) as Player[];
+    const remaining = latestPlayers.filter((p) => p.id !== currentPlayer.id);
 
-  if (remaining.length === 0) {
-    const { error } = await supabase.from('rooms').delete().eq('id', room.id);
-    if (error) {
-      throw new Error(`Erro ao encerrar sala vazia: ${error.message}`);
+    if (remaining.length === 0) {
+      const { error } = await supabase.from('rooms').delete().eq('id', room.id);
+      if (error) {
+        throw new Error(`Erro ao encerrar sala vazia: ${error.message}`);
+      }
+      return;
     }
-    return;
-  }
 
-  if (room.host_token === currentPlayer.player_token) {
-    const nextHost = remaining[0];
-    const { error: hostErr } = await supabase
-      .from('rooms')
-      .update({ host_token: nextHost.player_token })
-      .eq('id', room.id);
-    if (hostErr) {
-      throw new Error(`Erro ao transferir liderança: ${hostErr.message}`);
+    if (room.host_token === currentPlayer.player_token) {
+      const nextHost = remaining[0];
+      const { error: hostErr } = await supabase
+        .from('rooms')
+        .update({ host_token: nextHost.player_token })
+        .eq('id', room.id);
+      if (hostErr) {
+        throw new Error(`Erro ao transferir liderança: ${hostErr.message}`);
+      }
     }
-  }
 
-  const { error: delErr } = await supabase
-    .from('players')
-    .delete()
-    .eq('id', currentPlayer.id);
+    const { error: delErr } = await supabase
+      .from('players')
+      .delete()
+      .eq('id', currentPlayer.id);
 
-  if (delErr) {
-    throw new Error(`Erro ao sair da sala: ${delErr.message}`);
+    if (delErr) {
+      throw new Error(`Erro ao sair da sala: ${delErr.message}`);
+    }
+  } finally {
+    clearRoomLocalSession(room.id, room.code);
   }
 }
 

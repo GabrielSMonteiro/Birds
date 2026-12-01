@@ -6,7 +6,6 @@ import {
   ArrowRight,
   AlertCircle,
   Loader2,
-  Tv,
   Volume2,
   Check,
   X,
@@ -306,16 +305,6 @@ export const HomePage: React.FC = () => {
     }
   };
 
-  const handleOpenTvMode = () => {
-    setErrorMsg(null);
-    const code = normalizeRoomCode(roomCodeInput);
-    if (code.length < 4) {
-      setErrorMsg('Digite o código completo de 4 caracteres para abrir o Telão.');
-      return;
-    }
-    navigate(`/telao/${code}`);
-  };
-
   return (
     <div className="relative min-h-[100dvh] [@media(min-width:768px)_and_(min-height:680px)]:h-[100dvh] flex flex-col justify-between px-3 py-2 sm:px-6 sm:py-3 overflow-x-hidden">
       {/* Barra superior limpa e simétrica */}
@@ -343,9 +332,9 @@ export const HomePage: React.FC = () => {
               className="absolute -top-6 -right-4 sm:-top-9 sm:-right-5 w-11 h-11 sm:w-14 sm:h-14 md:w-16 md:h-16 object-contain pointer-events-none z-10 rotate-6 drop-shadow-[0_4px_6px_rgba(90,74,66,0.2)]"
             />
             <h1 className="font-display font-extrabold text-[32px] sm:text-5xl text-ink tracking-tight leading-none">
-              Segue o{' '}
+              Voe{' '}
               <span className="relative inline-block text-nest drop-shadow-[0_2px_0_#5A4A42]">
-                Bando
+                Junto
               </span>
             </h1>
           </div>
@@ -517,58 +506,41 @@ export const HomePage: React.FC = () => {
                   <div className="h-[1.5px] flex-1 bg-ink/15" />
                 </div>
 
-                {/* Entrar com Código confortável + Modo Telão abaixo sem espremer */}
-                <div className="space-y-1.5">
-                  <form onSubmit={handleJoinRoom} className="flex gap-2">
-                    <input
-                      type="text"
-                      value={roomCodeInput}
-                      onChange={(e) => {
-                        setRoomCodeInput(normalizeRoomCode(e.target.value));
-                        if (errorMsg) setErrorMsg(null);
-                      }}
-                      placeholder="K7X2"
-                      maxLength={4}
-                      aria-label="Código da sala"
-                      className="w-28 sm:w-32 h-10 px-2.5 font-display font-extrabold text-base tracking-[0.18em] text-ink text-center bg-sand border-2 border-ink rounded-btn outline-none uppercase placeholder:text-ink-muted/60 focus:ring-2 focus:ring-sky focus:ring-offset-1 shrink-0"
-                    />
-                    <TactileButton
-                      type="submit"
-                      variant="secondary"
-                      size="md"
-                      fullWidth
-                      className="h-10 py-0 px-3"
-                      disabled={roomCodeInput.length < 4 || isJoining || isCreating || !isSupabaseConfigured}
-                    >
-                      {isJoining ? (
-                        <>
-                          <Loader2 size={15} className="animate-spin" />
-                          <span>...</span>
-                        </>
-                      ) : (
-                        <>
-                          <ArrowRight size={15} />
-                          <span>Entrar</span>
-                        </>
-                      )}
-                    </TactileButton>
-                  </form>
-
-                  <button
-                    type="button"
-                    onClick={handleOpenTvMode}
-                    disabled={isJoining || isCreating || !isSupabaseConfigured}
-                    className={[
-                      'w-full h-8 px-3 rounded-btn border flex items-center justify-center gap-1.5 font-display font-bold text-[11px] transition-all cursor-pointer touch-manipulation',
-                      roomCodeInput.length === 4
-                        ? 'bg-sand/85 hover:bg-sand border-sepia/55 text-ink'
-                        : 'bg-sand/40 hover:bg-sand/70 border-sepia/25 text-ink-muted hover:text-ink',
-                    ].join(' ')}
+                {/* Entrar com Código confortável */}
+                <form onSubmit={handleJoinRoom} className="flex gap-2">
+                  <input
+                    type="text"
+                    value={roomCodeInput}
+                    onChange={(e) => {
+                      setRoomCodeInput(normalizeRoomCode(e.target.value));
+                      if (errorMsg) setErrorMsg(null);
+                    }}
+                    placeholder="K7X2"
+                    maxLength={4}
+                    aria-label="Código da sala"
+                    className="w-28 sm:w-32 h-10 px-2.5 font-display font-extrabold text-base tracking-[0.18em] text-ink text-center bg-sand border-2 border-ink rounded-btn outline-none uppercase placeholder:text-ink-muted/60 focus:ring-2 focus:ring-sky focus:ring-offset-1 shrink-0"
+                  />
+                  <TactileButton
+                    type="submit"
+                    variant="secondary"
+                    size="md"
+                    fullWidth
+                    className="h-10 py-0 px-3"
+                    disabled={roomCodeInput.length < 4 || isJoining || isCreating || !isSupabaseConfigured}
                   >
-                    <Tv size={13} className="text-sky shrink-0" />
-                    <span>Abrir código no Modo Telão (TV)</span>
-                  </button>
-                </div>
+                    {isJoining ? (
+                      <>
+                        <Loader2 size={15} className="animate-spin" />
+                        <span>...</span>
+                      </>
+                    ) : (
+                      <>
+                        <ArrowRight size={15} />
+                        <span>Entrar</span>
+                      </>
+                    )}
+                  </TactileButton>
+                </form>
               </div>
             </div>
 

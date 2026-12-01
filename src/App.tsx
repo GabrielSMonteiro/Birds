@@ -10,9 +10,6 @@ import { useThemePalette } from './hooks/useThemePalette';
 const RoomPage = lazy(() =>
   import('./pages/RoomPage').then((m) => ({ default: m.RoomPage }))
 );
-const TvRoomPage = lazy(() =>
-  import('./pages/TvRoomPage').then((m) => ({ default: m.TvRoomPage }))
-);
 const DevPreviewPage = lazy(() =>
   import('./pages/DevPreviewPage').then((m) => ({ default: m.DevPreviewPage }))
 );
@@ -43,7 +40,6 @@ export default function App() {
             <Routes>
               <Route path="/" element={<HomePage />} />
               <Route path="/sala/:code" element={<RoomPage />} />
-              <Route path="/telao/:code" element={<TvRoomPage />} />
               {import.meta.env.DEV && <Route path="/dev" element={<DevPreviewPage />} />}
               <Route path="*" element={<Navigate to="/" replace />} />
             </Routes>

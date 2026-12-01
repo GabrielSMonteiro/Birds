@@ -1,4 +1,4 @@
-import React, { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react';
+import React, { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
@@ -6,6 +6,7 @@ import {
   ArrowLeft,
   Feather,
   Loader2,
+  LogOut,
   Users,
   Crown,
   WifiOff,
@@ -160,16 +161,65 @@ export const RoomPage: React.FC = () => {
     return getPlayerStatusBadges(players, playerStreaks);
   }, [room, players, playerStreaks]);
 
-  const socialChannelEnabled = Boolean(
-    currentPlayer &&
-      room &&
-      (room.status === 'LOBBY' ||
-        room.status === 'GROUPING' ||
-        room.status === 'BIRDS_FLYING' ||
-        room.status === 'FINISHED')
-  );
+  // Mantém o canal de reações/notificações ativo em todas as fases (inclusive ANSWERING para player_left)
+  const socialChannelEnabled = Boolean(currentPlayer && room);
 
   const [armedThrowItem, setArmedThrowItem] = useState<ThrowableItem | null>(null);
+  const [leftToast, setLeftToast] = useState<{ id: string; text: string } | null>(null);
+  const leftToastTimerRef = useRef<number | null>(null);
+  const prevPlayersRef = useRef<Player[]>([]);
+  const notifiedLeftIdsRef = useRef<Set<string>>(new Set());
+
+  const showPlayerLeftToast = useCallback((leftPlayerId: string, leftPlayerName: string) => {
+    if (!leftPlayerName || notifiedLeftIdsRef.current.has(leftPlayerId)) return;
+    notifiedLeftIdsRef.current.add(leftPlayerId);
+    window.setTimeout(() => {
+      notifiedLeftIdsRef.current.delete(leftPlayerId);
+    }, 5000);
+
+    setLeftToast({
+      id: `${leftPlayerId}-${Date.now()}`,
+      text: `${leftPlayerName} saiu da sala`,
+    });
+    if (leftToastTimerRef.current !== null) {
+      window.clearTimeout(leftToastTimerRef.current);
+    }
+    leftToastTimerRef.current = window.setTimeout(() => {
+      setLeftToast(null);
+      leftToastTimerRef.current = null;
+    }, 3200);
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (leftToastTimerRef.current !== null) {
+        window.clearTimeout(leftToastTimerRef.current);
+      }
+    };
+  }, []);
+
+  // Detecta jogadores removidos da lista via Realtime (fallback mesmo sem broadcast)
+  useEffect(() => {
+    const prev = prevPlayersRef.current;
+    if (prev.length > 0 && currentPlayer) {
+      const currentIds = new Set(players.map((p) => p.id));
+      for (const oldPlayer of prev) {
+        if (oldPlayer.id !== currentPlayer.id && !currentIds.has(oldPlayer.id)) {
+          showPlayerLeftToast(oldPlayer.id, oldPlayer.name);
+        }
+      }
+    }
+    prevPlayersRef.current = players;
+  }, [players, currentPlayer, showPlayerLeftToast]);
+
+  const handleBroadcastPlayerLeft = useCallback(
+    (payload: { id: string; playerId: string; playerName: string }) => {
+      if (currentPlayer && payload.playerId === currentPlayer.id) return;
+      setPlayersOptimistic((prev) => prev.filter((p) => p.id !== payload.playerId));
+      showPlayerLeftToast(payload.playerId, payload.playerName);
+    },
+    [currentPlayer, setPlayersOptimistic, showPlayerLeftToast]
+  );
 
   useEffect(() => {
     if (room?.status === 'ANSWERING') {
@@ -197,6 +247,7 @@ export const RoomPage: React.FC = () => {
     isBranchReactThrottled,
     podiumStamps,
     sendPodiumStamp,
+    sendPlayerLeft,
     secretPool,
     submitSecretQuestion,
   } = useRoomReactions({
@@ -208,6 +259,7 @@ export const RoomPage: React.FC = () => {
     avatarBird: currentPlayer?.avatar_bird,
     isHost: Boolean(room && currentPlayer && room.host_token === currentPlayer.player_token),
     playersCount: players.length,
+    onPlayerLeft: handleBroadcastPlayerLeft,
   });
 
   // Recuperação de Host offline (> 15s ausente no Presence)
@@ -247,6 +299,7 @@ export const RoomPage: React.FC = () => {
     }
     isLeavingVoluntarilyRef.current = true;
     try {
+      await sendPlayerLeft();
       await leaveRoom(room, players, currentPlayer);
     } finally {
       navigate('/', { replace: true });
@@ -270,8 +323,27 @@ export const RoomPage: React.FC = () => {
   };
 
   const hostOfflineBanner = (
-    <AnimatePresence>
-      {hostOfflineLong && shouldWatchHostOffline && (
+    <>
+      <AnimatePresence>
+        {leftToast && (
+          <motion.div
+            key={leftToast.id}
+            initial={{ opacity: 0, y: -16, scale: 0.94 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: -14, scale: 0.94 }}
+            transition={{ type: 'spring', stiffness: 360, damping: 26 }}
+            className="fixed top-14 left-1/2 -translate-x-1/2 z-[65] pointer-events-none"
+          >
+            <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-surface border-2 border-ink shadow-hard text-xs font-display font-bold text-ink whitespace-nowrap">
+              <LogOut size={13} className="text-rebel-coral shrink-0" />
+              <span>{leftToast.text}</span>
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      <AnimatePresence>
+        {hostOfflineLong && shouldWatchHostOffline && (
         <motion.div
           initial={{ y: -48, opacity: 0 }}
           animate={{ y: 0, opacity: 1 }}
@@ -312,6 +384,7 @@ export const RoomPage: React.FC = () => {
         </motion.div>
       )}
     </AnimatePresence>
+    </>
   );
 
   // Sincroniza flag de presença e detecta expulsão

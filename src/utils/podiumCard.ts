@@ -337,12 +337,12 @@ export async function generatePodiumImageBlob({
     drawCornerTwig(WIDTH - twigW - 12, HEIGHT - twigH - 12, false, false, 0.72);
   }
 
-  // 2. Cabeçalho: "Segue o Bando" + pílula de resumo
+  // 2. Cabeçalho: "Voe Junto" + pílula de resumo
   ctx.save();
   ctx.textBaseline = 'middle';
   ctx.font = '800 72px "Bricolage Grotesque", system-ui, sans-serif';
-  const partA = 'Segue o ';
-  const partB = 'Bando';
+  const partA = 'Voe ';
+  const partB = 'Junto';
   const wA = ctx.measureText(partA).width;
   const wB = ctx.measureText(partB).width;
   const startX = (WIDTH - (wA + wB)) / 2;

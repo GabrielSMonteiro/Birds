@@ -272,7 +272,7 @@ export const FinishedView: React.FC<FinishedViewProps> = ({
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url;
-    link.download = 'segue-o-bando-podio.png';
+    link.download = 'voe-junto-podio.png';
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
@@ -294,7 +294,7 @@ export const FinishedView: React.FC<FinishedViewProps> = ({
         stamps: podiumStamps,
       });
 
-      const file = new File([blob], 'segue-o-bando-podio.png', { type: 'image/png' });
+      const file = new File([blob], 'voe-junto-podio.png', { type: 'image/png' });
       const canNativeShare =
         typeof navigator !== 'undefined' &&
         typeof navigator.share === 'function' &&
@@ -305,8 +305,8 @@ export const FinishedView: React.FC<FinishedViewProps> = ({
         try {
           await navigator.share({
             files: [file],
-            title: 'Segue o Bando | Pódio Final',
-            text: `Pódio da sala ${room.code} no Segue o Bando!`,
+            title: 'Voe Junto | Pódio Final',
+            text: `Pódio da sala ${room.code} no Voe Junto!`,
           });
           playPop();
           setPhotoSavedFeedback(true);
@@ -350,7 +350,7 @@ export const FinishedView: React.FC<FinishedViewProps> = ({
             <ThemeToggle />
             <HowToPlayButton />
             <SoundToggle />
-            <LeaveRoomButton onConfirmLeave={onLeaveRoom} requireConfirm />
+            <LeaveRoomButton onConfirmLeave={onLeaveRoom} requireConfirm={false} />
           </div>
         </div>
       </header>

@@ -1,5 +1,4 @@
 import React, { Suspense, lazy, useEffect, useMemo, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   Copy,
@@ -12,8 +11,6 @@ import {
   X,
   Loader2,
   Send,
-  Tv,
-  ExternalLink,
   ChevronDown,
   ChevronUp,
 } from 'lucide-react';
@@ -97,7 +94,6 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
   setRoomOptimistic,
   setPlayersOptimistic,
 }) => {
-  const navigate = useNavigate();
   const [copiedLink, setCopiedLink] = useState(false);
   const [copiedCode, setCopiedCode] = useState(false);
   const [showBirdModal, setShowBirdModal] = useState(false);
@@ -471,7 +467,7 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
             />
           </div>
 
-          {/* Linha 2 (Mobile) / Centro-Dir (Desktop): Convite + Modo Telão */}
+          {/* Linha 2 (Mobile) / Centro-Dir (Desktop): Convite */}
           <div className="order-3 w-full md:order-2 md:w-auto md:ml-auto flex items-center gap-2">
             <TactileButton
               variant={copiedLink ? 'success' : 'primary'}
@@ -491,29 +487,6 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
                 </>
               )}
             </TactileButton>
-
-            <div className="inline-flex items-center shrink-0">
-              <button
-                type="button"
-                onClick={() => navigate(`/telao/${room.code}`, { state: { fromRoom: true } })}
-                title="Abrir Modo Telão / TV nesta aba"
-                className="inline-flex items-center justify-center gap-1.5 h-9 px-3 md:px-2.5 rounded-l-btn bg-surface hover:bg-sand text-ink border-[1.5px] border-sepia shadow-hard-xs active:translate-y-[2px] active:shadow-none font-display font-bold text-xs transition-all cursor-pointer touch-manipulation"
-              >
-                <Tv size={14} className="text-sky shrink-0" />
-                <span className="md:hidden">Telão</span>
-                <span className="hidden md:inline">Modo Telão</span>
-              </button>
-              <a
-                href={`/telao/${room.code}`}
-                target="_blank"
-                rel="noopener noreferrer"
-                title="Abrir Telão em nova aba"
-                aria-label="Abrir Telão em nova aba"
-                className="inline-flex items-center justify-center w-8 h-9 rounded-r-btn bg-surface hover:bg-sand text-ink-muted hover:text-ink border-y-[1.5px] border-r-[1.5px] border-sepia shadow-hard-xs active:translate-y-[2px] active:shadow-none transition-all cursor-pointer touch-manipulation"
-              >
-                <ExternalLink size={13} />
-              </a>
-            </div>
           </div>
         </div>
       </header>

@@ -727,7 +727,7 @@ export const BirdsFlyingView: React.FC<BirdsFlyingViewProps> = ({
                   </div>
                 ) : null}
 
-                <p className="font-display font-extrabold text-base sm:text-lg text-ink leading-snug text-center">
+                <p className="font-display font-extrabold text-base sm:text-lg text-ink leading-snug text-center break-words">
                   {currentRound?.question_text}
                 </p>
 
@@ -740,7 +740,7 @@ export const BirdsFlyingView: React.FC<BirdsFlyingViewProps> = ({
                     {majorityGroups.map((g) => (
                       <span
                         key={g.groupId}
-                        className="font-hand text-lg text-ink font-bold bg-surface px-2.5 py-0.5 rounded border border-ink"
+                        className="font-hand text-lg text-ink font-bold bg-surface px-2.5 py-0.5 rounded border border-ink break-words max-w-full"
                       >
                         {g.label} ({g.count})
                       </span>
@@ -1017,13 +1017,8 @@ export const BirdsFlyingView: React.FC<BirdsFlyingViewProps> = ({
             </div>
           </div>
         ) : (
-          <div className="flex-1 flex flex-col gap-3 px-3 py-3">
-            <div
-              className={[
-                'grid gap-1.5',
-                effectivePlayers.length <= 6 ? 'grid-cols-3' : 'grid-cols-4',
-              ].join(' ')}
-            >
+          <div className="flex-1 flex flex-col gap-3 px-3 py-3 w-full max-w-full min-w-0">
+            <div className="grid grid-cols-3 sm:grid-cols-4 gap-1.5 w-full">
               {effectivePlayers.map((p) => {
                 const canThrow = Boolean(armedThrowItem && p.id !== currentPlayer.id);
                 const mood = playerStatusBadges[p.id];
