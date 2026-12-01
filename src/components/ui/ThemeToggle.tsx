@@ -30,7 +30,7 @@ export const ThemeToggle: React.FC<ThemeToggleProps> = ({ className = '' }) => {
       role="group"
       aria-label="Escolher tema de papelaria"
       className={[
-        'inline-flex items-center justify-center gap-1 h-9 px-1.5 rounded-btn',
+        'inline-flex items-center justify-center gap-1 h-8 sm:h-9 px-1.5 py-1 rounded-btn',
         'bg-surface border-[1.5px] border-sepia shadow-hard-xs shrink-0',
         className,
       ].join(' ')}

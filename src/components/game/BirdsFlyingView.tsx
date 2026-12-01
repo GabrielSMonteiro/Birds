@@ -873,12 +873,12 @@ export const BirdsFlyingView: React.FC<BirdsFlyingViewProps> = ({
   );
 
   return (
-    <div className="min-h-[100dvh] bg-paper flex flex-col">
+    <div className="min-h-[100dvh] bg-paper flex flex-col overflow-x-hidden">
       {/* Cabeçalho */}
       <header className="w-full bg-surface border-b-2 border-ink shadow-hard-xs sticky top-0 z-30">
-        <div className="max-w-6xl mx-auto px-3 sm:px-4 py-2 flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2 min-w-0">
-            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 bg-rebel-coral text-white border-2 border-ink rounded-full shadow-hard-xs font-display font-extrabold text-xs shrink-0">
+        <div className="max-w-6xl mx-auto px-3 sm:px-4 py-2 flex flex-wrap items-center justify-between gap-1.5 sm:gap-2">
+          <div className="flex items-center gap-1.5 sm:gap-2 min-w-0">
+            <span className="inline-flex items-center gap-1 px-2 sm:px-2.5 py-1 bg-rebel-coral text-white border-2 border-ink rounded-full shadow-hard-xs font-display font-extrabold text-xs shrink-0">
               <Feather size={12} />
               <span>Rodada {room.current_round}</span>
             </span>
@@ -887,15 +887,18 @@ export const BirdsFlyingView: React.FC<BirdsFlyingViewProps> = ({
               <button
                 type="button"
                 onClick={handleSkipAnimation}
-                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-btn bg-sand hover:bg-nest/30 text-ink border-2 border-ink shadow-hard-xs font-display font-bold text-[11px] cursor-pointer touch-manipulation transition-colors"
+                title="Pular animação da revoada"
+                className="inline-flex items-center gap-1 h-8 sm:h-9 px-2 sm:px-2.5 rounded-btn bg-sand hover:bg-nest/30 text-ink border-2 border-ink shadow-hard-xs font-display font-bold text-[11px] cursor-pointer touch-manipulation transition-colors shrink-0"
               >
                 <SkipForward size={12} />
-                <span>Pular animação</span>
+                <span>
+                  Pular<span className="hidden sm:inline"> animação</span>
+                </span>
               </button>
             )}
           </div>
 
-          <div className="flex items-center gap-1.5 shrink-0">
+          <div className="flex items-center gap-1 sm:gap-1.5 shrink-0 ml-auto">
             <ThemeToggle />
             <HowToPlayButton />
             <SoundToggle />

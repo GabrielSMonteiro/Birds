@@ -147,8 +147,8 @@ export const LeaveRoomButton: React.FC<LeaveRoomButtonProps> = ({
         title="Sair da sala"
         aria-label="Sair da sala"
         className={[
-          'inline-flex items-center justify-center gap-1 h-9 rounded-btn',
-          showLabelOnDesktop ? 'px-2.5' : 'w-9',
+          'inline-flex items-center justify-center gap-1 h-8 sm:h-9 rounded-btn',
+          showLabelOnDesktop ? 'w-8 sm:w-auto sm:px-2.5' : 'w-8 sm:w-9',
           'bg-surface hover:bg-rebel-coral-soft text-ink-muted hover:text-rebel-coral',
           'border-2 border-ink shadow-hard-xs active:translate-y-[2px] active:shadow-none',
           'font-display font-bold text-xs transition-all cursor-pointer shrink-0 touch-manipulation disabled:opacity-50',

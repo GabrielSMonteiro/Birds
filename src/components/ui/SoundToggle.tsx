@@ -33,13 +33,13 @@ export const SoundToggle: React.FC<SoundToggleProps> = ({ className = '' }) => {
       title={muted ? 'Ativar sons do jogo' : 'Silenciar sons do jogo'}
       aria-label={muted ? 'Ativar sons do jogo' : 'Silenciar sons do jogo'}
       className={[
-        'inline-flex items-center justify-center w-9 h-9 rounded-btn',
+        'inline-flex items-center justify-center w-8 h-8 sm:w-9 sm:h-9 rounded-btn',
         'bg-surface hover:bg-sand text-ink border-2 border-ink shadow-hard-xs',
         'active:translate-y-[2px] active:shadow-none transition-all cursor-pointer shrink-0 touch-manipulation',
         className,
       ].join(' ')}
     >
-      {muted ? <VolumeX size={16} className="text-ink-muted" /> : <Volume2 size={16} />}
+      {muted ? <VolumeX size={15} className="text-ink-muted" /> : <Volume2 size={15} />}
     </button>
   );
 };

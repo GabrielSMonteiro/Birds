@@ -346,14 +346,14 @@ export const GroupingView: React.FC<GroupingViewProps> = ({
   };
 
   return (
-    <div className="min-h-[100dvh] bg-paper flex flex-col">
+    <div className="min-h-[100dvh] bg-paper flex flex-col overflow-x-hidden">
       {/* Cabeçalho fixo compacto */}
       <header className="w-full bg-surface border-b-2 border-ink shadow-hard-xs sticky top-0 z-30">
-        <div className="max-w-4xl mx-auto px-3 sm:px-4 py-2.5 flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-2 min-w-0">
-            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 bg-sky text-white border border-ink rounded-full shadow-hard-xs text-[11px] font-display font-bold uppercase tracking-wide shrink-0">
-              <Feather size={11} />
-              {currentRound?.question_category ?? 'Julgamento'}
+        <div className="max-w-4xl mx-auto px-3 sm:px-4 py-2 flex flex-wrap items-center justify-between gap-1.5 sm:gap-2">
+          <div className="flex items-center gap-1.5 sm:gap-2 min-w-0">
+            <span className="inline-flex items-center gap-1 px-2 sm:px-2.5 py-0.5 bg-sky text-white border border-ink rounded-full shadow-hard-xs text-[11px] font-display font-bold uppercase tracking-wide min-w-0 max-w-[130px] sm:max-w-none">
+              <Feather size={11} className="shrink-0" />
+              <span className="truncate">{currentRound?.question_category ?? 'Julgamento'}</span>
             </span>
             <span className="text-xs font-display font-bold text-ink-muted shrink-0">
               Rodada {currentRound?.round_number ?? room.current_round}
@@ -361,13 +361,13 @@ export const GroupingView: React.FC<GroupingViewProps> = ({
             </span>
           </div>
 
-          <div className="flex items-center gap-1.5 shrink-0">
+          <div className="flex flex-wrap items-center justify-end gap-1 sm:gap-1.5 max-w-full ml-auto">
             {isHost && branches.length > 0 && (
               <button
                 type="button"
                 onClick={handleReapplyAuto}
                 disabled={isMutatingGroup || isConfirming}
-                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-btn bg-sand hover:bg-nest/30 text-ink border-2 border-ink shadow-hard-xs active:translate-y-[2px] active:shadow-none font-display font-bold text-[11px] transition-all cursor-pointer touch-manipulation disabled:opacity-50"
+                className="inline-flex items-center gap-1 h-8 sm:h-9 px-2 sm:px-2.5 rounded-btn bg-sand hover:bg-nest/30 text-ink border-2 border-ink shadow-hard-xs active:translate-y-[2px] active:shadow-none font-display font-bold text-[11px] transition-all cursor-pointer touch-manipulation disabled:opacity-50 shrink-0"
               >
                 <RotateCcw size={12} />
                 <span className="hidden sm:inline">Reagrupar automático</span>

@@ -270,13 +270,13 @@ export const AnsweringView: React.FC<AnsweringViewProps> = ({
   const lockedText = !isEditing && myAnswer ? myAnswer.raw_text : null;
 
   return (
-    <div className="min-h-[100dvh] flex flex-col bg-paper">
+    <div className="min-h-[100dvh] flex flex-col bg-paper overflow-x-hidden">
       {/* Cabeçalho da Rodada */}
       <header className="w-full bg-surface border-b-2 border-ink shadow-hard-xs sticky top-0 z-30">
-        <div className="max-w-6xl mx-auto px-3 sm:px-4 py-2 flex flex-wrap items-center justify-between gap-2">
+        <div className="max-w-6xl mx-auto px-3 sm:px-4 py-2 flex flex-wrap items-center justify-between gap-1.5 sm:gap-2">
           {/* Badges de Rodada + Progresso */}
-          <div className="flex items-center gap-2 min-w-0">
-            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 bg-nest text-ink border-2 border-ink rounded-full shadow-hard-xs font-display font-extrabold text-xs">
+          <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 min-w-0">
+            <span className="inline-flex items-center gap-1 px-2 sm:px-2.5 py-1 bg-nest text-ink border-2 border-ink rounded-full shadow-hard-xs font-display font-extrabold text-xs shrink-0">
               <Feather size={12} strokeWidth={2.5} />
               <span>
                 Rodada {room.current_round}
@@ -284,22 +284,23 @@ export const AnsweringView: React.FC<AnsweringViewProps> = ({
               </span>
             </span>
 
-            <span className="inline-flex items-center gap-1 px-2.5 py-1 bg-sand border-2 border-ink rounded-full font-display font-bold text-xs text-ink tabular-nums">
+            <span className="inline-flex items-center gap-1 px-2 sm:px-2.5 py-1 bg-sand border-2 border-ink rounded-full font-display font-bold text-xs text-ink tabular-nums shrink-0">
               <Users size={12} className="text-flow-green" />
               <span>
-                {answeredCount} / {players.length} prontos
+                {answeredCount}/{players.length}
+                <span className="hidden sm:inline"> prontos</span>
               </span>
             </span>
 
             {!isDesktop && room.mode === 'POOL' && (
-              <span className="inline-flex items-center gap-1 px-2 py-1 bg-surface border border-ink rounded-full font-display font-bold text-[11px] text-ink-muted tabular-nums">
+              <span className="inline-flex items-center gap-1 px-2 py-1 bg-surface border border-ink rounded-full font-display font-bold text-[11px] text-ink-muted tabular-nums shrink-0">
                 Ninho: {room.birds_pool}
               </span>
             )}
           </div>
 
-          {/* Controles discretos do Host + Toggle de Som */}
-          <div className="flex items-center gap-1.5 shrink-0">
+          {/* Controles discretos do Host + Utilitários */}
+          <div className="flex flex-wrap items-center justify-end gap-1 sm:gap-1.5 max-w-full ml-auto">
             {isHost && (
               <>
                 <button
@@ -307,18 +308,20 @@ export const AnsweringView: React.FC<AnsweringViewProps> = ({
                   onClick={handleEndTimeEarly}
                   disabled={isEndingEarly || allAnswered}
                   title="Encerrar tempo e revelar respostas agora"
-                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-btn bg-surface hover:bg-nest/30 text-ink border-2 border-ink shadow-hard-xs active:translate-y-[2px] active:shadow-none font-display font-bold text-[11px] transition-all cursor-pointer touch-manipulation disabled:opacity-45 disabled:pointer-events-none"
+                  className="inline-flex items-center gap-1 h-8 sm:h-9 px-2 sm:px-2.5 rounded-btn bg-surface hover:bg-nest/30 text-ink border-2 border-ink shadow-hard-xs active:translate-y-[2px] active:shadow-none font-display font-bold text-[11px] transition-all cursor-pointer touch-manipulation disabled:opacity-45 disabled:pointer-events-none shrink-0"
                 >
                   {isEndingEarly ? (
                     <Loader2 size={12} className="animate-spin" />
                   ) : (
                     <FastForward size={12} />
                   )}
-                  <span>Encerrar tempo</span>
+                  <span>
+                    Encerrar<span className="hidden sm:inline"> tempo</span>
+                  </span>
                 </button>
 
                 {confirmLobby ? (
-                  <div className="inline-flex items-center gap-1 px-2 py-1 rounded-btn bg-rebel-coral-soft border-2 border-rebel-coral text-[11px] font-display font-bold text-ink">
+                  <div className="inline-flex items-center gap-1 h-8 sm:h-9 px-2 rounded-btn bg-rebel-coral-soft border-2 border-rebel-coral text-[11px] font-display font-bold text-ink shrink-0">
                     <span>Lobby?</span>
                     <button
                       type="button"
@@ -341,9 +344,10 @@ export const AnsweringView: React.FC<AnsweringViewProps> = ({
                     type="button"
                     onClick={() => setConfirmLobby(true)}
                     title="Voltar para o Lobby"
-                    className="inline-flex items-center gap-1 px-2 py-1.5 rounded-btn bg-surface hover:bg-nest/30 text-ink-muted hover:text-ink border-2 border-ink shadow-hard-xs active:translate-y-[2px] active:shadow-none font-display font-bold text-[11px] transition-all cursor-pointer touch-manipulation"
+                    aria-label="Voltar para o Lobby"
+                    className="inline-flex items-center justify-center gap-1 h-8 w-8 sm:h-9 sm:w-auto sm:px-2 rounded-btn bg-surface hover:bg-nest/30 text-ink-muted hover:text-ink border-2 border-ink shadow-hard-xs active:translate-y-[2px] active:shadow-none font-display font-bold text-[11px] transition-all cursor-pointer touch-manipulation shrink-0"
                   >
-                    <RotateCcw size={12} />
+                    <RotateCcw size={13} />
                     <span className="hidden sm:inline">Lobby</span>
                   </button>
                 )}

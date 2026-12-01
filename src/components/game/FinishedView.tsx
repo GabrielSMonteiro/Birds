@@ -286,20 +286,22 @@ export const FinishedView: React.FC<FinishedViewProps> = ({
   };
 
   return (
-    <div className="min-h-[100dvh] bg-paper flex flex-col">
+    <div className="min-h-[100dvh] bg-paper flex flex-col overflow-x-hidden">
       {/* Cabeçalho */}
       <header className="w-full bg-surface border-b-2 border-ink shadow-hard-xs sticky top-0 z-30">
-        <div className="max-w-4xl mx-auto px-3 sm:px-4 py-2 flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2 min-w-0">
-            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 bg-nest text-ink border-2 border-ink rounded-full shadow-hard-xs font-display font-extrabold text-xs">
+        <div className="max-w-4xl mx-auto px-3 sm:px-4 py-2 flex flex-wrap items-center justify-between gap-1.5 sm:gap-2">
+          <div className="flex items-center gap-1.5 sm:gap-2 min-w-0">
+            <span className="inline-flex items-center gap-1 px-2 sm:px-2.5 py-1 bg-nest text-ink border-2 border-ink rounded-full shadow-hard-xs font-display font-extrabold text-xs shrink-0">
               <Trophy size={13} />
-              <span>Pódio Final</span>
+              <span>
+                Pódio<span className="hidden sm:inline"> Final</span>
+              </span>
             </span>
-            <span className="px-2.5 py-1 bg-sand border-2 border-ink rounded-full font-display font-bold text-xs tracking-wider text-ink">
+            <span className="px-2 sm:px-2.5 py-1 bg-sand border-2 border-ink rounded-full font-display font-bold text-xs tracking-wider text-ink shrink-0">
               {room.code}
             </span>
           </div>
-          <div className="flex items-center gap-1.5 shrink-0">
+          <div className="flex items-center gap-1 sm:gap-1.5 shrink-0 ml-auto">
             <ThemeToggle />
             <HowToPlayButton />
             <SoundToggle />

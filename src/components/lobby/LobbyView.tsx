@@ -96,6 +96,7 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
 }) => {
   const navigate = useNavigate();
   const [copiedLink, setCopiedLink] = useState(false);
+  const [copiedCode, setCopiedCode] = useState(false);
   const [showBirdModal, setShowBirdModal] = useState(false);
   const [showDeckModal, setShowDeckModal] = useState(false);
   const [birdModalError, setBirdModalError] = useState<string | null>(null);
@@ -203,10 +204,22 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
   const handleCopyLink = async () => {
     try {
       await navigator.clipboard.writeText(window.location.href);
+      playPop();
       setCopiedLink(true);
       setTimeout(() => setCopiedLink(false), 2000);
     } catch {
       setActionError('Não foi possível copiar o link automaticamente.');
+    }
+  };
+
+  const handleCopyCode = async () => {
+    try {
+      await navigator.clipboard.writeText(room.code);
+      playPop();
+      setCopiedCode(true);
+      setTimeout(() => setCopiedCode(false), 1800);
+    } catch {
+      setActionError('Não foi possível copiar o código automaticamente.');
     }
   };
 
@@ -408,37 +421,65 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
   );
 
   return (
-    <div className="min-h-[100dvh] bg-paper flex flex-col">
-      {/* Cabeçalho compacto da Sala */}
+    <div className="min-h-[100dvh] bg-paper flex flex-col overflow-x-hidden">
+      {/* Cabeçalho responsivo: 2 linhas organizadas no mobile, 1 linha limpa no desktop */}
       <header className="w-full bg-surface border-b-2 border-ink shadow-hard-xs sticky top-0 z-30">
-        <div className="max-w-6xl mx-auto px-3 sm:px-5 py-2 flex items-center justify-between gap-2">
-          {/* Identidade + Código da sala */}
-          <div className="flex items-center gap-2 sm:gap-2.5 min-w-0">
-            <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-btn bg-nest border-2 border-ink shadow-hard-xs flex items-center justify-center shrink-0">
-              <Feather size={17} className="text-ink" strokeWidth={2.5} />
+        <div className="max-w-6xl mx-auto px-3 sm:px-5 py-2 flex flex-wrap md:flex-nowrap items-center justify-between gap-2">
+          {/* Linha 1 Esq (Mobile) / Esq (Desktop): Selo clicável do Código da Sala */}
+          <button
+            type="button"
+            onClick={handleCopyCode}
+            title="Clique para copiar o código da sala"
+            className="order-1 flex items-center gap-2 sm:gap-2.5 min-w-0 text-left rounded-btn pr-1.5 -ml-0.5 hover:bg-sand/70 active:scale-[0.98] transition-all cursor-pointer touch-manipulation"
+          >
+            <div className="w-7 h-7 sm:w-9 sm:h-9 rounded-btn bg-nest border-2 border-ink shadow-hard-xs flex items-center justify-center shrink-0">
+              {copiedCode ? (
+                <Check size={15} className="text-ink" strokeWidth={3} />
+              ) : (
+                <Feather size={15} className="text-ink" strokeWidth={2.5} />
+              )}
             </div>
             <div className="min-w-0">
-              <span className="block text-[10px] font-display font-bold uppercase tracking-wider text-ink-muted leading-none">
-                Código da Sala
+              <span className="block text-[9px] sm:text-[10px] font-display font-bold uppercase tracking-wider text-ink-muted leading-none">
+                {copiedCode ? (
+                  <span className="text-flow-green">Código copiado</span>
+                ) : (
+                  <>
+                    <span className="sm:hidden">Sala</span>
+                    <span className="hidden sm:inline">Código da Sala</span>
+                  </>
+                )}
               </span>
-              <span className="font-display font-extrabold text-xl sm:text-2xl tracking-[0.16em] text-ink leading-tight block">
+              <span className="font-display font-extrabold text-lg sm:text-2xl tracking-[0.14em] sm:tracking-[0.16em] text-ink leading-tight block">
                 {room.code}
               </span>
             </div>
+          </button>
+
+          {/* Linha 1 Dir (Mobile) / Dir (Desktop): Utilitários compactos sem cortar na borda */}
+          <div className="order-2 md:order-3 flex items-center gap-1 sm:gap-1.5 shrink-0">
+            <ThemeToggle />
+            <HowToPlayButton />
+            <SoundToggle />
+            <LeaveRoomButton
+              onConfirmLeave={onLeaveRoom}
+              requireConfirm={false}
+              showLabelOnDesktop
+            />
           </div>
 
-          {/* Ações rápidas do topo */}
-          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+          {/* Linha 2 (Mobile) / Centro-Dir (Desktop): Convite + Modo Telão */}
+          <div className="order-3 w-full md:order-2 md:w-auto md:ml-auto flex items-center gap-2">
             <TactileButton
               variant={copiedLink ? 'success' : 'primary'}
               size="sm"
               onClick={handleCopyLink}
-              className="px-2.5 sm:px-3 py-2 text-xs sm:text-sm"
+              className="flex-1 md:flex-initial h-9 py-0 px-3 text-xs sm:text-sm"
             >
               {copiedLink ? (
                 <>
                   <Check size={14} strokeWidth={3} />
-                  <span>Copiado</span>
+                  <span>Link copiado</span>
                 </>
               ) : (
                 <>
@@ -453,9 +494,10 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
                 type="button"
                 onClick={() => navigate(`/telao/${room.code}`, { state: { fromRoom: true } })}
                 title="Abrir Modo Telão / TV nesta aba"
-                className="inline-flex items-center justify-center gap-1.5 h-9 px-2.5 rounded-l-btn bg-surface hover:bg-sand text-ink border-[1.5px] border-sepia shadow-hard-xs active:translate-y-[2px] active:shadow-none font-display font-bold text-xs transition-all cursor-pointer touch-manipulation"
+                className="inline-flex items-center justify-center gap-1.5 h-9 px-3 md:px-2.5 rounded-l-btn bg-surface hover:bg-sand text-ink border-[1.5px] border-sepia shadow-hard-xs active:translate-y-[2px] active:shadow-none font-display font-bold text-xs transition-all cursor-pointer touch-manipulation"
               >
                 <Tv size={14} className="text-sky shrink-0" />
+                <span className="md:hidden">Telão</span>
                 <span className="hidden md:inline">Modo Telão</span>
               </button>
               <a
@@ -469,15 +511,6 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
                 <ExternalLink size={13} />
               </a>
             </div>
-
-            <ThemeToggle />
-            <HowToPlayButton />
-            <SoundToggle />
-            <LeaveRoomButton
-              onConfirmLeave={onLeaveRoom}
-              requireConfirm={false}
-              showLabelOnDesktop
-            />
           </div>
         </div>
       </header>
