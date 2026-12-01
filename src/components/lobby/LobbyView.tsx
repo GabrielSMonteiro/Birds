@@ -16,6 +16,7 @@ import {
   Wand2,
   Send,
   Zap,
+  Tv,
 } from 'lucide-react';
 import { TactileButton } from '../ui/TactileButton';
 import { TactileCard } from '../ui/TactileCard';
@@ -351,6 +352,17 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
                 </>
               )}
             </TactileButton>
+
+            <a
+              href={`/telao/${room.code}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              title="Abrir Modo Telão / TV em nova aba"
+              className="inline-flex items-center justify-center gap-1.5 h-9 px-2.5 rounded-btn bg-surface hover:bg-sand text-ink border-[1.5px] border-sepia shadow-hard-xs active:translate-y-[2px] active:shadow-none font-display font-bold text-xs transition-all cursor-pointer shrink-0 touch-manipulation"
+            >
+              <Tv size={14} className="text-sky shrink-0" />
+              <span className="hidden md:inline">Abrir Telão</span>
+            </a>
 
             <ThemeToggle />
             <HowToPlayButton />

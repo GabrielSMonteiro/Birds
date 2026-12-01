@@ -115,6 +115,25 @@ export function subscribeSoundMute(listener: (muted: boolean) => void): () => vo
   return () => window.removeEventListener(SOUND_EVENT_NAME, handler);
 }
 
+/** Retorna true quando o AudioContext do navegador já está ativo (desbloqueado por gesto) */
+export function isAudioContextRunning(): boolean {
+  return Boolean(sharedAudioCtx && sharedAudioCtx.state === 'running');
+}
+
+/** Cria/retoma o AudioContext explicitamente a partir de um clique (usado no banner do Telão) */
+export async function unlockAudioManually(): Promise<boolean> {
+  const ctx = getAudioContext();
+  if (!ctx) return false;
+  try {
+    if (ctx.state === 'suspended') {
+      await ctx.resume();
+    }
+    return ctx.state === 'running';
+  } catch {
+    return false;
+  }
+}
+
 function canPlay(): AudioContext | null {
   if (isSoundMuted()) return null;
   const ctx = getAudioContext();

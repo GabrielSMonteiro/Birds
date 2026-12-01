@@ -1,6 +1,7 @@
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { HomePage } from './pages/HomePage';
 import { RoomPage } from './pages/RoomPage';
+import { TvRoomPage } from './pages/TvRoomPage';
 import { DevPreviewPage } from './pages/DevPreviewPage';
 import { OfflineBanner } from './components/ui/OfflineBanner';
 import { AmbientBirdsLayer } from './components/ui/AmbientBirdsLayer';
@@ -18,6 +19,7 @@ export default function App() {
           <Routes>
             <Route path="/" element={<HomePage />} />
             <Route path="/sala/:code" element={<RoomPage />} />
+            <Route path="/telao/:code" element={<TvRoomPage />} />
             {import.meta.env.DEV && <Route path="/dev" element={<DevPreviewPage />} />}
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>

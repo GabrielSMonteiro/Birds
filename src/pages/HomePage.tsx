@@ -10,6 +10,7 @@ import {
   AlertCircle,
   Loader2,
   Layers,
+  Tv,
 } from 'lucide-react';
 import { TactileButton } from '../components/ui/TactileButton';
 import { TactileCard } from '../components/ui/TactileCard';
@@ -246,6 +247,16 @@ export const HomePage: React.FC = () => {
     }
   };
 
+  const handleOpenTvMode = () => {
+    setErrorMsg(null);
+    const code = normalizeRoomCode(roomCodeInput);
+    if (code.length < 4) {
+      setErrorMsg('Digite o código completo de 4 caracteres para abrir o Telão.');
+      return;
+    }
+    navigate(`/telao/${code}`);
+  };
+
   return (
     <div className="relative min-h-[100dvh] [@media(min-width:768px)_and_(min-height:700px)]:h-[100dvh] flex flex-col justify-between px-3 py-2.5 sm:px-6 sm:py-4 overflow-x-hidden">
       {/* Barra superior de utilitários em linha própria (evita colisão com o título no mobile) */}
@@ -468,8 +479,8 @@ export const HomePage: React.FC = () => {
                   <div className="h-[1.5px] flex-1 bg-ink/15" />
                 </div>
 
-                {/* Entrar com Código */}
-                <form onSubmit={handleJoinRoom} className="flex gap-2">
+                {/* Entrar com Código + Botão compacto Telão (TV) */}
+                <form onSubmit={handleJoinRoom} className="flex gap-1.5">
                   <input
                     type="text"
                     value={roomCodeInput}
@@ -480,28 +491,38 @@ export const HomePage: React.FC = () => {
                     placeholder="K7X2"
                     maxLength={4}
                     aria-label="Código da sala"
-                    className="w-24 sm:w-28 h-11 px-3 font-display font-extrabold text-base tracking-widest text-ink text-center bg-sand border-2 border-ink rounded-btn outline-none uppercase placeholder:text-ink-muted/60 focus:ring-2 focus:ring-sky focus:ring-offset-1"
+                    className="w-20 sm:w-24 h-11 px-2 font-display font-extrabold text-base tracking-widest text-ink text-center bg-sand border-2 border-ink rounded-btn outline-none uppercase placeholder:text-ink-muted/60 focus:ring-2 focus:ring-sky focus:ring-offset-1 shrink-0"
                   />
                   <TactileButton
                     type="submit"
                     variant="secondary"
                     size="md"
                     fullWidth
-                    className="h-11 py-0"
+                    className="h-11 py-0 px-3"
                     disabled={roomCodeInput.length < 4 || isJoining || isCreating || !isSupabaseConfigured}
                   >
                     {isJoining ? (
                       <>
-                        <Loader2 size={16} className="animate-spin" />
-                        Entrando...
+                        <Loader2 size={15} className="animate-spin" />
+                        <span>...</span>
                       </>
                     ) : (
                       <>
-                        <ArrowRight size={16} />
-                        Entrar
+                        <ArrowRight size={15} />
+                        <span>Entrar</span>
                       </>
                     )}
                   </TactileButton>
+                  <button
+                    type="button"
+                    onClick={handleOpenTvMode}
+                    disabled={roomCodeInput.length < 4 || isJoining || isCreating || !isSupabaseConfigured}
+                    title="Abrir sala em modo Telão / TV (espectador)"
+                    className="inline-flex items-center justify-center gap-1 h-11 px-2.5 rounded-btn bg-surface hover:bg-sand text-ink border-[1.5px] border-sepia shadow-hard active:translate-y-[2px] active:shadow-none font-display font-bold text-xs transition-all cursor-pointer touch-manipulation shrink-0 disabled:opacity-45 disabled:pointer-events-none"
+                  >
+                    <Tv size={15} className="text-sky shrink-0" />
+                    <span className="hidden sm:inline">Telão</span>
+                  </button>
                 </form>
               </div>
             </div>

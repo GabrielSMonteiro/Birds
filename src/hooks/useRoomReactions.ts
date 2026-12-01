@@ -382,6 +382,10 @@ export function useRoomReactions({
         const { queue } = pushSecretHatQuestion(roomCode, payload as SecretHatQuestion);
         broadcastSecretSync(queue);
       })
+      .on('broadcast', { event: 'request_secret_sync' }, () => {
+        if (!isHost || !roomCode) return;
+        broadcastSecretSync(getSecretHatQueue(roomCode));
+      })
       .on('broadcast', { event: 'sync_secret_pool' }, ({ payload }) => {
         if (!payload || typeof payload.count !== 'number') return;
         setSecretPool({
@@ -389,7 +393,15 @@ export function useRoomReactions({
           submittedByIds: Array.isArray(payload.submittedByIds) ? payload.submittedByIds : [],
         });
       })
-      .subscribe();
+      .subscribe((status) => {
+        if (status === 'SUBSCRIBED' && !isHost) {
+          channel.send({
+            type: 'broadcast',
+            event: 'request_secret_sync',
+            payload: {},
+          });
+        }
+      });
 
     channelRef.current = channel;
 
