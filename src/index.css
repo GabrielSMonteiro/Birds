@@ -203,6 +203,49 @@
   color: var(--ink-muted);
 }
 
+/* =========================================================
+   VITRINE E IDENTIDADE DA TELA INICIAL (CLARO + NOITE)
+   ========================================================= */
+.home-bird-selected {
+  background-color: #FFF7D6;
+  border-color: #D49B08;
+  box-shadow: 0 3px 0 var(--theme-shadow), 0 0 0 2px rgba(234, 179, 8, 0.22);
+}
+
+:root[data-theme='night'] .home-bird-selected {
+  background-color: #323E58;
+  border-color: #F2C14E;
+  box-shadow: 0 3px 0 #131824, 0 0 14px rgba(242, 193, 78, 0.24);
+}
+
+.home-bird-idle {
+  background-color: rgb(var(--theme-soft-rgb) / 0.45);
+  border-color: rgb(var(--ink-border-rgb) / 0.2);
+}
+
+.home-bird-idle:hover {
+  background-color: var(--bg-surface);
+  border-color: rgb(var(--ink-border-rgb) / 0.52);
+}
+
+.home-identity-card {
+  background-color: rgb(var(--theme-soft-rgb) / 0.55);
+  border-color: rgb(var(--ink-border-rgb) / 0.28);
+}
+
+:root[data-theme='night'] .home-identity-card {
+  background-color: #2B364E;
+  border-color: rgba(120, 140, 180, 0.35);
+}
+
+.home-bird-halo {
+  background-image: radial-gradient(circle at 50% 52%, rgba(242, 193, 78, 0.32) 0%, rgba(255, 253, 249, 0.1) 52%, transparent 74%);
+}
+
+:root[data-theme='night'] .home-bird-halo {
+  background-image: radial-gradient(circle at 50% 52%, rgba(242, 193, 78, 0.26) 0%, rgba(242, 193, 78, 0.08) 48%, transparent 74%);
+}
+
 /* Estrelinhas suaves no tema Noite Estrelada */
 .night-star {
   animation-name: night-star-twinkle;

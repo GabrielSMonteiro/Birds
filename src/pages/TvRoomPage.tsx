@@ -1,15 +1,15 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   AlertCircle,
   ArrowLeft,
+  Home,
   Loader2,
   Maximize2,
   Minimize2,
   Tv,
   Volume2,
-  LogOut,
 } from 'lucide-react';
 import { TactileButton } from '../components/ui/TactileButton';
 import { TactileCard } from '../components/ui/TactileCard';
@@ -32,6 +32,7 @@ import {
   getPlayerStatusBadges,
 } from '../utils/playerMood';
 import { calculateMatchAwards } from '../utils/awards';
+import { getSavedPlayerToken } from '../utils/session';
 import {
   isAudioContextRunning,
   isSoundMuted,
@@ -49,6 +50,12 @@ import type { Answer, Round } from '../types/game';
 export const TvRoomPage: React.FC = () => {
   const { code = '' } = useParams<{ code: string }>();
   const navigate = useNavigate();
+  const location = useLocation();
+
+  const cameFromRoom = Boolean(
+    (location.state as { fromRoom?: boolean } | null)?.fromRoom
+  );
+  const savedPlayerToken = useMemo(() => getSavedPlayerToken(), []);
 
   const spectatorToken = useMemo(
     () => `tv-spectator-${Math.random().toString(36).slice(2, 8)}`,
@@ -129,6 +136,25 @@ export const TvRoomPage: React.FC = () => {
     () => calculateMatchAwards(players, historyRounds, historyAnswers),
     [players, historyRounds, historyAnswers]
   );
+
+  // Detecta se o usuário já possui sessão/participação ativa nesta sala
+  const hasPlayerSessionInRoom = useMemo(() => {
+    if (!room || !savedPlayerToken) return false;
+    if (room.host_token === savedPlayerToken) return true;
+    return players.some((p) => p.player_token === savedPlayerToken);
+  }, [room, players, savedPlayerToken]);
+
+  const handleReturnToRoom = () => {
+    if (!room) {
+      navigate('/');
+      return;
+    }
+    if (room.status === 'FINISHED' && !hasPlayerSessionInRoom && !cameFromRoom) {
+      navigate('/');
+      return;
+    }
+    navigate(`/sala/${room.code}`);
+  };
 
   // Desbloqueio explícito de áudio do navegador no Telão
   const [audioUnlocked, setAudioUnlocked] = useState<boolean>(() => isAudioContextRunning());
@@ -276,7 +302,7 @@ export const TvRoomPage: React.FC = () => {
         )}
       </AnimatePresence>
 
-      {/* Barra discreta no canto superior direito: Tema + Som + Tela Cheia + Sair */}
+      {/* Barra discreta no canto superior direito: Tema + Som + Tela Cheia + Voltar à Sala + Início */}
       <div className="fixed top-3 right-3 z-40 flex items-center gap-1.5">
         <ThemeToggle />
         <SoundToggle />
@@ -291,13 +317,26 @@ export const TvRoomPage: React.FC = () => {
         </button>
         <button
           type="button"
-          onClick={() => navigate('/')}
-          title="Sair do Telão"
-          aria-label="Sair do Telão"
-          className="inline-flex items-center gap-1.5 h-9 px-2.5 rounded-btn bg-surface hover:bg-rebel-coral-soft text-ink hover:text-rebel-coral border-[1.5px] border-sepia shadow-hard-xs active:translate-y-[2px] active:shadow-none font-display font-bold text-xs transition-all cursor-pointer"
+          onClick={handleReturnToRoom}
+          title={
+            hasPlayerSessionInRoom || cameFromRoom
+              ? 'Voltar para sua sala mantendo seu jogador'
+              : `Ir para a sala ${room.code}`
+          }
+          aria-label="Voltar à Sala"
+          className="inline-flex items-center gap-1.5 h-9 px-2.5 rounded-btn bg-surface hover:bg-sand text-ink border-[1.5px] border-sepia shadow-hard-xs active:translate-y-[2px] active:shadow-none font-display font-bold text-xs transition-all cursor-pointer"
         >
-          <LogOut size={14} />
-          <span className="hidden sm:inline">Sair do Telão</span>
+          <ArrowLeft size={14} className="shrink-0" />
+          <span className="hidden sm:inline">Voltar à Sala</span>
+        </button>
+        <button
+          type="button"
+          onClick={() => navigate('/')}
+          title="Voltar ao Início"
+          aria-label="Voltar ao Início"
+          className="inline-flex items-center justify-center w-9 h-9 rounded-btn bg-surface hover:bg-sand text-ink-muted hover:text-ink border-[1.5px] border-sepia shadow-hard-xs active:translate-y-[2px] active:shadow-none transition-all cursor-pointer"
+        >
+          <Home size={15} />
         </button>
       </div>
 

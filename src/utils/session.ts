@@ -8,6 +8,18 @@ const LAST_BIRD_KEY = 'segue_o_bando_bird';
 const ROOM_CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 
 /**
+ * Lê o player_token salvo no localStorage sem criar um novo (útil em modos read-only como Telão).
+ */
+export function getSavedPlayerToken(): string | null {
+  try {
+    const existing = localStorage.getItem(PLAYER_TOKEN_KEY);
+    return existing && existing.trim().length > 0 ? existing : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
  * Gera (ou recupera) um UUID persistente no localStorage para reconexão após F5.
  */
 export function getOrCreatePlayerToken(): string {
