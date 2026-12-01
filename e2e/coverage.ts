@@ -56,6 +56,7 @@ export const coverageOptions: CoverageReportOptions = {
   reports: [
     ['console-details', { metrics: ['statements', 'branches', 'functions', 'lines'] }],
     ['v8'],
+    ['json'],
     ['json-summary'],
   ],
   entryFilter: (entry) =>

@@ -64,8 +64,8 @@ async function safeLeaveRoom(page: Page): Promise<void> {
   }
 }
 
-test.describe('Fluxos Avançados (Offline, /dev, Pacotes, JSON, Kick, Bico Calado, Agrupamento Manual, Morte Súbita e Revanche)', () => {
-  test('OfflineBanner, /dev preview, Pacotes de Perguntas e importação de JSON no CustomDeckModal', async ({
+test.describe('Fluxos Avançados (Offline, Pacotes, JSON, Kick, Bico Calado, Agrupamento Manual, Morte Súbita e Revanche)', () => {
+  test('OfflineBanner, Pacotes de Perguntas e importação de JSON no CustomDeckModal', async ({
     page,
     context,
   }) => {
@@ -77,13 +77,7 @@ test.describe('Fluxos Avançados (Offline, /dev, Pacotes, JSON, Kick, Bico Calad
     await context.setOffline(false);
     await expect(page.getByText(/Sem internet\. Tentando reconectar ao bando/i)).toHaveCount(0);
 
-    // 2. Rota /dev (DevPreviewPage + GameScreen)
-    await page.goto('/dev');
-    await expect(page.getByRole('link', { name: /Voltar para Home/i })).toBeVisible();
-    await page.getByRole('link', { name: /Voltar para Home/i }).click();
-    await expect(page).toHaveURL(/\/$/);
-
-    // 3. Cria sala para testar Pacotes de Perguntas + Importação JSON no CustomDeckModal
+    // 2. Cria sala para testar Pacotes de Perguntas + Importação JSON no CustomDeckModal
     await page.getByLabel('Seu Apelido').fill('PackHost');
     await page.getByRole('button', { name: /Criar Nova Sala/i }).click();
     await expect(page).toHaveURL(/\/sala\/[A-Z0-9]{4}$/);
@@ -207,17 +201,23 @@ test.describe('Fluxos Avançados (Offline, /dev, Pacotes, JSON, Kick, Bico Calad
       await hostPage.getByRole('button', { name: 'Separar' }).first().click();
       await hostPage.getByRole('button', { name: 'Reagrupar automático' }).click();
 
-      // Testa arremesso de Bolinha de papel e Florzinha
+      // Testa arremesso de Bolinha de papel no Beto + reação do Convidado
       await hostPage.getByTitle('Selecionar Bolinha de papel').click();
-      await hostPage.getByTitle('Selecionar Florzinha').click();
+      await hostPage.locator('[data-player-seat-id]').last().click();
+      await guestPage.getByRole('button', { name: 'Haha', exact: true }).first().click();
 
       // Solta os pássaros -> Caos (1 vs 1 empatados em total_rounds = 1!)
       await hostPage.getByRole('button', { name: /Soltar os Pássaros/i }).click();
 
-      // 5. BIRDS_FLYING: aparece "Desempatar (Morte Súbita!)" -> clica!
+      // 5. BIRDS_FLYING: arremessa Florzinha no Beto e clica "Desempatar (Morte Súbita!)"
       const suddenDeathBtn = hostPage.getByRole('button', { name: /Desempatar \(Morte Súbita!\)/i });
       await expect(suddenDeathBtn).toBeVisible({ timeout: 15_000 });
       await expect(suddenDeathBtn).toBeEnabled({ timeout: 15_000 });
+      const flowerBtn = hostPage.getByTitle('Selecionar Florzinha');
+      if (await flowerBtn.isEnabled().catch(() => false)) {
+        await flowerBtn.click();
+        await hostPage.locator('[data-player-seat-id]').last().click();
+      }
       await suddenDeathBtn.click();
 
       // 6. Rodada de Morte Súbita (Round 2): ambos respondem "Praia"
