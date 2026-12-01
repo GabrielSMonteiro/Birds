@@ -175,16 +175,18 @@ describe('useRoomReactions — 100% de eventos Broadcast, throttles, dedup, cart
     });
     expect(result.current.floatingBranchStickers).toHaveLength(0);
 
-    // 6. podium_stamp: inválido, 3 carimbos válidos, duplicado e 4º bloqueado por MAX_STAMPS_PER_PLAYER
+    // 6. podium_stamp: inválido (incluindo text vazio), 3 carimbos válidos (inclui palavra), duplicado e 4º bloqueado
     act(() => {
       ch.emit('podium_stamp', { id: 'sbad' });
+      ch.emit('podium_stamp', { id: 'sbad-txt', stampId: 'text', text: '   ', xPercent: 20, yPercent: 20, rotation: 0, authorId: 'p2', authorName: 'Beto' });
       ch.emit('podium_stamp', { id: 'st1', stampId: 'star', xPercent: 20, yPercent: 20, rotation: 0, authorId: 'p2', authorName: 'Beto' });
       ch.emit('podium_stamp', { id: 'st1', stampId: 'star', xPercent: 20, yPercent: 20, rotation: 0, authorId: 'p2', authorName: 'Beto' });
-      ch.emit('podium_stamp', { id: 'st2', stampId: 'crown', xPercent: 40, yPercent: 30, rotation: 5, authorId: 'p2', authorName: 'Beto' });
+      ch.emit('podium_stamp', { id: 'st2', stampId: 'text', text: 'LENDÁRIO', xPercent: 40, yPercent: 30, rotation: 5, authorId: 'p2', authorName: 'Beto' });
       ch.emit('podium_stamp', { id: 'st3', stampId: 'flower', xPercent: 60, yPercent: 40, rotation: -5, authorId: 'p2', authorName: 'Beto' });
       ch.emit('podium_stamp', { id: 'st4', stampId: 'cloud', xPercent: 70, yPercent: 50, rotation: 2, authorId: 'p2', authorName: 'Beto' });
     });
     expect(result.current.podiumStamps).toHaveLength(3);
+    expect(result.current.podiumStamps[1].text).toBe('LENDÁRIO');
 
     // 7. player_left, submit_secret_question, request_secret_sync e sync_secret_pool
     act(() => {
@@ -306,13 +308,14 @@ describe('useRoomReactions — 100% de eventos Broadcast, throttles, dedup, cart
       expect(res.ok).toBe(true);
     });
 
-    // sendPodiumStamp (3 carimbos + 4º ignorado + clamp)
+    // sendPodiumStamp (text vazio ignorado, 3 carimbos incluindo palavra + 4º ignorado + clamp)
     await act(async () => {
+      await result.current.sendPodiumStamp('text', 50, 50, '   ');
       await result.current.sendPodiumStamp('star', -10, 120);
     });
     vi.advanceTimersByTime(10);
     await act(async () => {
-      await result.current.sendPodiumStamp('crown', 50, 50);
+      await result.current.sendPodiumStamp('text', 50, 50, '  GG  DEMAIS  ');
     });
     vi.advanceTimersByTime(10);
     await act(async () => {
@@ -323,6 +326,7 @@ describe('useRoomReactions — 100% de eventos Broadcast, throttles, dedup, cart
       await result.current.sendPodiumStamp('cloud', 30, 30);
     });
     expect(result.current.podiumStamps).toHaveLength(3);
+    expect(result.current.podiumStamps[1].text).toBe('GG DEMAIS');
 
     // sendPlayerLeft normal e com erro de broadcast capturado
     const curCh = state.channels[state.channels.length - 1];

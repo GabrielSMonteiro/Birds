@@ -223,11 +223,17 @@ test.describe('Partida Completa até Pódio Final, Telepatia (3 rodadas), Foto P
       await expect(hostPage.getByText('Classificação Completa')).toBeVisible({ timeout: 15_000 });
       await expect(guest1Page.getByText('Classificação Completa')).toBeVisible({ timeout: 15_000 });
 
-      // Aplica um carimbo artesanal no pódio
+      // Aplica um carimbo artesanal e uma palavra manuscrita no pódio
       const firstStampBtn = hostPage.locator('button[title^="Carimbar com "]').first();
       await firstStampBtn.click();
       await expect(hostPage.getByText('Toque no pódio!')).toBeVisible();
       await hostPage.locator('[data-player-seat-id]').first().click();
+
+      await hostPage.getByRole('button', { name: /^Palavra$/i }).click();
+      await hostPage.getByLabel('Palavra para carimbar no pódio').fill('LENDÁRIO');
+      await expect(hostPage.getByText('Toque no pódio!')).toBeVisible();
+      await hostPage.locator('[data-player-seat-id]').nth(1).click();
+      await expect(hostPage.getByText('LENDÁRIO')).toBeVisible();
 
       // Gera e salva Foto do Pódio em Canvas (executa podiumCard.ts inteiro!)
       const savePhotoBtn = hostPage.getByRole('button', { name: /Salvar Foto do Pódio/i });

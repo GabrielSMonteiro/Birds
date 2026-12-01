@@ -256,6 +256,7 @@ export async function generatePodiumImageBlob({
   const neededSrcs = new Set<string>(['/art/twig.webp', '/art/badge-crown.webp']);
   const stampSrcById = new Map(PODIUM_STAMPS.map((s) => [s.id, s.src]));
   stamps.forEach((st) => {
+    if (st.stampId === 'text') return;
     const src = stampSrcById.get(st.stampId);
     if (src) neededSrcs.add(src);
   });
@@ -569,20 +570,70 @@ export async function generatePodiumImageBlob({
     });
   }
 
-  // 3.5 Carimbos colaborativos em aquarela deixados pela turma no pódio
+  // 3.5 Carimbos colaborativos (figurinhas em aquarela e palavras manuscritas) deixados pela turma no pódio
   if (stamps.length > 0) {
     const areaX = 70;
     const areaY = 235;
     const areaW = WIDTH - 140;
     const areaH = 385;
+    const noteBg = theme === 'night' ? '#3D3422' : '#FEF5C3';
 
     stamps.forEach((st) => {
+      const cx = areaX + (st.xPercent / 100) * areaW;
+      const cy = areaY + (st.yPercent / 100) * areaH;
+
+      if (st.stampId === 'text') {
+        const cleanWord = st.text?.trim();
+        if (!cleanWord) return;
+
+        ctx.save();
+        ctx.translate(cx, cy);
+        ctx.rotate((st.rotation * Math.PI) / 180);
+        ctx.globalAlpha = 0.96;
+        ctx.shadowColor = 'rgba(58, 47, 42, 0.22)';
+        ctx.shadowBlur = 6;
+        ctx.shadowOffsetY = 3;
+
+        ctx.font = '700 32px "Patrick Hand", cursive';
+        const fittedWord = fitText(ctx, cleanWord, 280);
+        const boxW = Math.max(76, ctx.measureText(fittedWord).width + 32);
+        const boxH = 48;
+
+        drawRoundedRect(ctx, -boxW / 2, -boxH / 2, boxW, boxH, 14);
+        ctx.fillStyle = noteBg;
+        ctx.fill();
+        ctx.shadowColor = 'transparent';
+        ctx.lineWidth = 2.5;
+        ctx.strokeStyle = palette.border;
+        ctx.stroke();
+
+        ctx.fillStyle = palette.ink;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(fittedWord, 0, 1);
+
+        if (st.authorName) {
+          ctx.font = '700 18px "Patrick Hand", cursive';
+          const shortAuthor = fitText(ctx, st.authorName, 110);
+          const tw = ctx.measureText(shortAuthor).width + 14;
+          drawRoundedRect(ctx, -tw / 2, boxH / 2 - 6, tw, 22, 11);
+          ctx.fillStyle = palette.surface;
+          ctx.fill();
+          ctx.lineWidth = 1.5;
+          ctx.strokeStyle = palette.border;
+          ctx.stroke();
+
+          ctx.fillStyle = palette.ink;
+          ctx.fillText(shortAuthor, 0, boxH / 2 + 5);
+        }
+        ctx.restore();
+        return;
+      }
+
       const src = stampSrcById.get(st.stampId);
       const stampImg = src ? imgMap.get(src) : null;
       if (!stampImg) return;
 
-      const cx = areaX + (st.xPercent / 100) * areaW;
-      const cy = areaY + (st.yPercent / 100) * areaH;
       const drawSize = 84;
 
       ctx.save();

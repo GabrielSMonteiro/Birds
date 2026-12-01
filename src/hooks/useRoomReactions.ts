@@ -19,10 +19,10 @@ import {
 export type ReactionKey = 'que' | 'obvio' | 'traidor' | 'genio' | 'nobando';
 export type ThrowableItem = 'tomato' | 'paper' | 'flower';
 export type BranchReactionKind = 'laugh' | 'what' | 'genius';
-export type PodiumStampId = 'flower' | 'star' | 'crown' | 'splat' | 'cloud';
+export type PodiumStampId = 'flower' | 'star' | 'crown' | 'splat' | 'cloud' | 'text';
 
 export interface PodiumStampDef {
-  id: PodiumStampId;
+  id: Exclude<PodiumStampId, 'text'>;
   label: string;
   src: string;
 }
@@ -36,11 +36,13 @@ export const PODIUM_STAMPS: PodiumStampDef[] = [
 ];
 
 export const MAX_STAMPS_PER_PLAYER = 3;
+export const MAX_PODIUM_STAMP_TEXT_LENGTH = 20;
 const MAX_TOTAL_PODIUM_STAMPS = 36;
 
 export interface PodiumStampPayload {
   id: string;
   stampId: PodiumStampId;
+  text?: string;
   xPercent: number;
   yPercent: number;
   rotation: number;
@@ -485,6 +487,12 @@ export function useRoomReactions({
         ) {
           return;
         }
+        if (
+          payload.stampId === 'text' &&
+          (typeof payload.text !== 'string' || payload.text.trim().length === 0)
+        ) {
+          return;
+        }
         triggerPodiumStamp(payload as PodiumStampPayload);
       })
       .on('broadcast', { event: 'player_left' }, ({ payload }) => {
@@ -767,18 +775,35 @@ export function useRoomReactions({
   );
 
   const sendPodiumStamp = useCallback(
-    async (stampId: PodiumStampId, xPercent: number, yPercent: number) => {
+    async (
+      stampId: PodiumStampId,
+      xPercent: number,
+      yPercent: number,
+      rawText?: string
+    ) => {
       if (!playerId) return;
       const myCount = podiumStamps.filter((s) => s.authorId === playerId).length;
       if (myCount >= MAX_STAMPS_PER_PLAYER) return;
 
+      const cleanText =
+        stampId === 'text'
+          ? (rawText ?? '')
+              .replace(/\s+/g, ' ')
+              .trim()
+              .slice(0, MAX_PODIUM_STAMP_TEXT_LENGTH)
+          : undefined;
+
+      if (stampId === 'text' && !cleanText) return;
+
       const clampedX = Math.max(8, Math.min(92, Math.round(xPercent * 10) / 10));
       const clampedY = Math.max(10, Math.min(90, Math.round(yPercent * 10) / 10));
-      const rotation = Math.round((Math.random() - 0.5) * 28);
+      const maxSpread = stampId === 'text' ? 16 : 28;
+      const rotation = Math.round((Math.random() - 0.5) * maxSpread);
 
       const payload: PodiumStampPayload = {
         id: createEventId(),
         stampId,
+        ...(cleanText ? { text: cleanText } : {}),
         xPercent: clampedX,
         yPercent: clampedY,
         rotation,

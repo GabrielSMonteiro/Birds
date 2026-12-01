@@ -17,6 +17,7 @@ import {
   Camera,
   Check,
   X,
+  PenLine,
 } from 'lucide-react';
 import { TactileButton } from '../ui/TactileButton';
 import { TactileCard } from '../ui/TactileCard';
@@ -36,6 +37,7 @@ import {
   startGame,
 } from '../../services/gameActions';
 import {
+  MAX_PODIUM_STAMP_TEXT_LENGTH,
   MAX_STAMPS_PER_PLAYER,
   PODIUM_STAMPS,
   type PodiumStampId,
@@ -58,7 +60,12 @@ interface FinishedViewProps {
   onThrowItem: (toPlayerId: string, item: ThrowableItem) => void;
   isThrowThrottled: boolean;
   podiumStamps?: PodiumStampPayload[];
-  onAddPodiumStamp?: (stampId: PodiumStampId, xPercent: number, yPercent: number) => void;
+  onAddPodiumStamp?: (
+    stampId: PodiumStampId,
+    xPercent: number,
+    yPercent: number,
+    text?: string
+  ) => void;
   onLeaveRoom: () => Promise<void>;
   onRoomOptimisticUpdate: (patch: Partial<Room>) => void;
   onPlayersOptimisticUpdate: React.Dispatch<React.SetStateAction<Player[]>>;
@@ -108,12 +115,18 @@ export const FinishedView: React.FC<FinishedViewProps> = ({
   const [historyAnswers, setHistoryAnswers] = useState<Answer[]>([]);
   const [loadingHistory, setLoadingHistory] = useState(true);
   const [armedStamp, setArmedStamp] = useState<PodiumStampId | null>(null);
+  const [customStampText, setCustomStampText] = useState('');
 
   const myStampsUsed = useMemo(
     () => podiumStamps.filter((s) => s.authorId === currentPlayer.id).length,
     [podiumStamps, currentPlayer.id]
   );
   const stampsRemaining = Math.max(0, MAX_STAMPS_PER_PLAYER - myStampsUsed);
+  const isTextStampReady =
+    armedStamp === 'text' && customStampText.trim().length > 0;
+  const isStampPlacementReady = Boolean(
+    armedStamp && (armedStamp !== 'text' || isTextStampReady)
+  );
 
   // Desarma carimbo automaticamente se o jogador esgotar seus 3 carimbos ou armar um arremessável
   useEffect(() => {
@@ -123,14 +136,18 @@ export const FinishedView: React.FC<FinishedViewProps> = ({
   }, [stampsRemaining, armedThrowItem]);
 
   const handlePodiumAreaClick = (e: React.MouseEvent<HTMLDivElement>) => {
-    if (!armedStamp || !onAddPodiumStamp || stampsRemaining <= 0) return;
+    if (!isStampPlacementReady || !armedStamp || !onAddPodiumStamp || stampsRemaining <= 0) return;
     const rect = podiumAreaRef.current?.getBoundingClientRect();
     if (!rect || rect.width <= 0 || rect.height <= 0) return;
 
     const xPercent = ((e.clientX - rect.left) / rect.width) * 100;
     const yPercent = ((e.clientY - rect.top) / rect.height) * 100;
+    const textPayload = armedStamp === 'text' ? customStampText.trim() : undefined;
     playPop();
-    onAddPodiumStamp(armedStamp, xPercent, yPercent);
+    onAddPodiumStamp(armedStamp, xPercent, yPercent, textPayload);
+    if (armedStamp === 'text') {
+      setCustomStampText('');
+    }
     if (stampsRemaining - 1 <= 0) {
       setArmedStamp(null);
     }
@@ -397,7 +414,7 @@ export const FinishedView: React.FC<FinishedViewProps> = ({
             onClick={handlePodiumAreaClick}
             className={[
               'relative max-w-lg mx-auto rounded-card transition-all',
-              armedStamp
+              isStampPlacementReady
                 ? 'cursor-crosshair p-2.5 border-2 border-dashed border-amber-500/80 bg-surface/40'
                 : 'p-1',
             ].join(' ')}
@@ -606,17 +623,22 @@ export const FinishedView: React.FC<FinishedViewProps> = ({
             )}
             </div>
 
-            {/* Camada de carimbos artesanais em aquarela aplicados pela turma */}
+            {/* Camada de carimbos artesanais (figurinhas e palavras manuscritas) aplicados pela turma */}
             <div className="pointer-events-none absolute inset-0 overflow-hidden rounded-card z-20">
               <AnimatePresence>
                 {podiumStamps.map((stamp) => {
-                  const src = STAMP_SRC_MAP.get(stamp.stampId);
-                  if (!src) return null;
+                  const isText = stamp.stampId === 'text';
+                  const src = isText
+                    ? undefined
+                    : STAMP_SRC_MAP.get(stamp.stampId as Exclude<PodiumStampId, 'text'>);
+                  if (!isText && !src) return null;
+                  if (isText && !stamp.text?.trim()) return null;
+
                   return (
                     <motion.div
                       key={stamp.id}
                       initial={{ scale: 2.1, opacity: 0, rotate: stamp.rotation - 14 }}
-                      animate={{ scale: 1, opacity: 0.94, rotate: stamp.rotation }}
+                      animate={{ scale: 1, opacity: 0.96, rotate: stamp.rotation }}
                       exit={{ opacity: 0, scale: 0.6 }}
                       transition={{ type: 'spring', stiffness: 460, damping: 18 }}
                       style={{
@@ -625,15 +647,28 @@ export const FinishedView: React.FC<FinishedViewProps> = ({
                       }}
                       className="absolute -translate-x-1/2 -translate-y-1/2 flex flex-col items-center"
                     >
-                      <img
-                        src={src}
-                        alt=""
-                        draggable={false}
-                        className="w-11 h-11 sm:w-12 sm:h-12 object-contain drop-shadow-[0_3px_5px_rgba(58,47,42,0.24)]"
-                      />
-                      <span className="-mt-1.5 px-1.5 py-0 rounded-full bg-surface/95 border border-sepia/60 font-hand text-[10px] leading-tight text-ink whitespace-nowrap shadow-hard-xs">
-                        {stamp.authorName}
-                      </span>
+                      {isText ? (
+                        <span className="px-2.5 py-0.5 rounded-lg bg-[#FEF5C3] border-[1.5px] border-sepia shadow-hard-xs font-hand text-base sm:text-lg font-bold text-ink leading-tight whitespace-nowrap">
+                          {stamp.text}
+                        </span>
+                      ) : (
+                        <img
+                          src={src}
+                          alt=""
+                          draggable={false}
+                          className="w-11 h-11 sm:w-12 sm:h-12 object-contain drop-shadow-[0_3px_5px_rgba(58,47,42,0.24)]"
+                        />
+                      )}
+                      {stamp.authorName && (
+                        <span
+                          className={[
+                            'px-1.5 py-0 rounded-full bg-surface/95 border border-sepia/60 font-hand text-[10px] leading-tight text-ink whitespace-nowrap shadow-hard-xs',
+                            isText ? '-mt-1' : '-mt-1.5',
+                          ].join(' ')}
+                        >
+                          {stamp.authorName}
+                        </span>
+                      )}
                     </motion.div>
                   );
                 })}
@@ -642,77 +677,148 @@ export const FinishedView: React.FC<FinishedViewProps> = ({
           </div>
         )}
 
-        {/* Estojo artesanal de Carimbos + Botão Salvar Foto do Pódio */}
+        {/* Estojo artesanal de Carimbos (Figurinhas + Palavra) + Botão Salvar Foto do Pódio */}
         <div className="flex flex-col items-center gap-2.5">
           {onAddPodiumStamp && (
-            <div className="inline-flex flex-wrap items-center justify-center gap-1.5 px-3 py-1.5 rounded-full bg-surface/95 border-[1.5px] border-sepia/45 shadow-hard-xs">
-              <span className="font-display font-bold text-[11px] text-ink-muted whitespace-nowrap">
-                Carimbar foto:
-              </span>
+            <div className="flex flex-col items-center gap-2 max-w-full">
+              <div className="inline-flex flex-wrap items-center justify-center gap-1.5 px-3 py-1.5 rounded-full bg-surface/95 border-[1.5px] border-sepia/45 shadow-hard-xs">
+                <span className="font-display font-bold text-[11px] text-ink-muted whitespace-nowrap">
+                  Carimbar foto:
+                </span>
 
-              <div className="flex items-center gap-1">
-                {PODIUM_STAMPS.map((item) => {
-                  const isArmed = armedStamp === item.id;
-                  return (
-                    <motion.button
-                      key={item.id}
-                      type="button"
-                      whileTap={{ scale: 0.88 }}
-                      disabled={stampsRemaining <= 0}
-                      onClick={() => {
-                        playPop();
-                        if (isArmed) {
-                          setArmedStamp(null);
-                        } else {
-                          onSelectThrowItem(null);
-                          setArmedStamp(item.id);
+                <div className="flex items-center gap-1">
+                  {PODIUM_STAMPS.map((item) => {
+                    const isArmed = armedStamp === item.id;
+                    return (
+                      <motion.button
+                        key={item.id}
+                        type="button"
+                        whileTap={{ scale: 0.88 }}
+                        disabled={stampsRemaining <= 0}
+                        onClick={() => {
+                          playPop();
+                          if (isArmed) {
+                            setArmedStamp(null);
+                          } else {
+                            onSelectThrowItem(null);
+                            setArmedStamp(item.id);
+                          }
+                        }}
+                        title={
+                          stampsRemaining <= 0
+                            ? 'Você já usou seus 3 carimbos'
+                            : isArmed
+                            ? `Soltar ${item.label}`
+                            : `Carimbar com ${item.label}`
                         }
-                      }}
-                      title={
-                        stampsRemaining <= 0
-                          ? 'Você já usou seus 3 carimbos'
-                          : isArmed
-                          ? `Soltar ${item.label}`
-                          : `Carimbar com ${item.label}`
+                        aria-pressed={isArmed}
+                        className={[
+                          'inline-flex items-center justify-center w-8 h-8 p-1 rounded-full border-[1.5px] transition-all cursor-pointer touch-manipulation disabled:opacity-40 disabled:cursor-not-allowed',
+                          isArmed
+                            ? 'lobby-pill-selected scale-110'
+                            : 'bg-sand/70 border-sepia/30 hover:border-sepia hover:bg-surface',
+                        ].join(' ')}
+                      >
+                        <img
+                          src={item.src}
+                          alt={item.label}
+                          draggable={false}
+                          className="w-full h-full object-contain"
+                        />
+                      </motion.button>
+                    );
+                  })}
+
+                  {/* Botão para escrever uma palavra manuscrita no pódio */}
+                  <motion.button
+                    type="button"
+                    whileTap={{ scale: 0.9 }}
+                    disabled={stampsRemaining <= 0}
+                    onClick={() => {
+                      playPop();
+                      if (armedStamp === 'text') {
+                        setArmedStamp(null);
+                      } else {
+                        onSelectThrowItem(null);
+                        setArmedStamp('text');
                       }
-                      aria-pressed={isArmed}
-                      className={[
-                        'inline-flex items-center justify-center w-8 h-8 p-1 rounded-full border-[1.5px] transition-all cursor-pointer touch-manipulation disabled:opacity-40 disabled:cursor-not-allowed',
-                        isArmed
-                          ? 'lobby-pill-selected scale-110'
-                          : 'bg-sand/70 border-sepia/30 hover:border-sepia hover:bg-surface',
-                      ].join(' ')}
+                    }}
+                    title={
+                      stampsRemaining <= 0
+                        ? 'Você já usou seus 3 carimbos'
+                        : armedStamp === 'text'
+                        ? 'Fechar carimbo de palavra'
+                        : 'Escrever uma palavra no pódio'
+                    }
+                    aria-pressed={armedStamp === 'text'}
+                    className={[
+                      'inline-flex items-center gap-1 h-8 px-2.5 rounded-full border-[1.5px] font-display font-extrabold text-[11px] transition-all cursor-pointer touch-manipulation disabled:opacity-40 disabled:cursor-not-allowed',
+                      armedStamp === 'text'
+                        ? 'lobby-pill-selected scale-105'
+                        : 'bg-sand/70 border-sepia/30 text-ink hover:border-sepia hover:bg-surface',
+                    ].join(' ')}
+                  >
+                    <PenLine size={12} strokeWidth={2.5} />
+                    <span>Palavra</span>
+                  </motion.button>
+                </div>
+
+                {armedStamp ? (
+                  <span className="inline-flex items-center gap-1 pl-1 text-[11px] font-display font-extrabold text-amber-600 whitespace-nowrap">
+                    <span>
+                      {armedStamp === 'text' && !isTextStampReady
+                        ? 'Escreva abaixo'
+                        : 'Toque no pódio!'}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setArmedStamp(null)}
+                      aria-label="Cancelar carimbo"
+                      className="w-4 h-4 rounded-full bg-sand hover:bg-rebel-coral-soft flex items-center justify-center text-ink transition-colors cursor-pointer"
                     >
-                      <img
-                        src={item.src}
-                        alt={item.label}
-                        draggable={false}
-                        className="w-full h-full object-contain"
-                      />
-                    </motion.button>
-                  );
-                })}
+                      <X size={10} strokeWidth={3} />
+                    </button>
+                  </span>
+                ) : (
+                  <span className="text-[10px] font-display font-bold text-ink-muted tabular-nums whitespace-nowrap">
+                    {stampsRemaining > 0
+                      ? `${stampsRemaining}/${MAX_STAMPS_PER_PLAYER}`
+                      : 'Carimbado!'}
+                  </span>
+                )}
               </div>
 
-              {armedStamp ? (
-                <span className="inline-flex items-center gap-1 pl-1 text-[11px] font-display font-extrabold text-amber-600 whitespace-nowrap">
-                  <span>Toque no pódio!</span>
-                  <button
-                    type="button"
-                    onClick={() => setArmedStamp(null)}
-                    aria-label="Cancelar carimbo"
-                    className="w-4 h-4 rounded-full bg-sand hover:bg-rebel-coral-soft flex items-center justify-center text-ink transition-colors cursor-pointer"
+              {/* Campo compacto de palavra manuscrita quando "Palavra" está selecionado */}
+              <AnimatePresence>
+                {armedStamp === 'text' && stampsRemaining > 0 && (
+                  <motion.div
+                    initial={{ opacity: 0, y: -6, scale: 0.96 }}
+                    animate={{ opacity: 1, y: 0, scale: 1 }}
+                    exit={{ opacity: 0, y: -6, scale: 0.96 }}
+                    transition={{ duration: 0.16 }}
+                    className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-surface border-[1.5px] border-sepia shadow-hard-xs"
                   >
-                    <X size={10} strokeWidth={3} />
-                  </button>
-                </span>
-              ) : (
-                <span className="text-[10px] font-display font-bold text-ink-muted tabular-nums whitespace-nowrap">
-                  {stampsRemaining > 0
-                    ? `${stampsRemaining}/${MAX_STAMPS_PER_PLAYER}`
-                    : 'Carimbado!'}
-                </span>
-              )}
+                    <input
+                      type="text"
+                      autoFocus
+                      value={customStampText}
+                      maxLength={MAX_PODIUM_STAMP_TEXT_LENGTH}
+                      onChange={(e) => setCustomStampText(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') {
+                          e.currentTarget.blur();
+                        }
+                      }}
+                      placeholder="Ex.: LENDÁRIO, GG, ROUBADO..."
+                      aria-label="Palavra para carimbar no pódio"
+                      className="w-48 sm:w-56 bg-transparent font-hand text-base text-ink outline-none placeholder:font-sans placeholder:text-xs placeholder:text-ink-muted/75"
+                    />
+                    <span className="text-[10px] font-sans text-ink-muted tabular-nums shrink-0">
+                      {customStampText.trim().length}/{MAX_PODIUM_STAMP_TEXT_LENGTH}
+                    </span>
+                  </motion.div>
+                )}
+              </AnimatePresence>
             </div>
           )}
 

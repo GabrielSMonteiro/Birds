@@ -163,6 +163,8 @@ describe('podiumCard.ts — geração de PNG 1080x1350 em Canvas', () => {
     const stamps: PodiumStampPayload[] = [
       { id: 's1', stampId: 'star', xPercent: 25, yPercent: 30, rotation: 8, authorId: 'p1', authorName: 'Ana' },
       { id: 's2', stampId: 'flower', xPercent: 60, yPercent: 50, rotation: -6, authorId: 'p2', authorName: '' },
+      { id: 's-txt', stampId: 'text', text: 'LENDÁRIO!', xPercent: 48, yPercent: 24, rotation: -4, authorId: 'p1', authorName: 'Ana' },
+      { id: 's-txt-empty', stampId: 'text', text: '   ', xPercent: 30, yPercent: 20, rotation: 0, authorId: 'p2', authorName: 'Beto' },
       {
         id: 's3',
         stampId: 'invalido' as PodiumStampId,
