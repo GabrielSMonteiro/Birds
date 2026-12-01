@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { Suspense, lazy, useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
@@ -19,8 +19,14 @@ import { TactileCard } from '../components/ui/TactileCard';
 import { SoundToggle } from '../components/ui/SoundToggle';
 import { HowToPlayButton } from '../components/ui/HowToPlayModal';
 import { ThemeToggle } from '../components/ui/ThemeToggle';
-import { CustomDeckModal } from '../components/ui/CustomDeckModal';
+import { FlightDiaryButton } from '../components/ui/FlightDiaryModal';
 import { BIRD_LIST, type BirdId } from '../components/birds/BirdAvatar';
+
+const CustomDeckModal = lazy(() =>
+  import('../components/ui/CustomDeckModal').then((m) => ({
+    default: m.CustomDeckModal,
+  }))
+);
 import { STANDARD_QUESTIONS } from '../data/questions';
 import { supabase, isSupabaseConfigured, supabaseConfigError } from '../lib/supabase';
 import { BIRD_CALL_LABELS, playBirdCall, playPop } from '../utils/sound';
@@ -339,8 +345,9 @@ export const HomePage: React.FC = () => {
   return (
     <div className="relative min-h-[100dvh] [@media(min-width:768px)_and_(min-height:700px)]:h-[100dvh] flex flex-col justify-between px-3 py-2 sm:px-6 sm:py-3 overflow-x-hidden">
       {/* Barra superior limpa e simétrica (apenas utilitários à direita) */}
-      <header className="w-full max-w-[920px] mx-auto flex justify-end items-center gap-1.5 sm:gap-2 shrink-0 relative z-20">
+      <header className="w-full max-w-[920px] mx-auto flex justify-end items-center gap-1 sm:gap-1.5 shrink-0 relative z-20">
         <ThemeToggle />
+        <FlightDiaryButton />
         <HowToPlayButton />
         <SoundToggle />
       </header>
@@ -784,11 +791,15 @@ export const HomePage: React.FC = () => {
       {/* Equilíbrio vertical discreto em relação à barra superior */}
       <div className="h-1 shrink-0 hidden md:block" aria-hidden="true" />
 
-      {/* Modal de Baralho Pessoal */}
-      <CustomDeckModal
-        isOpen={isDeckModalOpen}
-        onClose={() => setIsDeckModalOpen(false)}
-      />
+      {/* Modal de Baralho Pessoal (carregado sob demanda) */}
+      {isDeckModalOpen && (
+        <Suspense fallback={null}>
+          <CustomDeckModal
+            isOpen={isDeckModalOpen}
+            onClose={() => setIsDeckModalOpen(false)}
+          />
+        </Suspense>
+      )}
 
       {/* Modal de Confirmação de Importação de Baralho Compartilhado (?deck=...) */}
       <AnimatePresence>

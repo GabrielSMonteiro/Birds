@@ -27,6 +27,7 @@ import { BirdAvatar } from '../birds/BirdAvatar';
 import { ReactionBar } from './ReactionBar';
 import { useThemePalette } from '../../hooks/useThemePalette';
 import { calculateMatchAwards, type AwardIconName } from '../../utils/awards';
+import { recordFinishedMatch } from '../../utils/playerStats';
 import { generatePodiumImageBlob } from '../../utils/podiumCard';
 import { playPop, playVictoryFanfare } from '../../utils/sound';
 import {
@@ -190,6 +191,36 @@ export const FinishedView: React.FC<FinishedViewProps> = ({
     () => calculateMatchAwards(players, historyRounds, historyAnswers),
     [players, historyRounds, historyAnswers]
   );
+
+  // Registra partida concluída no Diário de Voo local (idempotente)
+  useEffect(() => {
+    if (loadingHistory || result.ranking.length === 0) return;
+    const myEntry = result.ranking.find((r) => r.player.id === currentPlayer.id);
+    if (!myEntry) return;
+
+    const minBirds = result.ranking[0].player.birds_count;
+    const won = myEntry.player.birds_count === minBirds;
+
+    recordFinishedMatch({
+      roomId: room.id,
+      roomCode: room.code,
+      currentPlayer: myEntry.player,
+      rank: myEntry.rank,
+      won,
+      totalPlayers: players.length,
+      historyRounds,
+      historyAnswers,
+    });
+  }, [
+    loadingHistory,
+    result.ranking,
+    currentPlayer.id,
+    room.id,
+    room.code,
+    players.length,
+    historyRounds,
+    historyAnswers,
+  ]);
 
   const top1 = result.ranking[0];
   const top2 = result.ranking[1];

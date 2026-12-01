@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { Suspense, lazy, useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
@@ -23,8 +23,11 @@ import { SoundToggle } from '../ui/SoundToggle';
 import { HowToPlayButton } from '../ui/HowToPlayModal';
 import { LeaveRoomButton } from '../ui/LeaveRoomButton';
 import { ThemeToggle } from '../ui/ThemeToggle';
-import { CustomDeckModal } from '../ui/CustomDeckModal';
 import { BirdAvatar, BIRD_LIST, type BirdId } from '../birds/BirdAvatar';
+
+const CustomDeckModal = lazy(() =>
+  import('../ui/CustomDeckModal').then((m) => ({ default: m.CustomDeckModal }))
+);
 import { PlayerSeat } from '../game/PlayerSeat';
 import { BirdCallButton, ThrowablePicker } from '../game/ReactionBar';
 import { supabase } from '../../lib/supabase';
@@ -1205,11 +1208,15 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
         )}
       </AnimatePresence>
 
-      {/* Modal de Baralho Pessoal */}
-      <CustomDeckModal
-        isOpen={showDeckModal}
-        onClose={() => setShowDeckModal(false)}
-      />
+      {/* Modal de Baralho Pessoal (carregado sob demanda) */}
+      {showDeckModal && (
+        <Suspense fallback={null}>
+          <CustomDeckModal
+            isOpen={showDeckModal}
+            onClose={() => setShowDeckModal(false)}
+          />
+        </Suspense>
+      )}
     </div>
   );
 };

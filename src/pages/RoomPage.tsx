@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
@@ -20,9 +20,12 @@ import { LobbyView } from '../components/lobby/LobbyView';
 import { AnsweringView } from '../components/game/AnsweringView';
 import { GroupingView } from '../components/game/GroupingView';
 import { BirdsFlyingView } from '../components/game/BirdsFlyingView';
-import { FinishedView } from '../components/game/FinishedView';
 import { FloatingReactions } from '../components/game/ReactionBar';
 import { ThrowablesOverlay } from '../components/game/ThrowablesOverlay';
+
+const FinishedView = lazy(() =>
+  import('../components/game/FinishedView').then((m) => ({ default: m.FinishedView }))
+);
 import { useRoomRealtime } from '../hooks/useRoomRealtime';
 import { useRoundRealtime } from '../hooks/useRoundRealtime';
 import { useRoomReactions, type ThrowableItem } from '../hooks/useRoomReactions';
@@ -711,22 +714,35 @@ export const RoomPage: React.FC = () => {
     return (
       <>
         {hostOfflineBanner}
-        <FinishedView
-          room={room}
-          players={players}
-          currentPlayer={currentPlayer}
-          onSendReaction={sendReaction}
-          isReactionThrottled={isReactionThrottled}
-          onSendBirdCall={sendBirdCall}
-          isBirdCallThrottled={isBirdCallThrottled}
-          armedThrowItem={armedThrowItem}
-          onSelectThrowItem={setArmedThrowItem}
-          onThrowItem={sendThrow}
-          isThrowThrottled={isThrowThrottled}
-          onLeaveRoom={handleLeaveRoom}
-          onRoomOptimisticUpdate={handleRoomOptimisticUpdate}
-          onPlayersOptimisticUpdate={setPlayersOptimistic}
-        />
+        <Suspense
+          fallback={
+            <div className="min-h-[100dvh] flex items-center justify-center px-4">
+              <TactileCard className="p-6 max-w-xs w-full flex flex-col items-center gap-3 text-center">
+                <Loader2 size={26} className="animate-spin text-nest" />
+                <p className="font-display font-bold text-sm text-ink">
+                  Montando o Pódio Final...
+                </p>
+              </TactileCard>
+            </div>
+          }
+        >
+          <FinishedView
+            room={room}
+            players={players}
+            currentPlayer={currentPlayer}
+            onSendReaction={sendReaction}
+            isReactionThrottled={isReactionThrottled}
+            onSendBirdCall={sendBirdCall}
+            isBirdCallThrottled={isBirdCallThrottled}
+            armedThrowItem={armedThrowItem}
+            onSelectThrowItem={setArmedThrowItem}
+            onThrowItem={sendThrow}
+            isThrowThrottled={isThrowThrottled}
+            onLeaveRoom={handleLeaveRoom}
+            onRoomOptimisticUpdate={handleRoomOptimisticUpdate}
+            onPlayersOptimisticUpdate={setPlayersOptimistic}
+          />
+        </Suspense>
         <FloatingReactions reactions={floatingReactions} />
         <ThrowablesOverlay
           throws={incomingThrows}
