@@ -387,6 +387,7 @@ export const RoomPage: React.FC<RoomPageProps> = ({ onActiveModifierChange }) =>
     activeLeaderPrank,
     prankUsedByMe,
     sendLeaderPrank,
+    deferLeaderPrank,
     disguisedRoundNumber,
     broadcastDisguisedRound,
     impostorModeEnabled,
@@ -455,6 +456,19 @@ export const RoomPage: React.FC<RoomPageProps> = ({ onActiveModifierChange }) =>
       }
     }
   }, [room?.status, resetPerchCooldown, resetMatchChaosState]);
+
+  // Adia o Susto do Último Lugar caso a rodada sorteada seja Vento Forte (12s) — justo com o relógio curto!
+  useEffect(() => {
+    if (!room || !currentPlayer || !currentRound || !activeLeaderPrank) return;
+    if (room.status !== 'ANSWERING') return;
+    if (room.host_token !== currentPlayer.player_token) return;
+    if (
+      currentRound.modifier === 'fast_wind' &&
+      activeLeaderPrank.forRoundNumber === currentRound.round_number
+    ) {
+      void deferLeaderPrank(currentRound.round_number + 1);
+    }
+  }, [room, currentPlayer, currentRound, activeLeaderPrank, deferLeaderPrank]);
 
   // Limpa flag de voo completo quando sai de BIRDS_FLYING
   useEffect(() => {

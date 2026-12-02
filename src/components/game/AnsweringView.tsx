@@ -109,11 +109,20 @@ export const AnsweringView: React.FC<AnsweringViewProps> = ({
   const [prankSecondsLeft, setPrankSecondsLeft] = useState(0);
   const playedPrankIdRef = useRef<string | null>(null);
 
+  const isPrankDeferredByFastWind = Boolean(
+    activeLeaderPrank &&
+      currentRound &&
+      activeLeaderPrank.targetPlayerId === currentPlayer.id &&
+      activeLeaderPrank.forRoundNumber === currentRound.round_number &&
+      currentRound.modifier === 'fast_wind'
+  );
+
   const isPrankActiveForMe = Boolean(
     activeLeaderPrank &&
       currentRound &&
       activeLeaderPrank.targetPlayerId === currentPlayer.id &&
-      activeLeaderPrank.forRoundNumber === currentRound.round_number
+      activeLeaderPrank.forRoundNumber === currentRound.round_number &&
+      currentRound.modifier !== 'fast_wind'
   );
 
   useEffect(() => {
@@ -540,6 +549,11 @@ export const AnsweringView: React.FC<AnsweringViewProps> = ({
                 Susto de {activeLeaderPrank.fromName}! Desvirando em {prankSecondsLeft}s...
               </div>
             )}
+            {isPrankDeferredByFastWind && (
+              <div className="px-3 py-1 rounded-full bg-sky/15 border border-sky text-xs font-display font-bold text-ink">
+                Susto adiado por causa do Vento Forte (12s) — vale na próxima rodada!
+              </div>
+            )}
 
             <motion.div
               animate={{ rotate: prankSecondsLeft > 0 ? 180 : 0 }}
@@ -684,6 +698,11 @@ export const AnsweringView: React.FC<AnsweringViewProps> = ({
           {prankSecondsLeft > 0 && activeLeaderPrank && (
             <div className="mx-auto px-3 py-1 rounded-full bg-rebel-coral-soft border-2 border-rebel-coral text-[11px] font-display font-extrabold text-ink shadow-hard-xs text-center">
               Susto de {activeLeaderPrank.fromName}! Desvirando em {prankSecondsLeft}s...
+            </div>
+          )}
+          {isPrankDeferredByFastWind && (
+            <div className="mx-auto px-3 py-1 rounded-full bg-sky/15 border border-sky text-[11px] font-display font-bold text-ink text-center">
+              Susto adiado por causa do Vento Forte (12s) — vale na próxima!
             </div>
           )}
 

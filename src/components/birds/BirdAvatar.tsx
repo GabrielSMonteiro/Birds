@@ -162,40 +162,34 @@ export const BirdAvatar: React.FC<BirdAvatarProps> = ({
         </div>
       )}
 
-      {/* Acessórios da Vergonha por 1 rodada (touca de dormir / estrelinhas tontas) */}
+      {/* Acessórios da Vergonha em aquarela (1 rodada: touca de dormir / estrelinhas tontas) */}
       {shameAccessory === 'sleep_cap' && (
         <div
           title="Dormiu no ninho na última rodada!"
-          className="absolute -top-3 -right-1 z-30 pointer-events-none mood-float-slow"
-          style={{ width: Math.max(22, Math.round(px * 0.56)), height: Math.max(20, Math.round(px * 0.5)) }}
+          className="absolute -top-3.5 -right-1.5 z-30 pointer-events-none mood-float-slow"
+          style={{ width: Math.max(26, Math.round(px * 0.64)), height: Math.max(24, Math.round(px * 0.58)) }}
         >
-          <svg viewBox="0 0 36 30" className="w-full h-full overflow-visible" aria-hidden="true">
-            <path
-              d="M5 21 C8 9 19 6 29 14 L25 22 Z"
-              fill="#5B8DEF"
-              stroke="#3A2F2A"
-              strokeWidth="2"
-              strokeLinejoin="round"
-            />
-            <rect x="4" y="19" width="22" height="5" rx="2.5" fill="#FFFDF9" stroke="#3A2F2A" strokeWidth="1.6" />
-            <circle cx="30" cy="15" r="3.4" fill="#FFFDF9" stroke="#3A2F2A" strokeWidth="1.5" />
-            <text x="20" y="7" fontSize="8" fontWeight="900" fill="#4A8FE7">Zzz</text>
-          </svg>
+          <img
+            src="/art/shame-sleep-cap.webp"
+            alt="Touca de dormir"
+            draggable={false}
+            className="w-full h-full object-contain drop-shadow-[0_2px_3px_rgba(38,35,34,0.24)]"
+          />
         </div>
       )}
 
       {shameAccessory === 'dizzy_stars' && (
         <div
           title="Caiu do poleiro!"
-          className="absolute -top-3 left-1/2 -translate-x-1/2 z-30 pointer-events-none mood-float"
-          style={{ width: Math.max(28, Math.round(px * 0.78)), height: Math.max(14, Math.round(px * 0.34)) }}
+          className="absolute -top-3.5 left-1/2 -translate-x-1/2 z-30 pointer-events-none mood-float"
+          style={{ width: Math.max(32, Math.round(px * 0.88)), height: Math.max(18, Math.round(px * 0.44)) }}
         >
-          <svg viewBox="0 0 48 18" className="w-full h-full overflow-visible" aria-hidden="true">
-            <ellipse cx="24" cy="10" rx="20" ry="5" fill="none" stroke="#EAB308" strokeWidth="1.4" strokeDasharray="3 3" />
-            <polygon points="7,4 8.6,7.5 12.5,8 9.6,10.5 10.4,14.2 7,12.3 3.6,14.2 4.4,10.5 1.5,8 5.4,7.5" fill="#FACC15" stroke="#5A4A42" strokeWidth="1.1" />
-            <polygon points="24,1 25.3,4 28.5,4.3 26,6.4 26.8,9.5 24,7.8 21.2,9.5 22,6.4 19.5,4.3 22.7,4" fill="#FDE047" stroke="#5A4A42" strokeWidth="1.1" />
-            <polygon points="41,4 42.6,7.5 46.5,8 43.6,10.5 44.4,14.2 41,12.3 37.6,14.2 38.4,10.5 35.5,8 39.4,7.5" fill="#FACC15" stroke="#5A4A42" strokeWidth="1.1" />
-          </svg>
+          <img
+            src="/art/shame-dizzy-stars.webp"
+            alt="Estrelinhas tontas"
+            draggable={false}
+            className="w-full h-full object-contain drop-shadow-[0_2px_3px_rgba(38,35,34,0.24)]"
+          />
         </div>
       )}
 
@@ -220,73 +214,52 @@ export const BirdAvatar: React.FC<BirdAvatarProps> = ({
           loading="eager"
           className={[
             'w-full h-full object-contain scale-[1.08] drop-shadow-[0_2px_3px_rgba(90,74,66,0.16)] transition-all',
-            disguised ? 'brightness-[0.82] contrast-[1.08]' : '',
+            disguised ? 'brightness-[0.86] contrast-[1.05]' : '',
           ].join(' ')}
         />
 
-        {/* Mancha de molho de tomate escorrendo (4+ tomates recebidos) */}
+        {/* Mancha de molho de tomate em aquarela (4+ tomates recebidos) */}
         {tomatoSplattered && (
-          <svg
-            viewBox="0 0 64 64"
+          <img
+            src="/art/tomato-splat.webp"
+            alt="Manchado de molho de tomate"
             aria-label="Manchado de molho de tomate"
-            className="absolute inset-0 w-full h-full pointer-events-none z-10"
-          >
-            <path
-              d="M8 6 C14 14 18 11 22 18 C25 23 23 31 27 32 C31 33 29 22 34 20 C39 18 41 28 45 27 C49 26 48 16 56 12 C60 8 56 2 48 2 L12 2 Z"
-              fill="#DC2626"
-              fillOpacity="0.72"
-            />
-            <circle cx="17" cy="39" r="3.6" fill="#DC2626" fillOpacity="0.7" />
-            <circle cx="47" cy="42" r="2.8" fill="#B91C1C" fillOpacity="0.68" />
-            <circle cx="33" cy="48" r="2.1" fill="#EF4444" fillOpacity="0.65" />
-          </svg>
+            draggable={false}
+            className="absolute inset-0 w-full h-full object-contain opacity-80 pointer-events-none z-10 scale-95"
+          />
         )}
 
-        {/* Nariz de palhaço (errou Aposto Tudo!) */}
+        {/* Nariz de palhaço em aquarela (errou Aposto Tudo!) */}
         {shameAccessory === 'clown_nose' && !disguised && (
-          <svg
-            viewBox="0 0 64 64"
+          <img
+            src="/art/shame-clown-nose.webp"
+            alt="Nariz de palhaço"
             aria-label="Nariz de palhaço"
-            className="absolute inset-0 w-full h-full pointer-events-none z-20"
-          >
-            <circle cx="32" cy="35" r="8.5" fill="#EF4444" stroke="#7F1D1D" strokeWidth="2.2" />
-            <circle cx="29" cy="32" r="2.4" fill="#FCA5A5" fillOpacity="0.85" />
-          </svg>
+            draggable={false}
+            className="absolute left-1/2 top-[54%] -translate-x-1/2 -translate-y-1/2 w-[34%] h-[34%] object-contain pointer-events-none z-20 drop-shadow-[0_1px_2px_rgba(38,35,34,0.28)]"
+          />
         )}
 
-        {/* Disfarce: Óculos escuros + Bigode falso (Bando Disfarçado) */}
+        {/* Disfarce em aquarela: Óculos escuros + Bigode (Bando Disfarçado) */}
         {disguised && (
-          <svg
-            viewBox="0 0 64 64"
+          <img
+            src="/art/disguise-mask.webp"
+            alt="Ave disfarçada"
             aria-label="Ave disfarçada"
-            className="absolute inset-0 w-full h-full pointer-events-none z-20"
-          >
-            {/* Óculos escuros */}
-            <rect x="13" y="21" width="16" height="10" rx="3.5" fill="#1F2430" stroke="#F8FAFC" strokeWidth="1.6" />
-            <rect x="35" y="21" width="16" height="10" rx="3.5" fill="#1F2430" stroke="#F8FAFC" strokeWidth="1.6" />
-            <path d="M29 25 H35" stroke="#F8FAFC" strokeWidth="2" />
-            <path d="M16 24 L21 29 M38 24 L43 29" stroke="#FFFFFF" strokeOpacity="0.35" strokeWidth="1.5" strokeLinecap="round" />
-            {/* Bigode estiloso */}
-            <path
-              d="M32 38 C28 34 21 35 16 40 C20 43 27 43 32 40 C37 43 44 43 48 40 C43 35 36 34 32 38 Z"
-              fill="#2B211B"
-              stroke="#FFFDF9"
-              strokeWidth="1.1"
-              strokeLinejoin="round"
-            />
-          </svg>
+            draggable={false}
+            className="absolute left-1/2 top-[52%] -translate-x-1/2 -translate-y-1/2 w-[86%] h-[86%] object-contain pointer-events-none z-20 drop-shadow-[0_1px_2px_rgba(38,35,34,0.3)]"
+          />
         )}
 
-        {/* Brilho de Banho de Flor */}
+        {/* Brilho de Banho de Flor em aquarela */}
         {flowerCleansed && (
-          <svg
-            viewBox="0 0 64 64"
+          <img
+            src="/art/flower.webp"
+            alt=""
             aria-hidden="true"
-            className="absolute inset-0 w-full h-full pointer-events-none z-20"
-          >
-            <path d="M14 14 L16 19 L21 21 L16 23 L14 28 L12 23 L7 21 L12 19 Z" fill="#FDE047" />
-            <path d="M50 38 L51.5 42 L55.5 43.5 L51.5 45 L50 49 L48.5 45 L44.5 43.5 L48.5 42 Z" fill="#86EFAC" />
-          </svg>
+            draggable={false}
+            className="absolute bottom-0.5 right-0.5 w-[36%] h-[36%] object-contain pointer-events-none z-20 drop-shadow-[0_1px_2px_rgba(38,35,34,0.22)]"
+          />
         )}
       </div>
 

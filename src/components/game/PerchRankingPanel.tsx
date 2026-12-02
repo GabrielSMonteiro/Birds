@@ -216,11 +216,11 @@ export const PerchRankingPanel: React.FC<PerchRankingPanelProps> = ({
         <div className="flex items-center gap-1.5 shrink-0">
           {cooldownRemaining > 0 ? (
             <span className="px-2 py-0.5 rounded-full bg-sand border border-sepia/45 font-display font-bold text-[10px] text-ink-muted tabular-nums">
-              Firme ({cooldownRemaining}r)
+              Usado (1/1)
             </span>
           ) : requiredShakers ? (
             <span
-              title={`Precisa de ${requiredShakers} jogadores sacudindo juntos (80%)`}
+              title={`Precisa de ${requiredShakers} jogadores sacudindo juntos (80%) · 20% de chance · 1x/partida`}
               className="px-2 py-0.5 rounded-full bg-nest-soft border border-amber-500/60 font-display font-extrabold text-[10px] text-ink tabular-nums"
             >
               80% ({requiredShakers})
@@ -255,10 +255,9 @@ export const PerchRankingPanel: React.FC<PerchRankingPanelProps> = ({
             className="px-2.5 py-1.5 rounded-btn bg-rebel-coral-soft border border-rebel-coral text-[11px] font-display font-extrabold text-ink leading-snug text-center"
           >
             {recentTumble.fallenName} {fallenMeta.fallPhrase}!{' '}
-            <span className="text-rebel-coral">+1 pássaro</span>
-            {recentTumble.transferredFromBelow && (
-              <span className="text-flow-green"> ({recentTumble.belowName} -1)</span>
-            )}
+            <span className="text-rebel-coral">
+              Desceu atrás de {recentTumble.belowName} ({recentTumble.newFallenBirds})!
+            </span>
           </motion.div>
         ) : recentHold ? (
           <motion.div
@@ -460,11 +459,9 @@ export const PerchRankingPanel: React.FC<PerchRankingPanelProps> = ({
       {(isSidebar || stripExpanded) && (
         <p className="text-[10px] font-sans text-ink-muted leading-tight text-center">
           {cooldownRemaining > 0
-            ? `Próxima queda liberada em ${cooldownRemaining} ${
-                cooldownRemaining === 1 ? 'rodada' : 'rodadas'
-              }.`
+            ? 'Queda dos poleiros já usada nesta partida (1/1).'
             : requiredShakers
-            ? `Se ${requiredShakers} sacudirem juntos, pode cair (+1 pássaro)! Clique no seu para segurar.`
+            ? `Se ${requiredShakers} sacudirem juntos: 20% de cair e descer 1 posição (1x/partida).`
             : 'Com 3+ jogadores a sala pode sacudir os poleiros para tentar derrubar!'}
         </p>
       )}

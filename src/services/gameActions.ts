@@ -840,9 +840,10 @@ export async function applyPerchTumbleTransfer(
   const currentFallen = freshMap.get(fallenPlayer.id) ?? fallenPlayer.birds_count;
   const currentBelow = freshMap.get(belowPlayer.id) ?? belowPlayer.birds_count;
 
-  const transferredFromBelow = currentBelow > 0;
-  const nextFallen = currentFallen + 1;
-  const nextBelow = transferredFromBelow ? currentBelow - 1 : currentBelow;
+  // Quem cai desce de posição de verdade: fica com +1 pássaro acima do jogador imediatamente abaixo
+  const nextFallen = Math.max(currentFallen + 1, currentBelow + 1);
+  const nextBelow = currentBelow;
+  const transferredFromBelow = false;
 
   const { error: errFallen } = await supabase
     .from('players')
@@ -851,17 +852,6 @@ export async function applyPerchTumbleTransfer(
 
   if (errFallen) {
     throw new Error(`Erro ao atualizar pássaros após queda: ${errFallen.message}`);
-  }
-
-  if (transferredFromBelow) {
-    const { error: errBelow } = await supabase
-      .from('players')
-      .update({ birds_count: nextBelow })
-      .eq('id', belowPlayer.id);
-
-    if (errBelow) {
-      throw new Error(`Erro ao transferir pássaro do jogador abaixo: ${errBelow.message}`);
-    }
   }
 
   return {

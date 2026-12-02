@@ -1057,7 +1057,7 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
                               role="switch"
                               aria-checked={perchShakeEnabled}
                               aria-label="Alternar Poleiros Clicáveis"
-                              title="80% sacode para tentar derrubar quem está acima (+1 pássaro · cooldown 3 rodadas)"
+                              title="80% sacode (20% de chance): quem cai desce 1 posição ficando com +1 pássaro acima do colocado debaixo · 1x por partida"
                               onClick={() => {
                                 playPop();
                                 onTogglePerchShake(!perchShakeEnabled);
@@ -1074,7 +1074,7 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
                                     Poleiros
                                   </span>
                                   <span className="block lobby-pill-sub font-sans text-[9px] leading-tight truncate">
-                                    Sacudir (80%)
+                                    1x/partida (20%)
                                   </span>
                                 </div>
                               </div>

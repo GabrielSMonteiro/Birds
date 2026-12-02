@@ -384,6 +384,10 @@ export function useRoomReactions({
   shameAccessoriesRef.current = shameAccessories;
   const matchPearlRef = useRef<MatchPearl | null>(matchPearl);
   matchPearlRef.current = matchPearl;
+  const seagullClickIdsRef = useRef<Set<string>>(new Set());
+  const seagullResolvedIdsRef = useRef<Set<string>>(new Set());
+  const isHostRef = useRef<boolean>(isHost);
+  isHostRef.current = isHost;
   const seenIdsRef = useRef<Set<string>>(new Set());
 
   // Zera contadores efêmeros de galhos, poleiros, tomate e carimbos ao trocar de rodada/partida
@@ -906,14 +910,39 @@ export function useRoomReactions({
         const ev = payload as SeagullEventState;
         if (seenIdsRef.current.has(ev.id)) return;
         seenIdsRef.current.add(ev.id);
+        seagullClickIdsRef.current.clear();
         setSeagullEvent(ev);
         playSeagullSquawk();
+        // Fallback de segurança caso o Host perca conexão no meio da Gaivota
+        const safetyTimer = window.setTimeout(() => {
+          setSeagullEvent((curr) => (curr?.id === ev.id ? null : curr));
+        }, ev.durationMs + 3500);
+        timersRef.current.push(safetyTimer);
       })
       .on('broadcast', { event: 'seagull_click' }, ({ payload }) => {
         if (!payload || !payload.seagullId) return;
+        if (!isHostRef.current) return;
+        if (seagullResolvedIdsRef.current.has(payload.seagullId)) return;
+        const clickId = typeof payload.clickId === 'string' ? payload.clickId : createEventId();
+        if (seagullClickIdsRef.current.has(clickId)) return;
+        seagullClickIdsRef.current.add(clickId);
+        setSeagullEvent((curr) => {
+          if (!curr || curr.id !== payload.seagullId) return curr;
+          const nextClicks = curr.clicks + 1;
+          void channel.send({
+            type: 'broadcast',
+            event: 'seagull_progress',
+            payload: { seagullId: curr.id, clicks: nextClicks },
+          });
+          return { ...curr, clicks: nextClicks };
+        });
+      })
+      .on('broadcast', { event: 'seagull_progress' }, ({ payload }) => {
+        if (!payload || !payload.seagullId || typeof payload.clicks !== 'number') return;
+        if (seagullResolvedIdsRef.current.has(payload.seagullId)) return;
         setSeagullEvent((curr) =>
           curr && curr.id === payload.seagullId
-            ? { ...curr, clicks: curr.clicks + 1 }
+            ? { ...curr, clicks: Math.max(curr.clicks, payload.clicks) }
             : curr
         );
       })
@@ -922,6 +951,9 @@ export function useRoomReactions({
         const out = payload as SeagullOutcomePayload;
         if (seenIdsRef.current.has(out.id)) return;
         seenIdsRef.current.add(out.id);
+        if (out.seagullId) {
+          seagullResolvedIdsRef.current.add(out.seagullId);
+        }
         setSeagullEvent(null);
         setSeagullOutcome(out);
         if (out.scaredOff) {
@@ -1477,6 +1509,7 @@ export function useRoomReactions({
         durationMs: SEAGULL_DURATION_MS,
       };
       seenIdsRef.current.add(ev.id);
+      seagullClickIdsRef.current.clear();
       setSeagullEvent(ev);
       playSeagullSquawk();
       if (channelRef.current) {
@@ -1492,22 +1525,37 @@ export function useRoomReactions({
   );
 
   const sendSeagullClick = useCallback(async () => {
+    const clickId = createEventId();
     setSeagullEvent((curr) => {
-      if (!curr) return null;
-      const next = { ...curr, clicks: curr.clicks + 1 };
+      if (!curr || seagullResolvedIdsRef.current.has(curr.id)) return curr;
+      if (isHostRef.current) {
+        seagullClickIdsRef.current.add(clickId);
+        const nextClicks = curr.clicks + 1;
+        if (channelRef.current) {
+          void channelRef.current.send({
+            type: 'broadcast',
+            event: 'seagull_progress',
+            payload: { seagullId: curr.id, clicks: nextClicks },
+          });
+        }
+        return { ...curr, clicks: nextClicks };
+      }
+      // Convidado envia clique para o Host contabilizar e bater o martelo oficial
       if (channelRef.current) {
         void channelRef.current.send({
           type: 'broadcast',
           event: 'seagull_click',
-          payload: { seagullId: curr.id, by: playerId },
+          payload: { seagullId: curr.id, clickId, by: playerId },
         });
       }
-      return next;
+      return curr;
     });
   }, [playerId]);
 
   const broadcastSeagullOutcome = useCallback(
     async (data: Omit<SeagullOutcomePayload, 'id'>) => {
+      if (seagullResolvedIdsRef.current.has(data.seagullId)) return;
+      seagullResolvedIdsRef.current.add(data.seagullId);
       const payload: SeagullOutcomePayload = {
         ...data,
         id: createEventId(),
@@ -1556,6 +1604,24 @@ export function useRoomReactions({
     },
     [prankUsedByMe, playerId, playerName]
   );
+
+  const deferLeaderPrank = useCallback(async (nextRoundNumber: number) => {
+    setActiveLeaderPrank((curr) => {
+      if (!curr || curr.forRoundNumber >= nextRoundNumber) return curr;
+      const updated: LeaderPrankPayload = {
+        ...curr,
+        forRoundNumber: nextRoundNumber,
+      };
+      if (channelRef.current) {
+        void channelRef.current.send({
+          type: 'broadcast',
+          event: 'prank_flip_leader',
+          payload: updated,
+        });
+      }
+      return updated;
+    });
+  }, []);
 
   const resetMatchChaosState = useCallback(() => {
     setPrankUsedByMe(false);
@@ -1651,6 +1717,7 @@ export function useRoomReactions({
     activeLeaderPrank,
     prankUsedByMe,
     sendLeaderPrank,
+    deferLeaderPrank,
     disguisedRoundNumber,
     broadcastDisguisedRound,
     impostorModeEnabled,

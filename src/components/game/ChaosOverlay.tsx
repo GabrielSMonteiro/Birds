@@ -40,61 +40,40 @@ export const ChaosOverlay: React.FC<ChaosOverlayProps> = ({
       className="fixed inset-0 pointer-events-none z-40 overflow-hidden"
       aria-live="polite"
     >
-      {/* 1. Gaivota Ladrã voando pela tela */}
+      {/* 1. Gaivota Ladrã em aquarela voando pela tela (mantém visível até o Host bater o martelo) */}
       <AnimatePresence>
         {seagullEvent && (
           <motion.div
             key={seagullEvent.id}
-            initial={{ x: '-18vw', y: '18vh', opacity: 0 }}
+            initial={{ x: '-16vw', y: '18vh', opacity: 0 }}
             animate={{
-              x: ['2vw', '36vw', '68vw', '94vw'],
-              y: ['20vh', '12vh', '26vh', '16vh'],
+              x: ['4vw', '34vw', '62vw', '74vw'],
+              y: ['20vh', '12vh', '24vh', '17vh'],
               opacity: 1,
             }}
             exit={{ y: '-24vh', opacity: 0, scale: 0.7 }}
             transition={{
-              duration: seagullEvent.durationMs / 1000,
-              ease: 'linear',
+              duration: Math.max(3.6, (seagullEvent.durationMs - 400) / 1000),
+              ease: 'easeInOut',
             }}
             className="fixed top-0 left-0 pointer-events-auto"
           >
             <motion.button
               type="button"
               onClick={onClickSeagull}
-              whileHover={{ scale: 1.08 }}
-              whileTap={{ scale: 0.88, rotate: -14 }}
+              whileHover={{ scale: 1.07 }}
+              whileTap={{ scale: 0.88, rotate: -12 }}
               aria-label="Espantar Gaivota Ladrã"
               className="group relative flex flex-col items-center gap-1 px-3 py-2 rounded-card bg-surface/95 border-2 border-ink shadow-hard cursor-pointer touch-manipulation"
             >
-              {/* Ilustração SVG artesanal da Gaivota Ladrã segurando um ovo/pássaro */}
-              <svg viewBox="0 0 96 60" className="w-20 h-12 overflow-visible" aria-hidden="true">
-                {/* Asas batendo */}
-                <path
-                  d="M44 26 Q24 4 6 14 Q24 22 40 31"
-                  fill="#F8FAFC"
-                  stroke="#3A2F2A"
-                  strokeWidth="2.2"
-                  strokeLinejoin="round"
-                />
-                <path
-                  d="M50 24 Q64 4 86 10 Q70 20 54 28"
-                  fill="#E2E8F0"
-                  stroke="#3A2F2A"
-                  strokeWidth="2.2"
-                  strokeLinejoin="round"
-                />
-                {/* Corpo */}
-                <ellipse cx="48" cy="34" rx="22" ry="11" fill="#FFFDF9" stroke="#3A2F2A" strokeWidth="2.2" />
-                {/* Cabeça malandra */}
-                <circle cx="66" cy="25" r="9.5" fill="#FFFDF9" stroke="#3A2F2A" strokeWidth="2.2" />
-                {/* Máscara de ladrão */}
-                <rect x="61" y="21" width="12" height="5" rx="2.5" fill="#1E293B" />
-                <circle cx="67.5" cy="23.5" r="1.4" fill="#FFFDF9" />
-                {/* Bico amarelo */}
-                <path d="M74 24 L89 27 L74 30 Z" fill="#F59E0B" stroke="#3A2F2A" strokeWidth="1.8" strokeLinejoin="round" />
-                {/* Ovo/pássaro dourado pendurado no bico */}
-                <ellipse cx="86" cy="36" rx="5.5" ry="7" fill="#FDE047" stroke="#5A4A42" strokeWidth="1.6" />
-              </svg>
+              {/* Arte artesanal em aquarela da Gaivota Ladrã */}
+              <img
+                src="/art/seagull-thief.webp"
+                alt=""
+                aria-hidden="true"
+                draggable={false}
+                className="w-24 h-20 -mt-3 -mb-1 object-contain drop-shadow-[0_3px_5px_rgba(58,47,42,0.22)]"
+              />
 
               <div className="flex items-center gap-1.5 whitespace-nowrap">
                 <span className="font-display font-extrabold text-[11px] text-rebel-coral">

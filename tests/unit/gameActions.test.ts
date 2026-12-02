@@ -349,19 +349,19 @@ describe('gameActions.ts — lógica de serviço e fluxos Supabase', () => {
     mockState.errorTables.clear();
   });
 
-  it('applyPerchTumbleTransfer transfere 1 pássaro do jogador abaixo ou adiciona +1 no empate em 0', async () => {
+  it('applyPerchTumbleTransfer faz quem caiu descer 1 posição ficando com +1 pássaro acima do jogador debaixo', async () => {
     mockState.responses.set('players:select', [
       { id: ana.id, birds_count: 1 },
-      { id: beto.id, birds_count: 2 },
+      { id: beto.id, birds_count: 4 },
     ]);
     const res1 = await applyPerchTumbleTransfer(ana, beto);
     expect(res1).toEqual({
-      fallenBirdsCount: 2,
-      belowBirdsCount: 1,
-      transferredFromBelow: true,
+      fallenBirdsCount: 5,
+      belowBirdsCount: 4,
+      transferredFromBelow: false,
     });
 
-    // Empate em 0 pássaros: adiciona +1 em quem caiu sem negativar quem estava abaixo
+    // Empate em 0 pássaros: quem caiu vai para 1 e desce atrás do outro
     mockState.responses.set('players:select', [
       { id: ana.id, birds_count: 0 },
       { id: beto.id, birds_count: 0 },

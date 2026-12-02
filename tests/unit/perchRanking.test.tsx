@@ -57,7 +57,7 @@ describe('perchRanking.ts — Poleiros temáticos, regra 80%, defesa e cooldown'
     expect(getPerchStyleForBird('papagaio').kind).toBe('branch');
   });
 
-  it('calcula 80% dos outros jogadores, cooldown de 3 rodadas e chance de queda com defesa', () => {
+  it('calcula 80% dos outros jogadores, uso único por partida e chance base de 20% com defesa', () => {
     expect(computeRequiredShakers(2)).toBeNull();
     expect(computeRequiredShakers(3)).toBe(2);
     expect(computeRequiredShakers(5)).toBe(4);
@@ -65,16 +65,15 @@ describe('perchRanking.ts — Poleiros temáticos, regra 80%, defesa e cooldown'
     expect(computeRequiredShakers(10)).toBe(8);
 
     expect(getPerchCooldownRemaining(1, null)).toBe(0);
-    expect(getPerchCooldownRemaining(2, 2)).toBe(3);
-    expect(getPerchCooldownRemaining(4, 2)).toBe(1);
-    expect(getPerchCooldownRemaining(5, 2)).toBe(0);
+    expect(getPerchCooldownRemaining(2, 2)).toBe(1);
+    expect(getPerchCooldownRemaining(8, 2)).toBe(1);
 
     expect(
       canTriggerPerchTumble({
         enabled: true,
         totalPlayers: 4,
-        currentRoundNumber: 5,
-        lastTumbleRound: 2,
+        currentRoundNumber: 1,
+        lastTumbleRound: null,
         targetIndex: 0,
       })
     ).toBe(true);
@@ -88,7 +87,7 @@ describe('perchRanking.ts — Poleiros temáticos, regra 80%, defesa e cooldown'
         targetIndex: 3,
       })
     ).toBe(false);
-    // Em cooldown ou desabilitado
+    // Desabilitado ou já usado 1x na partida
     expect(
       canTriggerPerchTumble({
         enabled: false,
@@ -102,7 +101,7 @@ describe('perchRanking.ts — Poleiros temáticos, regra 80%, defesa e cooldown'
       canTriggerPerchTumble({
         enabled: true,
         totalPlayers: 4,
-        currentRoundNumber: 3,
+        currentRoundNumber: 8,
         lastTumbleRound: 2,
         targetIndex: 0,
       })
@@ -112,8 +111,9 @@ describe('perchRanking.ts — Poleiros temáticos, regra 80%, defesa e cooldown'
     expect(computeFallChance({ shakeEnergy: minEnergy - 1, requiredShakers: 2, braceCount: 0 })).toBe(0);
     const noBrace = computeFallChance({ shakeEnergy: minEnergy, requiredShakers: 2, braceCount: 0 });
     const withBrace = computeFallChance({ shakeEnergy: minEnergy, requiredShakers: 2, braceCount: 2 });
+    expect(noBrace).toBe(0.2);
     expect(noBrace).toBeGreaterThan(withBrace);
-    expect(withBrace).toBeGreaterThanOrEqual(0.16);
+    expect(withBrace).toBeGreaterThanOrEqual(0.1);
   });
 
   it('ordena ranking, encontra jogador abaixo e persiste preferência ON/OFF por sala', () => {

@@ -9,7 +9,8 @@ export interface PerchStyleMeta {
   fallPhrase: string;
 }
 
-export const PERCH_COOLDOWN_ROUNDS = 3;
+export const PERCH_MAX_TUMBLES_PER_MATCH = 1;
+export const PERCH_BASE_FALL_CHANCE = 0.2;
 export const PERCH_SHAKE_WINDOW_MS = 3200;
 export const PERCH_REQUIRED_RATIO = 0.8;
 
@@ -71,20 +72,24 @@ export function computeRequiredShakers(totalPlayers: number): number | null {
 }
 
 /**
- * Quantidade de rodadas restantes de cooldown após a última queda (0 = liberado).
+ * Indica se a queda de poleiro (uso único por partida) já foi consumida.
  */
-export function getPerchCooldownRemaining(
-  currentRoundNumber: number,
-  lastTumbleRound: number | null
-): number {
-  if (lastTumbleRound === null) return 0;
-  const elapsed = currentRoundNumber - lastTumbleRound;
-  if (elapsed >= PERCH_COOLDOWN_ROUNDS) return 0;
-  return Math.max(0, PERCH_COOLDOWN_ROUNDS - Math.max(0, elapsed));
+export function isPerchTumbleUsedInMatch(lastTumbleRound: number | null): boolean {
+  return lastTumbleRound !== null;
 }
 
 /**
- * Verifica se um poleiro específico pode gerar queda nesta rodada.
+ * Compatibilidade: retorna 1 se a função já foi usada nesta partida, ou 0 se ainda está disponível.
+ */
+export function getPerchCooldownRemaining(
+  _currentRoundNumber: number,
+  lastTumbleRound: number | null
+): number {
+  return isPerchTumbleUsedInMatch(lastTumbleRound) ? 1 : 0;
+}
+
+/**
+ * Verifica se um poleiro específico pode gerar queda nesta partida (máx. 1x por partida).
  */
 export function canTriggerPerchTumble(params: {
   enabled: boolean;
@@ -93,11 +98,11 @@ export function canTriggerPerchTumble(params: {
   lastTumbleRound: number | null;
   targetIndex: number;
 }): boolean {
-  const { enabled, totalPlayers, currentRoundNumber, lastTumbleRound, targetIndex } = params;
+  const { enabled, totalPlayers, lastTumbleRound, targetIndex } = params;
   if (!enabled) return false;
   if (computeRequiredShakers(totalPlayers) === null) return false;
   if (targetIndex < 0 || targetIndex >= totalPlayers - 1) return false;
-  if (getPerchCooldownRemaining(currentRoundNumber, lastTumbleRound) > 0) return false;
+  if (isPerchTumbleUsedInMatch(lastTumbleRound)) return false;
   return true;
 }
 
@@ -109,8 +114,8 @@ export function getRequiredShakeEnergy(requiredShakers: number): number {
 }
 
 /**
- * Calcula a chance de queda (0..1) quando >= 80% dos outros sacudiram o suficiente.
- * Cliques do próprio alvo ("Segurar!") reduzem a chance de cair.
+ * Chance fixa de queda: 20% quando >= 80% dos outros sacudiram o suficiente.
+ * Se o alvo clicar em "Segurar!", reduz suavemente a chance (piso de 10%).
  */
 export function computeFallChance(params: {
   shakeEnergy: number;
@@ -120,10 +125,8 @@ export function computeFallChance(params: {
   const minEnergy = getRequiredShakeEnergy(params.requiredShakers);
   if (params.shakeEnergy < minEnergy) return 0;
 
-  const extraEnergy = Math.max(0, params.shakeEnergy - minEnergy);
-  const baseChance = Math.min(0.78, 0.56 + extraEnergy * 0.045);
-  const braceReduction = Math.max(0, params.braceCount) * 0.14;
-  return Math.max(0.16, Math.min(0.82, Number((baseChance - braceReduction).toFixed(3))));
+  const braceReduction = Math.max(0, params.braceCount) * 0.04;
+  return Math.max(0.1, Number((PERCH_BASE_FALL_CHANCE - braceReduction).toFixed(3)));
 }
 
 function getStorage(): Storage | null {
