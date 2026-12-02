@@ -40,129 +40,172 @@ interface PerchRankingPanelProps {
   className?: string;
 }
 
+const PERCH_ART_SRC: Record<PerchKind, string> = {
+  branch: '/art/perch-branch.webp',
+  ice: '/art/perch-ice.webp',
+  lilypad: '/art/perch-lilypad.webp',
+  fence: '/art/perch-fence.webp',
+  flower: '/art/perch-flower.webp',
+  ledge: '/art/perch-ledge.webp',
+};
+
 /**
- * Ilustração artesanal em SVG do poleiro temático de cada espécie
- * (galho, cubo de gelo, vitória-régia, cerca de madeira, flor ou beiral urbano).
+ * Coreografia exclusiva de queda para a AVE conforme o tipo de poleiro
  */
-const PerchBaseGraphic: React.FC<{ kind: PerchKind; cracked?: boolean }> = ({
-  kind,
-  cracked = false,
-}) => {
+function getBirdFallAnimation(kind: PerchKind) {
   switch (kind) {
     case 'ice':
-      return (
-        <svg viewBox="0 0 116 24" className="w-full h-5 overflow-visible" aria-hidden="true">
-          <path
-            d="M10 6 L104 5 L110 15 L100 22 L14 22 L6 14 Z"
-            fill="#CFEAF9"
-            stroke="#4C7A99"
-            strokeWidth="1.8"
-            strokeLinejoin="round"
-          />
-          <path
-            d="M14 9 L96 8.5 L92 12.5 L18 13 Z"
-            fill="#FFFFFF"
-            fillOpacity="0.65"
-          />
-          {cracked && (
-            <path
-              d="M48 6 L55 12 L50 16 L58 21 M74 6 L70 13 L75 18"
-              stroke="#2C5270"
-              strokeWidth="1.5"
-              strokeLinecap="round"
-              fill="none"
-            />
-          )}
-        </svg>
-      );
-
+      // Escorregão clássico de gelo: desliza pro lado, levanta voo e vira de pernas pro ar
+      return {
+        x: [0, 16, -12, 4, 0],
+        y: [0, -14, 24, 20, 0],
+        rotate: [0, 115, 205, 180, 0],
+        scale: [1, 1.06, 0.96, 1, 1],
+      };
     case 'lilypad':
-      return (
-        <svg viewBox="0 0 116 24" className="w-full h-5 overflow-visible" aria-hidden="true">
-          <ellipse cx="58" cy="17" rx="52" ry="6" fill="#9BD0EA" fillOpacity="0.45" />
-          <path
-            d="M58 13 L82 6 C96 7 106 11 104 16 C102 21 82 23 58 23 C33 23 13 20 12 15 C11 10 26 6 48 6 Z"
-            fill="#6FB879"
-            stroke="#3B6B44"
-            strokeWidth="1.8"
-            strokeLinejoin="round"
-          />
-          <path
-            d="M24 14 Q42 15 54 13 M58 14 Q74 17 92 14"
-            stroke="#AEE0B1"
-            strokeWidth="1.3"
-            strokeLinecap="round"
-            fill="none"
-          />
-          {cracked && (
-            <circle cx="96" cy="9" r="2.2" fill="#89C9E8" />
-          )}
-        </svg>
-      );
-
+      // Mergulho direto na lagoa com splash
+      return {
+        x: [0, -3, 3, 0],
+        y: [0, -6, 28, 12, 0],
+        rotate: [0, -16, 24, -8, 0],
+        scale: [1, 1.06, 0.68, 1.04, 1],
+      };
     case 'fence':
-      return (
-        <svg viewBox="0 0 116 24" className="w-full h-5 overflow-visible" aria-hidden="true">
-          <rect x="20" y="9" width="9" height="14" rx="2" fill="#B68356" stroke="#5A4030" strokeWidth="1.6" />
-          <rect x="87" y="9" width="9" height="14" rx="2" fill="#B68356" stroke="#5A4030" strokeWidth="1.6" />
-          <rect x="6" y="4" width="104" height="9" rx="3" fill="#D4A273" stroke="#5A4030" strokeWidth="1.8" />
-          <path d="M16 8.5 H46 M64 8.5 H98" stroke="#9A6B42" strokeWidth="1.1" strokeLinecap="round" />
-          {cracked && (
-            <path d="M55 4 L59 9 L56 13" stroke="#4A2E1E" strokeWidth="1.6" fill="none" />
-          )}
-        </svg>
-      );
-
+      // Pulo assustado de galo tombando para trás da cerca
+      return {
+        x: [0, -8, -14, -4, 0],
+        y: [0, -18, -6, 26, 0],
+        rotate: [0, -32, -145, -220, 0],
+        scale: [1, 1.08, 1, 0.94, 1],
+      };
     case 'flower':
-      return (
-        <svg viewBox="0 0 116 24" className="w-full h-5 overflow-visible" aria-hidden="true">
-          <path
-            d="M12 17 Q58 11 104 16"
-            stroke="#4D8A5A"
-            strokeWidth="3.2"
-            strokeLinecap="round"
-            fill="none"
-          />
-          <ellipse cx="26" cy="14" rx="9" ry="4" transform="rotate(-14 26 14)" fill="#89C795" stroke="#3F6E48" strokeWidth="1.3" />
-          <ellipse cx="90" cy="14" rx="9" ry="4" transform="rotate(14 90 14)" fill="#89C795" stroke="#3F6E48" strokeWidth="1.3" />
-          <circle cx="51" cy="11" r="5" fill="#F6B5C9" stroke="#9C566C" strokeWidth="1.3" />
-          <circle cx="65" cy="11" r="5" fill="#F6B5C9" stroke="#9C566C" strokeWidth="1.3" />
-          <circle cx="58" cy="8" r="5.2" fill="#FCE0EA" stroke="#9C566C" strokeWidth="1.3" />
-          <circle cx="58" cy="11" r="3" fill="#F2C14E" />
-        </svg>
-      );
-
+      // Capotamento tonto em espiral ao ser catapultado pelo ramo florido
+      return {
+        x: [0, -11, 11, -5, 0],
+        y: [0, -13, 22, 14, 0],
+        rotate: [0, 130, 290, 360, 0],
+        scale: [1, 1.05, 0.95, 1, 1],
+      };
     case 'ledge':
-      return (
-        <svg viewBox="0 0 116 24" className="w-full h-5 overflow-visible" aria-hidden="true">
-          <rect x="6" y="5" width="104" height="12" rx="3" fill="#B8BCC4" stroke="#4A4E59" strokeWidth="1.8" />
-          <path d="M8 17 L14 22 H102 L108 17" fill="#959AA6" stroke="#4A4E59" strokeWidth="1.5" strokeLinejoin="round" />
-          <path d="M18 9 H48 M72 9 H96" stroke="#E4E7EC" strokeWidth="1.3" strokeLinecap="round" />
-          {cracked && (
-            <path d="M58 5 L54 11 L60 17" stroke="#3A3D45" strokeWidth="1.5" fill="none" />
-          )}
-        </svg>
-      );
-
+      // Escorrega reto pela quina da pedra e despenca
+      return {
+        x: [0, 9, 14, 6, 0],
+        y: [0, -4, 28, 22, 0],
+        rotate: [0, 24, 105, 155, 0],
+        scale: [1, 1.02, 0.92, 1, 1],
+      };
     case 'branch':
     default:
-      return (
-        <svg viewBox="0 0 116 24" className="w-full h-5 overflow-visible" aria-hidden="true">
-          <path
-            d="M4 13 Q34 8 62 11 T112 9 L111 16 Q64 19 32 16 T5 19 Z"
-            fill="#9E6F4B"
-            stroke="#5A4030"
-            strokeWidth="1.8"
-            strokeLinejoin="round"
-          />
-          <ellipse cx="18" cy="8" rx="7" ry="3.4" transform="rotate(-24 18 8)" fill="#88C18E" stroke="#3F6B46" strokeWidth="1.3" />
-          <ellipse cx="98" cy="7" rx="6.5" ry="3.2" transform="rotate(20 98 7)" fill="#A3D39C" stroke="#3F6B46" strokeWidth="1.3" />
-          {cracked && (
-            <path d="M56 10 L60 14 L57 17" stroke="#3E2618" strokeWidth="1.6" fill="none" />
-          )}
-        </svg>
-      );
+      // Galho cede: perde o equilíbrio e dá cambalhota para baixo
+      return {
+        x: [0, -6, 11, 4, 0],
+        y: [0, -10, 26, 28, 0],
+        rotate: [0, -28, 195, 360, 0],
+        scale: [1, 1.04, 0.94, 1, 1],
+      };
   }
+}
+
+/**
+ * Reação física exclusiva da BASE (galho/gelo/vitória-régia/cerca/flor/beiral) ao derrubar a ave
+ */
+function getPerchBaseFallAnimation(kind: PerchKind) {
+  switch (kind) {
+    case 'ice':
+      return { x: [0, -10, 12, -6, 0], rotate: [0, -7, 8, -3, 0], y: [0, 1, -1, 0] };
+    case 'lilypad':
+      return { y: [0, 9, -4, 4, 0], rotate: [0, 13, -9, 3, 0], scaleY: [1, 0.76, 1.08, 1] };
+    case 'fence':
+      return { x: [0, -6, 6, -4, 3, 0], rotate: [0, -5, 5, -2, 0] };
+    case 'flower':
+      return { rotate: [0, -14, 11, -4, 0], y: [0, 6, -4, 0] };
+    case 'ledge':
+      return { y: [0, 3, -1, 2, 0], x: [0, -4, 4, -2, 0] };
+    case 'branch':
+    default:
+      return { rotate: [0, -7, 17, -5, 0], y: [0, 2, 7, 0] };
+  }
+}
+
+const FALL_PARTICLE_COLORS: Record<PerchKind, string[]> = {
+  branch: ['#78B07C', '#96C994', '#A27550', '#639467'],
+  ice: ['#A8DCF8', '#E0F4FF', '#73C2EC', '#FFFFFF'],
+  lilypad: ['#7CC4EB', '#AEE0FA', '#6FB879', '#B8E8FF'],
+  fence: ['#E9BE74', '#D4A273', '#F5D692', '#B68356'],
+  flower: ['#F6A8C0', '#FDE07E', '#F9C6D6', '#91C798'],
+  ledge: ['#B5AEA6', '#948C84', '#D2CCC4', '#8FA887'],
+};
+
+const FALL_PARTICLE_VECTORS = [
+  { x: -24, y: -16, r: -45 },
+  { x: 24, y: -18, r: 55 },
+  { x: -16, y: 12, r: -75 },
+  { x: 18, y: 10, r: 65 },
+];
+
+/**
+ * Ilustração artesanal em aquarela (.webp) do poleiro temático de cada espécie
+ * com tremor de perigo e partículas exclusivas na queda.
+ */
+const PerchBaseGraphic: React.FC<{
+  kind: PerchKind;
+  cracked?: boolean;
+  isFalling?: boolean;
+}> = ({ kind, cracked = false, isFalling = false }) => {
+  const particleColors = FALL_PARTICLE_COLORS[kind];
+  const isRoundParticle = kind === 'lilypad' || kind === 'ledge';
+
+  return (
+    <div className="relative w-full flex items-center justify-center">
+      <motion.img
+        src={PERCH_ART_SRC[kind]}
+        alt=""
+        aria-hidden="true"
+        draggable={false}
+        animate={
+          isFalling
+            ? getPerchBaseFallAnimation(kind)
+            : cracked
+            ? { rotate: [0, -2.5, 2.5, -1.5, 1.5, 0] }
+            : { x: 0, y: 0, rotate: 0, scaleY: 1 }
+        }
+        transition={
+          isFalling
+            ? { duration: 0.85, ease: 'easeInOut' }
+            : { duration: 0.32, ease: 'easeInOut' }
+        }
+        className={[
+          'w-full h-8 object-contain select-none pointer-events-none drop-shadow-[0_2px_3px_rgba(58,47,42,0.18)]',
+          cracked ? 'brightness-[0.96] contrast-[1.06]' : '',
+        ].join(' ')}
+      />
+
+      {/* Partículas temáticas que explodem na queda (folhas, gelo, gotas, pétalas, palha ou poeira) */}
+      <AnimatePresence>
+        {isFalling &&
+          FALL_PARTICLE_VECTORS.map((vec, i) => (
+            <motion.span
+              key={`${kind}-p-${i}`}
+              initial={{ opacity: 0.95, x: 0, y: 0, scale: 0.5, rotate: 0 }}
+              animate={{
+                opacity: [0.95, 1, 0],
+                x: vec.x,
+                y: vec.y,
+                scale: [0.6, 1.15, 0.7],
+                rotate: vec.r,
+              }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: 0.75, ease: 'easeOut', delay: i * 0.03 }}
+              style={{ backgroundColor: particleColors[i % particleColors.length] }}
+              className={[
+                'absolute left-1/2 top-1/2 pointer-events-none border border-sepia/45',
+                isRoundParticle ? 'w-2 h-2 rounded-full' : 'w-2.5 h-1.5 rounded-full',
+              ].join(' ')}
+            />
+          ))}
+      </AnimatePresence>
+    </div>
+  );
 };
 
 export const PerchRankingPanel: React.FC<PerchRankingPanelProps> = ({
@@ -338,16 +381,16 @@ export const PerchRankingPanel: React.FC<PerchRankingPanelProps> = ({
                 }}
                 animate={
                   isJustFallen
-                    ? { y: [0, -8, 22, 0], rotate: [0, -18, 165, 0] }
+                    ? { scale: [1, 1.03, 0.98, 1] }
                     : activity
                     ? activity.lastIsBrace
                       ? { scale: [1, 0.94, 1.03, 1] }
-                      : { x: [0, -4, 4, -3, 3, 0], rotate: [0, -4, 4, -2, 2, 0] }
-                    : { x: 0, y: 0, rotate: 0 }
+                      : { x: [0, -4, 4, -3, 3, 0], rotate: [0, -3.5, 3.5, -2, 2, 0] }
+                    : { x: 0, y: 0, rotate: 0, scale: 1 }
                 }
                 transition={
                   isJustFallen
-                    ? { duration: 0.62, ease: 'easeInOut' }
+                    ? { duration: 0.72, ease: 'easeInOut' }
                     : { duration: 0.28, ease: 'easeInOut' }
                 }
                 title={
@@ -399,14 +442,26 @@ export const PerchRankingPanel: React.FC<PerchRankingPanelProps> = ({
                   </span>
                 </div>
 
-                {/* Ave empoleirada diretamente sobre o ícone ilustrado do poleiro */}
+                {/* Ave empoleirada diretamente sobre a arte em aquarela do poleiro */}
                 <div
                   className={[
-                    'relative flex flex-col items-center w-full',
+                    'relative flex flex-col items-center w-full overflow-visible',
                     player.player_token === hostToken && !disguised ? 'pt-2' : 'pt-0.5',
                   ].join(' ')}
                 >
-                  <div className="-mb-2.5 relative z-10">
+                  <motion.div
+                    animate={
+                      isJustFallen
+                        ? getBirdFallAnimation(perch.kind)
+                        : { x: 0, y: 0, rotate: 0, scale: 1 }
+                    }
+                    transition={
+                      isJustFallen
+                        ? { duration: 0.9, ease: 'easeInOut' }
+                        : { duration: 0.25 }
+                    }
+                    className="-mb-2 relative z-10"
+                  >
                     <BirdAvatar
                       birdId={player.avatar_bird}
                       size="xs"
@@ -416,9 +471,13 @@ export const PerchRankingPanel: React.FC<PerchRankingPanelProps> = ({
                       flowerCleansed={meme?.flowerCleansed}
                       shameAccessory={meme?.shameAccessory}
                     />
-                  </div>
-                  <div className="w-full max-w-[112px]">
-                    <PerchBaseGraphic kind={perch.kind} cracked={isDanger || isJustFallen} />
+                  </motion.div>
+                  <div className="w-full max-w-[126px]">
+                    <PerchBaseGraphic
+                      kind={perch.kind}
+                      cracked={isDanger || isJustFallen}
+                      isFalling={isJustFallen}
+                    />
                   </div>
                 </div>
 
