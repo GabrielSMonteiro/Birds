@@ -164,12 +164,12 @@ describe('perchRanking.ts — Poleiros temáticos, regra 80%, defesa e cooldown'
     expect(screen.getByText('Poleiros')).toBeInTheDocument();
     expect(screen.getByText('Segurar!')).toBeInTheDocument();
 
-    // Ana clica no próprio cubo de gelo para se segurar
-    fireEvent.click(screen.getByTitle(/se segurar no cubo de gelo/i));
+    // Ana clica no próprio poleiro para se segurar
+    fireEvent.click(screen.getByTitle(/Clique rápido para se segurar/i));
     expect(onShake).toHaveBeenCalledWith('p1', 'ice');
 
-    // Ana sacode a vitória-régia do Beto
-    fireEvent.click(screen.getByTitle(/Sacudir vitória-régia de Beto/i));
+    // Ana sacode o poleiro do Beto
+    fireEvent.click(screen.getByTitle(/Sacudir poleiro de Beto/i));
     expect(onShake).toHaveBeenCalledWith('p2', 'lilypad');
 
     // Estado de tombo + modo strip recolhível

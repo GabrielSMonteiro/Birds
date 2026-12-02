@@ -8,20 +8,20 @@ import type { PerchKind } from './perchRanking';
 export const BIRD_CALL_LABELS: Record<BirdId, string> = {
   'bem-te-vi': 'Bem-te-vi!',
   galo: 'Cocoricó!',
-  pombo: 'Pruuu!',
-  coruja: 'Hu-huu!',
-  patinho: 'Quack!',
-  pinguim: 'Noot!',
+  pombo: 'Pruu-pruu!',
+  coruja: 'Uhu-uhuu!',
+  patinho: 'Quá-quá!',
+  pinguim: 'Guá-guá!',
   calopsita: 'Fiu-fiu!',
-  arara: 'Kráá!',
-  tucano: 'Croc-croc!',
-  flamingo: 'Honk!',
-  'beija-flor': 'Tzip-tzip!',
+  arara: 'Crá-crá!',
+  tucano: 'Tróc-tróc!',
+  flamingo: 'Gón-gón!',
+  'beija-flor': 'Zumm-piu!',
   pardal: 'Piu-piu!',
   papagaio: 'Loro!',
-  'pica-pau': 'Toc-toc-toc!',
-  pavao: 'Piii-ó!',
-  corvo: 'Crá-crá!',
+  'pica-pau': 'Tóc-tóc!',
+  pavao: 'Pi-óóó!',
+  corvo: 'Cráá-cráá!',
 };
 
 const MUTED_STORAGE_KEY = 'segue_o_bando_muted';
@@ -425,7 +425,37 @@ function createNoiseBuffer(ctx: AudioContext, durationSec: number): AudioBuffer 
 }
 
 /**
- * 8. Canto exclusivo procedural de cada um dos 12 pássaros (Web Audio API pura)
+ * Helper orgânico: adiciona leve sopro de ar filtrado no ataque do canto
+ * para soar como trato vocal de ave real e menos como oscilador eletrônico puro.
+ */
+function playOrganicBreath(
+  ctx: AudioContext,
+  startTime: number,
+  durationSec: number,
+  centerFreq: number,
+  peakGain: number,
+  q = 2.6
+): void {
+  const noise = ctx.createBufferSource();
+  noise.buffer = createNoiseBuffer(ctx, durationSec);
+  const filter = ctx.createBiquadFilter();
+  filter.type = 'bandpass';
+  filter.frequency.setValueAtTime(centerFreq, startTime);
+  filter.Q.value = q;
+  const gain = ctx.createGain();
+  gain.gain.setValueAtTime(0.001, startTime);
+  gain.gain.linearRampToValueAtTime(peakGain, startTime + Math.min(0.025, durationSec * 0.25));
+  gain.gain.exponentialRampToValueAtTime(0.001, startTime + durationSec);
+  noise.connect(filter);
+  filter.connect(gain);
+  gain.connect(ctx.destination);
+  noise.start(startTime);
+  noise.stop(startTime + durationSec + 0.015);
+}
+
+/**
+ * 8. Canto exclusivo procedural natural de cada um dos 16 pássaros (Web Audio API pura)
+ * com variação orgânica de afinação (±3%), sopro de ar e formantes vocais realistas.
  */
 export function playBirdCall(birdId: BirdId): void {
   const ctx = canPlay();
@@ -433,390 +463,479 @@ export function playBirdCall(birdId: BirdId): void {
 
   try {
     const now = ctx.currentTime;
+    // Leve variação natural de afinação para nunca soar robótico em cliques seguidos
+    const pv = 0.97 + Math.random() * 0.06;
 
     switch (birdId) {
       case 'bem-te-vi': {
-        // Assobio melódico em 3 notas ("bem-te-víí!") com glissando final agudo
+        // Assobio limpo brasileiro em 3 notas ("Bem-te-víí!") com harmônico aéreo suave
         const notes = [
-          { start: 0.0, dur: 0.095, f0: 1520, f1: 1640, peak: 0.12 },
-          { start: 0.12, dur: 0.09, f0: 1360, f1: 1440, peak: 0.11 },
-          { start: 0.24, dur: 0.26, f0: 1750, f1: 2680, peak: 0.13 },
+          { start: 0.0, dur: 0.09, f0: 1480 * pv, f1: 1620 * pv, peak: 0.11 },
+          { start: 0.115, dur: 0.085, f0: 1320 * pv, f1: 1420 * pv, peak: 0.1 },
+          { start: 0.23, dur: 0.28, f0: 1720 * pv, f1: 2560 * pv, peak: 0.125 },
         ];
         notes.forEach((n, idx) => {
-          const osc = ctx.createOscillator();
-          const gain = ctx.createGain();
-          osc.type = 'sine';
           const t0 = now + n.start;
+          const osc = ctx.createOscillator();
+          const harm = ctx.createOscillator();
+          const gain = ctx.createGain();
+          const hGain = ctx.createGain();
+
+          osc.type = 'sine';
+          harm.type = 'triangle';
           osc.frequency.setValueAtTime(n.f0, t0);
-          osc.frequency.exponentialRampToValueAtTime(n.f1, t0 + n.dur * (idx === 2 ? 0.65 : 1));
+          harm.frequency.setValueAtTime(n.f0 * 2, t0);
+
+          const peakTime = t0 + n.dur * (idx === 2 ? 0.58 : 1);
+          osc.frequency.exponentialRampToValueAtTime(n.f1, peakTime);
+          harm.frequency.exponentialRampToValueAtTime(n.f1 * 2, peakTime);
           if (idx === 2) {
-            osc.frequency.exponentialRampToValueAtTime(2420, t0 + n.dur);
+            osc.frequency.exponentialRampToValueAtTime(2260 * pv, t0 + n.dur);
+            harm.frequency.exponentialRampToValueAtTime(4520 * pv, t0 + n.dur);
           }
+
           gain.gain.setValueAtTime(0.001, t0);
-          gain.gain.linearRampToValueAtTime(n.peak, t0 + 0.015);
+          gain.gain.linearRampToValueAtTime(n.peak, t0 + 0.016);
           gain.gain.exponentialRampToValueAtTime(0.001, t0 + n.dur);
+
+          hGain.gain.setValueAtTime(0.001, t0);
+          hGain.gain.linearRampToValueAtTime(n.peak * 0.14, t0 + 0.016);
+          hGain.gain.exponentialRampToValueAtTime(0.001, t0 + n.dur);
+
           osc.connect(gain);
+          harm.connect(hGain);
           gain.connect(ctx.destination);
+          hGain.connect(ctx.destination);
+
           osc.start(t0);
+          harm.start(t0);
           osc.stop(t0 + n.dur + 0.02);
+          harm.stop(t0 + n.dur + 0.02);
+
+          playOrganicBreath(ctx, t0, Math.min(0.07, n.dur), n.f1 * 1.15, 0.022, 4.0);
         });
         break;
       }
 
       case 'galo': {
-        // "Co-co-ri-cóóó!" em 4 notas subindo e sustentando o agudo com vibrato
+        // "Co-co-ri-cóóó!" orgânico com textura de garganta e queda natural no fim
         const steps = [
-          { start: 0.0, dur: 0.075, f0: 510, f1: 540, vibrato: false },
-          { start: 0.095, dur: 0.075, f0: 660, f1: 700, vibrato: false },
-          { start: 0.19, dur: 0.085, f0: 840, f1: 900, vibrato: false },
-          { start: 0.29, dur: 0.42, f0: 1120, f1: 940, vibrato: true },
+          { start: 0.0, dur: 0.08, f0: 470 * pv, f1: 525 * pv, vibrato: false },
+          { start: 0.1, dur: 0.08, f0: 620 * pv, f1: 680 * pv, vibrato: false },
+          { start: 0.2, dur: 0.09, f0: 790 * pv, f1: 880 * pv, vibrato: false },
+          { start: 0.31, dur: 0.48, f0: 1060 * pv, f1: 820 * pv, vibrato: true },
         ];
         steps.forEach((s) => {
           const t0 = now + s.start;
           const osc = ctx.createOscillator();
           const filter = ctx.createBiquadFilter();
+          const warmth = ctx.createBiquadFilter();
           const gain = ctx.createGain();
 
           osc.type = 'sawtooth';
           osc.frequency.setValueAtTime(s.f0, t0);
-          osc.frequency.exponentialRampToValueAtTime(s.f1, t0 + s.dur);
-
           if (s.vibrato) {
+            osc.frequency.exponentialRampToValueAtTime(s.f0 * 1.05, t0 + 0.14);
+            osc.frequency.exponentialRampToValueAtTime(s.f1, t0 + s.dur);
             const lfo = ctx.createOscillator();
             const lfoGain = ctx.createGain();
-            lfo.frequency.value = 24;
-            lfoGain.gain.value = 34;
+            lfo.frequency.value = 19;
+            lfoGain.gain.value = 26;
             lfo.connect(lfoGain);
             lfoGain.connect(osc.frequency);
             lfo.start(t0);
             lfo.stop(t0 + s.dur + 0.02);
+          } else {
+            osc.frequency.exponentialRampToValueAtTime(s.f1, t0 + s.dur);
           }
 
           filter.type = 'bandpass';
-          filter.frequency.value = 1450;
-          filter.Q.value = 2.4;
+          filter.frequency.value = 1350 * pv;
+          filter.Q.value = 2.6;
+
+          warmth.type = 'lowpass';
+          warmth.frequency.value = 2600;
 
           gain.gain.setValueAtTime(0.001, t0);
-          gain.gain.linearRampToValueAtTime(0.14, t0 + 0.015);
+          gain.gain.linearRampToValueAtTime(0.135, t0 + 0.018);
           gain.gain.exponentialRampToValueAtTime(0.001, t0 + s.dur);
 
           osc.connect(filter);
-          filter.connect(gain);
+          filter.connect(warmth);
+          warmth.connect(gain);
           gain.connect(ctx.destination);
           osc.start(t0);
           osc.stop(t0 + s.dur + 0.02);
+
+          playOrganicBreath(ctx, t0, s.dur * 0.85, 1650 * pv, 0.028, 2.2);
         });
         break;
       }
 
       case 'pombo': {
-        // Arrulho grave vibrado ("pru-pru-pruuu") com modulação de amplitude
+        // Arrulho macio de garganta ("Pruu-pruu-pruuu") com vibrato natural de peito
         const coos = [
-          { start: 0.0, dur: 0.13, f0: 430, f1: 385 },
-          { start: 0.16, dur: 0.13, f0: 455, f1: 395 },
-          { start: 0.32, dur: 0.3, f0: 465, f1: 350 },
+          { start: 0.0, dur: 0.14, f0: 410 * pv, f1: 368 * pv },
+          { start: 0.17, dur: 0.15, f0: 440 * pv, f1: 382 * pv },
+          { start: 0.35, dur: 0.34, f0: 452 * pv, f1: 325 * pv },
         ];
         coos.forEach((c) => {
           const t0 = now + c.start;
           const osc = ctx.createOscillator();
+          const sub = ctx.createOscillator();
           const amGain = ctx.createGain();
           const outGain = ctx.createGain();
           const lfo = ctx.createOscillator();
           const lfoDepth = ctx.createGain();
 
           osc.type = 'sine';
+          sub.type = 'triangle';
           osc.frequency.setValueAtTime(c.f0, t0);
           osc.frequency.exponentialRampToValueAtTime(c.f1, t0 + c.dur);
+          sub.frequency.setValueAtTime(c.f0 * 0.5, t0);
+          sub.frequency.exponentialRampToValueAtTime(c.f1 * 0.5, t0 + c.dur);
 
-          amGain.gain.value = 0.7;
+          amGain.gain.value = 0.72;
           lfo.type = 'sine';
-          lfo.frequency.value = 28;
-          lfoDepth.gain.value = 0.3;
+          lfo.frequency.value = 24;
+          lfoDepth.gain.value = 0.28;
           lfo.connect(lfoDepth);
           lfoDepth.connect(amGain.gain);
 
           outGain.gain.setValueAtTime(0.001, t0);
-          outGain.gain.linearRampToValueAtTime(0.15, t0 + 0.02);
+          outGain.gain.linearRampToValueAtTime(0.14, t0 + 0.025);
           outGain.gain.exponentialRampToValueAtTime(0.001, t0 + c.dur);
 
+          const subGain = ctx.createGain();
+          subGain.gain.value = 0.22;
+
           osc.connect(amGain);
+          sub.connect(subGain);
+          subGain.connect(amGain);
           amGain.connect(outGain);
           outGain.connect(ctx.destination);
+
           osc.start(t0);
+          sub.start(t0);
           lfo.start(t0);
           osc.stop(t0 + c.dur + 0.02);
+          sub.stop(t0 + c.dur + 0.02);
           lfo.stop(t0 + c.dur + 0.02);
+
+          playOrganicBreath(ctx, t0, c.dur * 0.75, 580, 0.02, 2.0);
         });
         break;
       }
 
       case 'coruja': {
-        // Piado oco tipo flauta grave em 2 tempos ("hu... huuuu")
+        // Piado aveludado noturno ("U-huu... u-huuuu") com sopro suave tipo flauta de madeira
         const hoots = [
-          { start: 0.0, dur: 0.16, f0: 365, f1: 335 },
-          { start: 0.25, dur: 0.4, f0: 355, f1: 295 },
+          { start: 0.0, dur: 0.17, f0: 360 * pv, f1: 328 * pv },
+          { start: 0.26, dur: 0.44, f0: 350 * pv, f1: 282 * pv },
         ];
         hoots.forEach((h) => {
           const t0 = now + h.start;
           const osc = ctx.createOscillator();
+          const filter = ctx.createBiquadFilter();
           const gain = ctx.createGain();
           osc.type = 'sine';
           osc.frequency.setValueAtTime(h.f0, t0);
           osc.frequency.exponentialRampToValueAtTime(h.f1, t0 + h.dur);
 
+          filter.type = 'lowpass';
+          filter.frequency.value = 900;
+
           gain.gain.setValueAtTime(0.001, t0);
-          gain.gain.linearRampToValueAtTime(0.15, t0 + 0.035);
+          gain.gain.linearRampToValueAtTime(0.15, t0 + 0.045);
           gain.gain.exponentialRampToValueAtTime(0.001, t0 + h.dur);
 
-          osc.connect(gain);
+          osc.connect(filter);
+          filter.connect(gain);
           gain.connect(ctx.destination);
           osc.start(t0);
           osc.stop(t0 + h.dur + 0.02);
+
+          playOrganicBreath(ctx, t0, h.dur * 0.85, 520, 0.026, 2.5);
         });
         break;
       }
 
       case 'patinho': {
-        // Dois "quack-quack" nasais com sawtooth + filtro bandpass varrendo frequência
-        [0.0, 0.19].forEach((offset, idx) => {
+        // "Quá-quá!" natural com ressonância nasal de bico e tremolo orgânico de garganta
+        [0.0, 0.2].forEach((offset, idx) => {
           const t0 = now + offset;
-          const dur = idx === 0 ? 0.14 : 0.17;
+          const dur = idx === 0 ? 0.15 : 0.19;
           const osc = ctx.createOscillator();
-          const filter = ctx.createBiquadFilter();
+          const filter1 = ctx.createBiquadFilter();
+          const filter2 = ctx.createBiquadFilter();
+          const am = ctx.createGain();
+          const lfo = ctx.createOscillator();
+          const lfoGain = ctx.createGain();
           const gain = ctx.createGain();
 
           osc.type = 'sawtooth';
-          osc.frequency.setValueAtTime(245, t0);
-          osc.frequency.exponentialRampToValueAtTime(175, t0 + dur);
+          osc.frequency.setValueAtTime((idx === 0 ? 255 : 240) * pv, t0);
+          osc.frequency.exponentialRampToValueAtTime(168 * pv, t0 + dur);
 
-          filter.type = 'bandpass';
-          filter.frequency.setValueAtTime(1450, t0);
-          filter.frequency.exponentialRampToValueAtTime(620, t0 + dur);
-          filter.Q.value = 4.2;
+          filter1.type = 'bandpass';
+          filter1.frequency.setValueAtTime(1320 * pv, t0);
+          filter1.frequency.exponentialRampToValueAtTime(640 * pv, t0 + dur);
+          filter1.Q.value = 3.8;
+
+          filter2.type = 'lowpass';
+          filter2.frequency.value = 2100;
+
+          am.gain.value = 0.82;
+          lfo.frequency.value = 36;
+          lfoGain.gain.value = 0.18;
+          lfo.connect(lfoGain);
+          lfoGain.connect(am.gain);
 
           gain.gain.setValueAtTime(0.001, t0);
-          gain.gain.linearRampToValueAtTime(0.18, t0 + 0.015);
+          gain.gain.linearRampToValueAtTime(0.17, t0 + 0.018);
           gain.gain.exponentialRampToValueAtTime(0.001, t0 + dur);
 
-          osc.connect(filter);
-          filter.connect(gain);
+          osc.connect(filter1);
+          filter1.connect(filter2);
+          filter2.connect(am);
+          am.connect(gain);
           gain.connect(ctx.destination);
+
           osc.start(t0);
+          lfo.start(t0);
           osc.stop(t0 + dur + 0.02);
+          lfo.stop(t0 + dur + 0.02);
+
+          playOrganicBreath(ctx, t0, dur * 0.7, 1100, 0.03, 2.4);
         });
         break;
       }
 
       case 'pinguim': {
-        // Buzina fofa/esganiçada ("noot-noot!")
+        // Chamado nasal natural de pinguim ("Guá-guá!") quente e expressivo (sem onda quadrada robótica)
         [
-          { start: 0.0, dur: 0.13, f0: 490, f1: 580, f2: 470 },
-          { start: 0.17, dur: 0.18, f0: 540, f1: 660, f2: 510 },
+          { start: 0.0, dur: 0.15, f0: 360 * pv, f1: 430 * pv, f2: 330 * pv },
+          { start: 0.2, dur: 0.22, f0: 390 * pv, f1: 495 * pv, f2: 345 * pv },
         ].forEach((n) => {
           const t0 = now + n.start;
-          const osc = ctx.createOscillator();
+          const oscA = ctx.createOscillator();
+          const oscB = ctx.createOscillator();
           const filter = ctx.createBiquadFilter();
+          const warmth = ctx.createBiquadFilter();
           const gain = ctx.createGain();
 
-          osc.type = 'square';
-          osc.frequency.setValueAtTime(n.f0, t0);
-          osc.frequency.exponentialRampToValueAtTime(n.f1, t0 + n.dur * 0.45);
-          osc.frequency.exponentialRampToValueAtTime(n.f2, t0 + n.dur);
+          oscA.type = 'sawtooth';
+          oscB.type = 'triangle';
+          oscA.frequency.setValueAtTime(n.f0, t0);
+          oscA.frequency.exponentialRampToValueAtTime(n.f1, t0 + n.dur * 0.42);
+          oscA.frequency.exponentialRampToValueAtTime(n.f2, t0 + n.dur);
+
+          oscB.frequency.setValueAtTime(n.f0 * 0.99, t0);
+          oscB.frequency.exponentialRampToValueAtTime(n.f1 * 0.99, t0 + n.dur * 0.42);
+          oscB.frequency.exponentialRampToValueAtTime(n.f2 * 0.99, t0 + n.dur);
 
           filter.type = 'bandpass';
-          filter.frequency.value = 1180;
-          filter.Q.value = 3.2;
+          filter.frequency.setValueAtTime(920 * pv, t0);
+          filter.frequency.exponentialRampToValueAtTime(1180 * pv, t0 + n.dur * 0.45);
+          filter.frequency.exponentialRampToValueAtTime(760 * pv, t0 + n.dur);
+          filter.Q.value = 3.1;
+
+          warmth.type = 'lowpass';
+          warmth.frequency.value = 1850;
 
           gain.gain.setValueAtTime(0.001, t0);
-          gain.gain.linearRampToValueAtTime(0.13, t0 + 0.012);
+          gain.gain.linearRampToValueAtTime(0.15, t0 + 0.02);
           gain.gain.exponentialRampToValueAtTime(0.001, t0 + n.dur);
 
-          osc.connect(filter);
-          filter.connect(gain);
+          oscA.connect(filter);
+          oscB.connect(filter);
+          filter.connect(warmth);
+          warmth.connect(gain);
           gain.connect(ctx.destination);
-          osc.start(t0);
-          osc.stop(t0 + n.dur + 0.02);
+
+          oscA.start(t0);
+          oscB.start(t0);
+          oscA.stop(t0 + n.dur + 0.02);
+          oscB.stop(t0 + n.dur + 0.02);
+
+          playOrganicBreath(ctx, t0, n.dur * 0.8, 980, 0.032, 2.3);
         });
         break;
       }
 
       case 'calopsita': {
-        // Assobio alegre em trinado rápido ("fiu-fiuu!")
+        // Assobio doce e alegre ("Fiu-fiuu!") com sopro delicado e trinado leve
         const osc1 = ctx.createOscillator();
         const g1 = ctx.createGain();
         osc1.type = 'sine';
-        osc1.frequency.setValueAtTime(1650, now);
-        osc1.frequency.exponentialRampToValueAtTime(2480, now + 0.13);
+        osc1.frequency.setValueAtTime(1620 * pv, now);
+        osc1.frequency.exponentialRampToValueAtTime(2440 * pv, now + 0.13);
         g1.gain.setValueAtTime(0.001, now);
-        g1.gain.linearRampToValueAtTime(0.12, now + 0.015);
-        g1.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
+        g1.gain.linearRampToValueAtTime(0.115, now + 0.018);
+        g1.gain.exponentialRampToValueAtTime(0.001, now + 0.145);
         osc1.connect(g1);
         g1.connect(ctx.destination);
         osc1.start(now);
-        osc1.stop(now + 0.15);
+        osc1.stop(now + 0.16);
+        playOrganicBreath(ctx, now, 0.11, 2100 * pv, 0.022, 4.5);
 
-        const t2 = now + 0.18;
+        const t2 = now + 0.185;
         const osc2 = ctx.createOscillator();
         const lfo = ctx.createOscillator();
         const lfoGain = ctx.createGain();
         const g2 = ctx.createGain();
         osc2.type = 'sine';
-        osc2.frequency.setValueAtTime(1550, t2);
-        osc2.frequency.exponentialRampToValueAtTime(2720, t2 + 0.12);
-        osc2.frequency.exponentialRampToValueAtTime(2150, t2 + 0.28);
+        osc2.frequency.setValueAtTime(1520 * pv, t2);
+        osc2.frequency.exponentialRampToValueAtTime(2660 * pv, t2 + 0.12);
+        osc2.frequency.exponentialRampToValueAtTime(2120 * pv, t2 + 0.29);
 
-        lfo.frequency.value = 30;
-        lfoGain.gain.value = 85;
+        lfo.frequency.value = 26;
+        lfoGain.gain.value = 62;
         lfo.connect(lfoGain);
         lfoGain.connect(osc2.frequency);
 
         g2.gain.setValueAtTime(0.001, t2);
-        g2.gain.linearRampToValueAtTime(0.12, t2 + 0.015);
-        g2.gain.exponentialRampToValueAtTime(0.001, t2 + 0.29);
+        g2.gain.linearRampToValueAtTime(0.12, t2 + 0.018);
+        g2.gain.exponentialRampToValueAtTime(0.001, t2 + 0.3);
 
         osc2.connect(g2);
         g2.connect(ctx.destination);
         osc2.start(t2);
         lfo.start(t2);
-        osc2.stop(t2 + 0.31);
-        lfo.stop(t2 + 0.31);
+        osc2.stop(t2 + 0.32);
+        lfo.stop(t2 + 0.32);
+        playOrganicBreath(ctx, t2, 0.2, 2350 * pv, 0.022, 4.5);
         break;
       }
 
       case 'arara': {
-        // Grasnado tropical áspero ("kráá-kráá!") com leve ruído filtrado
-        [0.0, 0.22].forEach((offset) => {
+        // Grasnado tropical natural ("Crá-crá!") com duplo formante e textura de garganta
+        [0.0, 0.23].forEach((offset, idx) => {
           const t0 = now + offset;
-          const dur = 0.18;
+          const dur = idx === 0 ? 0.18 : 0.21;
           const oscA = ctx.createOscillator();
           const oscB = ctx.createOscillator();
           const filter = ctx.createBiquadFilter();
+          const lp = ctx.createBiquadFilter();
           const gain = ctx.createGain();
 
           oscA.type = 'sawtooth';
           oscB.type = 'sawtooth';
-          oscA.frequency.setValueAtTime(610, t0);
-          oscA.frequency.exponentialRampToValueAtTime(460, t0 + dur);
-          oscB.frequency.setValueAtTime(675, t0);
-          oscB.frequency.exponentialRampToValueAtTime(510, t0 + dur);
+          oscA.frequency.setValueAtTime(580 * pv, t0);
+          oscA.frequency.exponentialRampToValueAtTime(435 * pv, t0 + dur);
+          oscB.frequency.setValueAtTime(638 * pv, t0);
+          oscB.frequency.exponentialRampToValueAtTime(478 * pv, t0 + dur);
 
           filter.type = 'bandpass';
-          filter.frequency.setValueAtTime(1750, t0);
-          filter.Q.value = 2.0;
+          filter.frequency.setValueAtTime(1650 * pv, t0);
+          filter.frequency.exponentialRampToValueAtTime(1280 * pv, t0 + dur);
+          filter.Q.value = 2.2;
+
+          lp.type = 'lowpass';
+          lp.frequency.value = 2800;
 
           gain.gain.setValueAtTime(0.001, t0);
-          gain.gain.linearRampToValueAtTime(0.1, t0 + 0.015);
+          gain.gain.linearRampToValueAtTime(0.105, t0 + 0.018);
           gain.gain.exponentialRampToValueAtTime(0.001, t0 + dur);
 
           oscA.connect(filter);
           oscB.connect(filter);
-          filter.connect(gain);
+          filter.connect(lp);
+          lp.connect(gain);
           gain.connect(ctx.destination);
           oscA.start(t0);
           oscB.start(t0);
           oscA.stop(t0 + dur + 0.02);
           oscB.stop(t0 + dur + 0.02);
 
-          // Textura áspera de ruído filtrado
-          const noise = ctx.createBufferSource();
-          noise.buffer = createNoiseBuffer(ctx, dur);
-          const nFilter = ctx.createBiquadFilter();
-          nFilter.type = 'bandpass';
-          nFilter.frequency.value = 1900;
-          nFilter.Q.value = 2.6;
-          const nGain = ctx.createGain();
-          nGain.gain.setValueAtTime(0.055, t0);
-          nGain.gain.exponentialRampToValueAtTime(0.001, t0 + dur);
-          noise.connect(nFilter);
-          nFilter.connect(nGain);
-          nGain.connect(ctx.destination);
-          noise.start(t0);
-          noise.stop(t0 + dur + 0.01);
+          playOrganicBreath(ctx, t0, dur, 1780 * pv, 0.055, 2.4);
         });
         break;
       }
 
       case 'tucano': {
-        // Estalo amadeirado ritmado ("croc-croc-croc")
-        [0.0, 0.11, 0.22].forEach((offset, idx) => {
+        // Estalo de bico amadeirado + coaxo curto de floresta ("Tróc-tróc-tróc!")
+        [0.0, 0.115, 0.23].forEach((offset, idx) => {
           const t0 = now + offset;
-          const freq = idx === 1 ? 920 : 780;
+          const freq = (idx === 1 ? 860 : 730) * pv;
           const osc = ctx.createOscillator();
+          const filter = ctx.createBiquadFilter();
           const gain = ctx.createGain();
           osc.type = 'triangle';
           osc.frequency.setValueAtTime(freq, t0);
-          osc.frequency.exponentialRampToValueAtTime(260, t0 + 0.055);
-
-          gain.gain.setValueAtTime(0.16, t0);
-          gain.gain.exponentialRampToValueAtTime(0.001, t0 + 0.06);
-
-          osc.connect(gain);
-          gain.connect(ctx.destination);
-          osc.start(t0);
-          osc.stop(t0 + 0.07);
-
-          const noise = ctx.createBufferSource();
-          noise.buffer = createNoiseBuffer(ctx, 0.04);
-          const filter = ctx.createBiquadFilter();
-          filter.type = 'bandpass';
-          filter.frequency.value = freq * 1.4;
-          filter.Q.value = 5.0;
-          const nGain = ctx.createGain();
-          nGain.gain.setValueAtTime(0.09, t0);
-          nGain.gain.exponentialRampToValueAtTime(0.001, t0 + 0.04);
-          noise.connect(filter);
-          filter.connect(nGain);
-          nGain.connect(ctx.destination);
-          noise.start(t0);
-          noise.stop(t0 + 0.045);
-        });
-        break;
-      }
-
-      case 'flamingo': {
-        // Grasnado nasal duplo estilo ganso suave ("honk-honk!")
-        [0.0, 0.2].forEach((offset, idx) => {
-          const t0 = now + offset;
-          const dur = idx === 0 ? 0.15 : 0.18;
-          const osc = ctx.createOscillator();
-          const filter = ctx.createBiquadFilter();
-          const gain = ctx.createGain();
-
-          osc.type = 'sawtooth';
-          osc.frequency.setValueAtTime(idx === 0 ? 330 : 355, t0);
-          osc.frequency.exponentialRampToValueAtTime(280, t0 + dur);
+          osc.frequency.exponentialRampToValueAtTime(220 * pv, t0 + 0.06);
 
           filter.type = 'bandpass';
-          filter.frequency.setValueAtTime(880, t0);
-          filter.Q.value = 4.6;
+          filter.frequency.value = freq * 1.1;
+          filter.Q.value = 2.0;
 
-          gain.gain.setValueAtTime(0.001, t0);
-          gain.gain.linearRampToValueAtTime(0.16, t0 + 0.02);
-          gain.gain.exponentialRampToValueAtTime(0.001, t0 + dur);
+          gain.gain.setValueAtTime(0.17, t0);
+          gain.gain.exponentialRampToValueAtTime(0.001, t0 + 0.068);
 
           osc.connect(filter);
           filter.connect(gain);
           gain.connect(ctx.destination);
           osc.start(t0);
+          osc.stop(t0 + 0.075);
+
+          playOrganicBreath(ctx, t0, 0.045, freq * 1.35, 0.085, 4.4);
+        });
+        break;
+      }
+
+      case 'flamingo': {
+        // Grasnado nasal suave e ressonante de ave aquática ("Gón-gón!")
+        [0.0, 0.21].forEach((offset, idx) => {
+          const t0 = now + offset;
+          const dur = idx === 0 ? 0.16 : 0.2;
+          const osc = ctx.createOscillator();
+          const filter = ctx.createBiquadFilter();
+          const lp = ctx.createBiquadFilter();
+          const gain = ctx.createGain();
+
+          osc.type = 'sawtooth';
+          osc.frequency.setValueAtTime((idx === 0 ? 315 : 340) * pv, t0);
+          osc.frequency.exponentialRampToValueAtTime(260 * pv, t0 + dur);
+
+          filter.type = 'bandpass';
+          filter.frequency.setValueAtTime(840 * pv, t0);
+          filter.frequency.exponentialRampToValueAtTime(710 * pv, t0 + dur);
+          filter.Q.value = 4.2;
+
+          lp.type = 'lowpass';
+          lp.frequency.value = 1800;
+
+          gain.gain.setValueAtTime(0.001, t0);
+          gain.gain.linearRampToValueAtTime(0.155, t0 + 0.022);
+          gain.gain.exponentialRampToValueAtTime(0.001, t0 + dur);
+
+          osc.connect(filter);
+          filter.connect(lp);
+          lp.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(t0);
           osc.stop(t0 + dur + 0.02);
+
+          playOrganicBreath(ctx, t0, dur * 0.75, 920, 0.028, 2.5);
         });
         break;
       }
 
       case 'beija-flor': {
-        // "Tzip-tzip-tzip" super agudo e rapidinho + leve zumbido de asa
-        [0.0, 0.08, 0.16].forEach((offset) => {
+        // Zumbido orgânico de asas rápidas + pios miudinhos cristalinos ("Zumm-piu!")
+        [0.02, 0.1, 0.18].forEach((offset, idx) => {
           const t0 = now + offset;
           const osc = ctx.createOscillator();
           const gain = ctx.createGain();
           osc.type = 'sine';
-          osc.frequency.setValueAtTime(3100, t0);
-          osc.frequency.exponentialRampToValueAtTime(4250, t0 + 0.025);
-          osc.frequency.exponentialRampToValueAtTime(2850, t0 + 0.055);
+          const base = (idx === 1 ? 3350 : 3050) * pv;
+          osc.frequency.setValueAtTime(base, t0);
+          osc.frequency.exponentialRampToValueAtTime(base * 1.32, t0 + 0.022);
+          osc.frequency.exponentialRampToValueAtTime(base * 0.92, t0 + 0.052);
 
           gain.gain.setValueAtTime(0.001, t0);
-          gain.gain.linearRampToValueAtTime(0.09, t0 + 0.008);
-          gain.gain.exponentialRampToValueAtTime(0.001, t0 + 0.06);
+          gain.gain.linearRampToValueAtTime(0.082, t0 + 0.008);
+          gain.gain.exponentialRampToValueAtTime(0.001, t0 + 0.058);
 
           osc.connect(gain);
           gain.connect(ctx.destination);
@@ -824,43 +943,49 @@ export function playBirdCall(birdId: BirdId): void {
           osc.stop(t0 + 0.065);
         });
 
-        // Zumbido delicado de asas
+        // Bater rápido de asas (zumbido aveludado filtrado)
         const hum = ctx.createOscillator();
+        const humFilter = ctx.createBiquadFilter();
         const humAm = ctx.createGain();
         const humOut = ctx.createGain();
         const lfo = ctx.createOscillator();
         const lfoDepth = ctx.createGain();
         hum.type = 'triangle';
-        hum.frequency.value = 148;
-        humAm.gain.value = 0.6;
-        lfo.frequency.value = 38;
-        lfoDepth.gain.value = 0.4;
+        hum.frequency.value = 132 * pv;
+        humFilter.type = 'lowpass';
+        humFilter.frequency.value = 340;
+        humAm.gain.value = 0.62;
+        lfo.frequency.value = 42;
+        lfoDepth.gain.value = 0.38;
         lfo.connect(lfoDepth);
         lfoDepth.connect(humAm.gain);
 
         humOut.gain.setValueAtTime(0.001, now);
-        humOut.gain.linearRampToValueAtTime(0.045, now + 0.04);
-        humOut.gain.exponentialRampToValueAtTime(0.001, now + 0.28);
+        humOut.gain.linearRampToValueAtTime(0.055, now + 0.04);
+        humOut.gain.exponentialRampToValueAtTime(0.001, now + 0.3);
 
-        hum.connect(humAm);
+        hum.connect(humFilter);
+        humFilter.connect(humAm);
         humAm.connect(humOut);
         humOut.connect(ctx.destination);
         hum.start(now);
         lfo.start(now);
-        hum.stop(now + 0.3);
-        lfo.stop(now + 0.3);
+        hum.stop(now + 0.32);
+        lfo.stop(now + 0.32);
+        playOrganicBreath(ctx, now, 0.24, 520, 0.024, 1.8);
         break;
       }
 
       case 'papagaio': {
-        // Som alegre em 2 sílabas moduladas ("Lo-ro!")
+        // Voz alegre em 2 sílabas moduladas ("Lo-ro!") com formantes quentes
         [
-          { start: 0.0, dur: 0.14, f0: 680, f1: 1020, f2: 860 },
-          { start: 0.17, dur: 0.2, f0: 760, f1: 1240, f2: 920 },
+          { start: 0.0, dur: 0.145, f0: 640 * pv, f1: 960 * pv, f2: 810 * pv },
+          { start: 0.175, dur: 0.21, f0: 720 * pv, f1: 1180 * pv, f2: 870 * pv },
         ].forEach((s) => {
           const t0 = now + s.start;
           const osc = ctx.createOscillator();
           const filter = ctx.createBiquadFilter();
+          const lp = ctx.createBiquadFilter();
           const gain = ctx.createGain();
 
           osc.type = 'sawtooth';
@@ -869,171 +994,165 @@ export function playBirdCall(birdId: BirdId): void {
           osc.frequency.exponentialRampToValueAtTime(s.f2, t0 + s.dur);
 
           filter.type = 'bandpass';
-          filter.frequency.setValueAtTime(1400, t0);
-          filter.frequency.exponentialRampToValueAtTime(1950, t0 + s.dur * 0.5);
-          filter.Q.value = 3.2;
+          filter.frequency.setValueAtTime(1320 * pv, t0);
+          filter.frequency.exponentialRampToValueAtTime(1840 * pv, t0 + s.dur * 0.5);
+          filter.Q.value = 3.0;
+
+          lp.type = 'lowpass';
+          lp.frequency.value = 2600;
 
           gain.gain.setValueAtTime(0.001, t0);
-          gain.gain.linearRampToValueAtTime(0.14, t0 + 0.015);
+          gain.gain.linearRampToValueAtTime(0.135, t0 + 0.018);
           gain.gain.exponentialRampToValueAtTime(0.001, t0 + s.dur);
 
           osc.connect(filter);
-          filter.connect(gain);
+          filter.connect(lp);
+          lp.connect(gain);
           gain.connect(ctx.destination);
           osc.start(t0);
           osc.stop(t0 + s.dur + 0.02);
+
+          playOrganicBreath(ctx, t0, s.dur * 0.65, 1600, 0.028, 2.5);
         });
         break;
       }
 
       case 'pica-pau': {
-        // Sequência rápida de batidas amadeiradas na árvore ("Toc-toc-toc!")
-        [0.0, 0.068, 0.136, 0.204, 0.272].forEach((offset, idx) => {
+        // Tamborilar rápido em tronco oco de árvore ("Tóc-tóc-tóc-tóc!")
+        [0.0, 0.062, 0.124, 0.186, 0.248, 0.31].forEach((offset, idx) => {
           const t0 = now + offset;
-          const baseFreq = idx % 2 === 0 ? 1120 : 980;
+          const baseFreq = (idx % 2 === 0 ? 1060 : 940) * pv;
           const osc = ctx.createOscillator();
           const gain = ctx.createGain();
           osc.type = 'triangle';
           osc.frequency.setValueAtTime(baseFreq, t0);
-          osc.frequency.exponentialRampToValueAtTime(340, t0 + 0.036);
+          osc.frequency.exponentialRampToValueAtTime(310 * pv, t0 + 0.036);
 
-          gain.gain.setValueAtTime(0.16, t0);
-          gain.gain.exponentialRampToValueAtTime(0.001, t0 + 0.042);
+          gain.gain.setValueAtTime(0.155, t0);
+          gain.gain.exponentialRampToValueAtTime(0.001, t0 + 0.044);
 
           osc.connect(gain);
           gain.connect(ctx.destination);
           osc.start(t0);
-          osc.stop(t0 + 0.048);
+          osc.stop(t0 + 0.05);
 
-          const noise = ctx.createBufferSource();
-          noise.buffer = createNoiseBuffer(ctx, 0.025);
-          const filter = ctx.createBiquadFilter();
-          filter.type = 'bandpass';
-          filter.frequency.value = baseFreq * 1.5;
-          filter.Q.value = 4.5;
-          const nGain = ctx.createGain();
-          nGain.gain.setValueAtTime(0.1, t0);
-          nGain.gain.exponentialRampToValueAtTime(0.001, t0 + 0.025);
-          noise.connect(filter);
-          filter.connect(nGain);
-          nGain.connect(ctx.destination);
-          noise.start(t0);
-          noise.stop(t0 + 0.03);
+          playOrganicBreath(ctx, t0, 0.028, baseFreq * 1.45, 0.1, 4.6);
         });
         break;
       }
 
       case 'pavao': {
-        // Chamado agudo e teatral descendente ("Piii-ó!") com vibrato expressivo
-        const dur = 0.44;
+        // Chamado teatral de pavão ("Pi-óóó!") com ressonância natural e vibrato
+        const dur = 0.46;
         const osc = ctx.createOscillator();
         const lfo = ctx.createOscillator();
         const lfoGain = ctx.createGain();
         const filter = ctx.createBiquadFilter();
+        const lp = ctx.createBiquadFilter();
         const gain = ctx.createGain();
 
         osc.type = 'sawtooth';
-        osc.frequency.setValueAtTime(1680, now);
-        osc.frequency.exponentialRampToValueAtTime(1920, now + 0.12);
-        osc.frequency.exponentialRampToValueAtTime(760, now + dur);
+        osc.frequency.setValueAtTime(1580 * pv, now);
+        osc.frequency.exponentialRampToValueAtTime(1820 * pv, now + 0.12);
+        osc.frequency.exponentialRampToValueAtTime(720 * pv, now + dur);
 
-        lfo.frequency.value = 18;
-        lfoGain.gain.value = 42;
+        lfo.frequency.value = 16;
+        lfoGain.gain.value = 36;
         lfo.connect(lfoGain);
         lfoGain.connect(osc.frequency);
 
         filter.type = 'bandpass';
-        filter.frequency.setValueAtTime(2100, now);
-        filter.frequency.exponentialRampToValueAtTime(1050, now + dur);
+        filter.frequency.setValueAtTime(1950 * pv, now);
+        filter.frequency.exponentialRampToValueAtTime(980 * pv, now + dur);
         filter.Q.value = 3.0;
 
+        lp.type = 'lowpass';
+        lp.frequency.value = 2800;
+
         gain.gain.setValueAtTime(0.001, now);
-        gain.gain.linearRampToValueAtTime(0.14, now + 0.03);
+        gain.gain.linearRampToValueAtTime(0.135, now + 0.032);
         gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
 
         osc.connect(filter);
-        filter.connect(gain);
+        filter.connect(lp);
+        lp.connect(gain);
         gain.connect(ctx.destination);
         osc.start(now);
         lfo.start(now);
         osc.stop(now + dur + 0.02);
         lfo.stop(now + dur + 0.02);
+
+        playOrganicBreath(ctx, now, dur * 0.75, 1650 * pv, 0.032, 2.2);
         break;
       }
 
       case 'corvo': {
-        // Grasnado grave e rouco duplo ("Crá-crá!")
-        [0.0, 0.24].forEach((offset, idx) => {
+        // Grasnado grave e rouco duplo ("Cráá-cráá!") com textura orgânica de garganta
+        [0.0, 0.25].forEach((offset, idx) => {
           const t0 = now + offset;
-          const dur = idx === 0 ? 0.18 : 0.22;
+          const dur = idx === 0 ? 0.19 : 0.24;
           const oscA = ctx.createOscillator();
           const oscB = ctx.createOscillator();
           const filter = ctx.createBiquadFilter();
+          const lp = ctx.createBiquadFilter();
           const gain = ctx.createGain();
 
           oscA.type = 'sawtooth';
           oscB.type = 'sawtooth';
-          oscA.frequency.setValueAtTime(320, t0);
-          oscA.frequency.exponentialRampToValueAtTime(235, t0 + dur);
-          oscB.frequency.setValueAtTime(352, t0);
-          oscB.frequency.exponentialRampToValueAtTime(258, t0 + dur);
+          oscA.frequency.setValueAtTime(305 * pv, t0);
+          oscA.frequency.exponentialRampToValueAtTime(220 * pv, t0 + dur);
+          oscB.frequency.setValueAtTime(338 * pv, t0);
+          oscB.frequency.exponentialRampToValueAtTime(244 * pv, t0 + dur);
 
           filter.type = 'bandpass';
-          filter.frequency.setValueAtTime(940, t0);
-          filter.Q.value = 2.1;
+          filter.frequency.setValueAtTime(890 * pv, t0);
+          filter.Q.value = 2.2;
+
+          lp.type = 'lowpass';
+          lp.frequency.value = 2100;
 
           gain.gain.setValueAtTime(0.001, t0);
-          gain.gain.linearRampToValueAtTime(0.13, t0 + 0.018);
+          gain.gain.linearRampToValueAtTime(0.13, t0 + 0.02);
           gain.gain.exponentialRampToValueAtTime(0.001, t0 + dur);
 
           oscA.connect(filter);
           oscB.connect(filter);
-          filter.connect(gain);
+          filter.connect(lp);
+          lp.connect(gain);
           gain.connect(ctx.destination);
           oscA.start(t0);
           oscB.start(t0);
           oscA.stop(t0 + dur + 0.02);
           oscB.stop(t0 + dur + 0.02);
 
-          const noise = ctx.createBufferSource();
-          noise.buffer = createNoiseBuffer(ctx, dur);
-          const nFilter = ctx.createBiquadFilter();
-          nFilter.type = 'bandpass';
-          nFilter.frequency.value = 1150;
-          nFilter.Q.value = 2.4;
-          const nGain = ctx.createGain();
-          nGain.gain.setValueAtTime(0.065, t0);
-          nGain.gain.exponentialRampToValueAtTime(0.001, t0 + dur);
-          noise.connect(nFilter);
-          nFilter.connect(nGain);
-          nGain.connect(ctx.destination);
-          noise.start(t0);
-          noise.stop(t0 + dur + 0.01);
+          playOrganicBreath(ctx, t0, dur, 1080 * pv, 0.062, 2.3);
         });
         break;
       }
 
       case 'pardal':
       default: {
-        // "Piu-piu!" cristalino e curto
-        [0.0, 0.12].forEach((offset, idx) => {
+        // "Piu-piu!" natural de passarinho de quintal (3 trinados curtinhos e suaves)
+        [0.0, 0.115, 0.225].forEach((offset, idx) => {
           const t0 = now + offset;
           const osc = ctx.createOscillator();
           const gain = ctx.createGain();
           osc.type = 'sine';
-          const base = idx === 0 ? 2280 : 2460;
+          const base = (idx === 1 ? 2480 : 2260) * pv;
           osc.frequency.setValueAtTime(base, t0);
-          osc.frequency.exponentialRampToValueAtTime(base + 920, t0 + 0.04);
-          osc.frequency.exponentialRampToValueAtTime(base + 220, t0 + 0.09);
+          osc.frequency.exponentialRampToValueAtTime(base + 820 * pv, t0 + 0.036);
+          osc.frequency.exponentialRampToValueAtTime(base + 160 * pv, t0 + 0.085);
 
           gain.gain.setValueAtTime(0.001, t0);
-          gain.gain.linearRampToValueAtTime(0.11, t0 + 0.01);
-          gain.gain.exponentialRampToValueAtTime(0.001, t0 + 0.095);
+          gain.gain.linearRampToValueAtTime(0.1, t0 + 0.01);
+          gain.gain.exponentialRampToValueAtTime(0.001, t0 + 0.09);
 
           osc.connect(gain);
           gain.connect(ctx.destination);
           osc.start(t0);
-          osc.stop(t0 + 0.11);
+          osc.stop(t0 + 0.1);
+
+          playOrganicBreath(ctx, t0, 0.055, base + 400, 0.018, 4.5);
         });
         break;
       }
@@ -1643,6 +1762,167 @@ export function playPerchTumble(): void {
     tGain.connect(ctx.destination);
     thud.start(now + 0.31);
     thud.stop(now + 0.52);
+  } catch {
+    // ignore
+  }
+}
+
+/**
+ * 20. Risada/grasnado da Gaivota Ladrã ("Iáá-iá-iá!")
+ */
+export function playSeagullSquawk(): void {
+  const ctx = canPlay();
+  if (!ctx) return;
+  try {
+    const now = ctx.currentTime;
+    [
+      { start: 0.0, dur: 0.18, f0: 1420, f1: 1850, f2: 1120 },
+      { start: 0.21, dur: 0.14, f0: 1320, f1: 1620, f2: 1020 },
+      { start: 0.37, dur: 0.16, f0: 1220, f1: 1460, f2: 920 },
+    ].forEach((n) => {
+      const t0 = now + n.start;
+      const osc = ctx.createOscillator();
+      const filter = ctx.createBiquadFilter();
+      const gain = ctx.createGain();
+      osc.type = 'sawtooth';
+      osc.frequency.setValueAtTime(n.f0, t0);
+      osc.frequency.exponentialRampToValueAtTime(n.f1, t0 + n.dur * 0.35);
+      osc.frequency.exponentialRampToValueAtTime(n.f2, t0 + n.dur);
+      filter.type = 'bandpass';
+      filter.frequency.value = 1750;
+      filter.Q.value = 2.8;
+      gain.gain.setValueAtTime(0.001, t0);
+      gain.gain.linearRampToValueAtTime(0.13, t0 + 0.018);
+      gain.gain.exponentialRampToValueAtTime(0.001, t0 + n.dur);
+      osc.connect(filter);
+      filter.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(t0);
+      osc.stop(t0 + n.dur + 0.02);
+      playOrganicBreath(ctx, t0, n.dur * 0.7, 1900, 0.03, 2.2);
+    });
+  } catch {
+    // ignore
+  }
+}
+
+/**
+ * 21. Acorde alegre e desafinado do Coro do Bando (quando 3+ jogadores cantam juntos)
+ */
+export function playChoirFanfare(): void {
+  const ctx = canPlay();
+  if (!ctx) return;
+  try {
+    const now = ctx.currentTime;
+    const notes = [523.25, 659.25, 783.99, 1046.5, 1318.5];
+    notes.forEach((freq, idx) => {
+      const t0 = now + idx * 0.045;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = idx % 2 === 0 ? 'triangle' : 'sine';
+      osc.frequency.setValueAtTime(freq, t0);
+      osc.frequency.exponentialRampToValueAtTime(freq * 1.04, t0 + 0.22);
+      gain.gain.setValueAtTime(0.001, t0);
+      gain.gain.linearRampToValueAtTime(0.085, t0 + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.001, t0 + 0.38);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(t0);
+      osc.stop(t0 + 0.4);
+    });
+  } catch {
+    // ignore
+  }
+}
+
+/**
+ * 22. Revelação teatral de máscaras / Ave Impostora (acorde de mistério -> surpresa!)
+ */
+export function playDisguiseReveal(): void {
+  const ctx = canPlay();
+  if (!ctx) return;
+  try {
+    const now = ctx.currentTime;
+    [
+      { start: 0.0, freq: 392, dur: 0.14 },
+      { start: 0.13, freq: 466.16, dur: 0.14 },
+      { start: 0.27, freq: 587.33, dur: 0.34 },
+      { start: 0.27, freq: 783.99, dur: 0.34 },
+    ].forEach((n) => {
+      const t0 = now + n.start;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(n.freq, t0);
+      gain.gain.setValueAtTime(0.001, t0);
+      gain.gain.linearRampToValueAtTime(0.11, t0 + 0.015);
+      gain.gain.exponentialRampToValueAtTime(0.001, t0 + n.dur);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(t0);
+      osc.stop(t0 + n.dur + 0.02);
+    });
+  } catch {
+    // ignore
+  }
+}
+
+/**
+ * 23. Efeito cômico de mola quando a carta do líder vira de ponta-cabeça (Susto do Último Lugar)
+ */
+export function playPrankFlip(): void {
+  const ctx = canPlay();
+  if (!ctx) return;
+  try {
+    const now = ctx.currentTime;
+    const osc = ctx.createOscillator();
+    const lfo = ctx.createOscillator();
+    const lfoGain = ctx.createGain();
+    const gain = ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(220, now);
+    osc.frequency.exponentialRampToValueAtTime(640, now + 0.16);
+    osc.frequency.exponentialRampToValueAtTime(340, now + 0.34);
+    lfo.frequency.value = 22;
+    lfoGain.gain.value = 35;
+    lfo.connect(lfoGain);
+    lfoGain.connect(osc.frequency);
+    gain.gain.setValueAtTime(0.001, now);
+    gain.gain.linearRampToValueAtTime(0.14, now + 0.02);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.36);
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start(now);
+    lfo.start(now);
+    osc.stop(now + 0.38);
+    lfo.stop(now + 0.38);
+  } catch {
+    // ignore
+  }
+}
+
+/**
+ * 24. Brilho suave de "banho de flor" quando flores limpam a mancha de tomate
+ */
+export function playCleanseSparkle(): void {
+  const ctx = canPlay();
+  if (!ctx) return;
+  try {
+    const now = ctx.currentTime;
+    [880, 1174.66, 1396.91, 1760].forEach((freq, idx) => {
+      const t0 = now + idx * 0.04;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(freq, t0);
+      gain.gain.setValueAtTime(0.001, t0);
+      gain.gain.linearRampToValueAtTime(0.08, t0 + 0.01);
+      gain.gain.exponentialRampToValueAtTime(0.001, t0 + 0.28);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(t0);
+      osc.stop(t0 + 0.3);
+    });
   } catch {
     // ignore
   }

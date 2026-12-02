@@ -13,6 +13,8 @@ import {
   Clock,
   UserPlus,
   HeartHandshake,
+  EyeOff,
+  RotateCcw,
 } from 'lucide-react';
 import { TactileButton } from '../ui/TactileButton';
 import { TactileCard } from '../ui/TactileCard';
@@ -33,7 +35,9 @@ import {
 import {
   playBirdLand,
   playBirdTakeoff,
+  playDisguiseReveal,
   playMajorityCheer,
+  playPop,
   playReturnBirdChime,
 } from '../../utils/sound';
 import {
@@ -43,12 +47,15 @@ import {
 } from '../../services/gameActions';
 import { supabase } from '../../lib/supabase';
 import type {
+  ImpostorRoundPayload,
+  LeaderPrankPayload,
   PerchActivityState,
   PerchHoldPayload,
   PerchTumblePayload,
   ReactionKey,
   ThrowableItem,
 } from '../../hooks/useRoomReactions';
+import { canUseLastPlacePrank, type PlayerMemeVisual } from '../../utils/chaosEngine';
 import type { PerchKind } from '../../utils/perchRanking';
 import type { PlayerStatusBadge } from '../../utils/playerMood';
 import type { LiveTelepathyPair } from '../../utils/liveRivalry';
@@ -78,6 +85,13 @@ interface BirdsFlyingViewProps {
   recentPerchHold?: PerchHoldPayload | null;
   isPerchShakeThrottled?: boolean;
   onShakePerch?: (targetPlayerId: string, perchKind: PerchKind) => void;
+  playerMemeVisuals?: Record<string, PlayerMemeVisual>;
+  wasDisguisedRound?: boolean;
+  activeImpostorRound?: ImpostorRoundPayload | null;
+  prankUsedByMe?: boolean;
+  activeLeaderPrank?: LeaderPrankPayload | null;
+  onSendLeaderPrank?: (targetPlayerId: string, forRoundNumber: number) => void;
+  onFlightCompleteChange?: (done: boolean) => void;
   onLeaveRoom: () => Promise<void>;
   onRoomOptimisticUpdate: (patch: Partial<Room>) => void;
 }
@@ -133,6 +147,13 @@ export const BirdsFlyingView: React.FC<BirdsFlyingViewProps> = ({
   recentPerchHold = null,
   isPerchShakeThrottled = false,
   onShakePerch,
+  playerMemeVisuals = {},
+  wasDisguisedRound = false,
+  activeImpostorRound = null,
+  prankUsedByMe = false,
+  activeLeaderPrank = null,
+  onSendLeaderPrank,
+  onFlightCompleteChange,
   onLeaveRoom,
   onRoomOptimisticUpdate,
 }) => {
@@ -492,7 +513,33 @@ export const BirdsFlyingView: React.FC<BirdsFlyingViewProps> = ({
       setDisplayedPlayerBirds(finalPlayerBirds);
       setDisplayedNestPool(room.birds_pool);
     }
-  }, [flightComplete, finalPlayerBirds, room.birds_pool]);
+    onFlightCompleteChange?.(flightComplete);
+  }, [flightComplete, finalPlayerBirds, room.birds_pool, onFlightCompleteChange]);
+
+  const revealPlayedRoundRef = useRef<number | null>(null);
+  const currentImpostorReveal =
+    activeImpostorRound &&
+    currentRound &&
+    activeImpostorRound.roundNumber === currentRound.round_number
+      ? activeImpostorRound
+      : null;
+
+  useEffect(() => {
+    if (!flightComplete || !currentRound) return;
+    if (!wasDisguisedRound && !currentImpostorReveal) return;
+    if (revealPlayedRoundRef.current === currentRound.round_number) return;
+    revealPlayedRoundRef.current = currentRound.round_number;
+    playDisguiseReveal();
+  }, [flightComplete, currentRound, wasDisguisedRound, currentImpostorReveal]);
+
+  const prankEligibility = useMemo(
+    () => canUseLastPlacePrank(effectivePlayers, currentPlayer.id, prankUsedByMe),
+    [effectivePlayers, currentPlayer.id, prankUsedByMe]
+  );
+  const nextRoundNum = (currentRound?.round_number ?? room.current_round) + 1;
+  const isPrankArmedForNext = Boolean(
+    activeLeaderPrank && activeLeaderPrank.forRoundNumber === nextRoundNum
+  );
 
   const handleTakeoff = useCallback(
     (flightId: string) => {
@@ -916,6 +963,26 @@ export const BirdsFlyingView: React.FC<BirdsFlyingViewProps> = ({
                     : `Rodada ${room.current_round} / ${room.total_rounds}`}
                 </span>
               </div>
+
+              {/* Revelação dramática: Bando Disfarçado / Ave Impostora */}
+              {wasDisguisedRound && (
+                <div className="px-3 py-2 rounded-btn bg-sand border border-sepia/60 flex items-center justify-center gap-2 text-center text-xs font-display font-extrabold text-ink">
+                  <EyeOff size={14} className="text-sky shrink-0" strokeWidth={2.5} />
+                  <span>Máscaras caíram! Agora todo mundo sabe quem escreveu cada resposta!</span>
+                </div>
+              )}
+
+              {currentImpostorReveal && (
+                <div className="px-3 py-2 rounded-btn bg-rebel-coral-soft border-2 border-rebel-coral text-center space-y-0.5">
+                  <div className="inline-flex items-center justify-center gap-1.5 font-display font-extrabold text-xs text-rebel-coral">
+                    <EyeOff size={14} strokeWidth={2.6} />
+                    <span>A Ave Impostora era {currentImpostorReveal.impostorName}!</span>
+                  </div>
+                  <p className="font-sans text-[11px] font-semibold text-ink leading-snug">
+                    Pergunta secreta dela: “{currentImpostorReveal.impostorQuestionText}”
+                  </p>
+                </div>
+              )}
             </TactileCard>
           </motion.div>
         )}
@@ -934,6 +1001,31 @@ export const BirdsFlyingView: React.FC<BirdsFlyingViewProps> = ({
         className="pt-1"
       />
 
+      {/* Susto do Último Lugar (1x por partida: vira a carta do líder de ponta-cabeça) */}
+      {flightComplete && !isGameOverConditionMet && onSendLeaderPrank && (
+        prankEligibility.eligible && prankEligibility.leader && !isPrankArmedForNext ? (
+          <motion.button
+            type="button"
+            whileTap={{ scale: 0.95 }}
+            onClick={() => {
+              playPop();
+              onSendLeaderPrank(prankEligibility.leader!.id, nextRoundNum);
+            }}
+            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-rebel-coral text-white border-2 border-ink shadow-hard-xs hover:brightness-105 font-display font-extrabold text-xs cursor-pointer touch-manipulation"
+          >
+            <RotateCcw size={13} strokeWidth={2.8} />
+            <span>
+              Vingança do Lanterna: Virar carta de {prankEligibility.leader.name} (1x)
+            </span>
+          </motion.button>
+        ) : isPrankArmedForNext && activeLeaderPrank ? (
+          <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-nest-soft border border-amber-500/70 font-display font-bold text-[11px] text-ink">
+            <RotateCcw size={12} className="text-rebel-coral" />
+            <span>Susto armado por {activeLeaderPrank.fromName} para a próxima rodada!</span>
+          </div>
+        ) : null
+      )}
+
       {/* Faixa compacta de Poleiros em telas menores que xl (mobile/tablet) após o voo */}
       {flightComplete && perchShakeEnabled && onShakePerch && (
         <div className="w-full xl:hidden">
@@ -949,6 +1041,7 @@ export const BirdsFlyingView: React.FC<BirdsFlyingViewProps> = ({
             recentHold={recentPerchHold}
             isThrottled={isPerchShakeThrottled}
             onShakePerch={onShakePerch}
+            playerMemeVisuals={playerMemeVisuals}
             variant="strip"
           />
         </div>
@@ -1022,6 +1115,7 @@ export const BirdsFlyingView: React.FC<BirdsFlyingViewProps> = ({
                       isLastPlace: mood?.isLastPlace,
                       hasHotStreak: mood?.hasHotStreak,
                       streakCount: mood?.streak,
+                      memeVisual: playerMemeVisuals[p.id],
                     }}
                     isShaking={shakingIds.has(p.id)}
                     isCurrentPlayer={p.id === currentPlayer.id}
@@ -1060,6 +1154,7 @@ export const BirdsFlyingView: React.FC<BirdsFlyingViewProps> = ({
                       isLastPlace: mood?.isLastPlace,
                       hasHotStreak: mood?.hasHotStreak,
                       streakCount: mood?.streak,
+                      memeVisual: playerMemeVisuals[p.id],
                     }}
                     isShaking={shakingIds.has(p.id)}
                     isCurrentPlayer={p.id === currentPlayer.id}
@@ -1090,6 +1185,7 @@ export const BirdsFlyingView: React.FC<BirdsFlyingViewProps> = ({
                   recentHold={recentPerchHold}
                   isThrottled={isPerchShakeThrottled}
                   onShakePerch={onShakePerch}
+                  playerMemeVisuals={playerMemeVisuals}
                   variant="sidebar"
                 />
               </div>
@@ -1116,6 +1212,7 @@ export const BirdsFlyingView: React.FC<BirdsFlyingViewProps> = ({
                       isLastPlace: mood?.isLastPlace,
                       hasHotStreak: mood?.hasHotStreak,
                       streakCount: mood?.streak,
+                      memeVisual: playerMemeVisuals[p.id],
                     }}
                     compact
                     isShaking={shakingIds.has(p.id)}

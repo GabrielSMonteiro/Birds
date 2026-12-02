@@ -15,6 +15,7 @@ import {
   Laugh,
   HelpCircle,
   Lightbulb,
+  EyeOff,
 } from 'lucide-react';
 import { TactileButton } from '../ui/TactileButton';
 import { TactileCard } from '../ui/TactileCard';
@@ -53,6 +54,7 @@ import type {
   ThrowableItem,
 } from '../../hooks/useRoomReactions';
 import type { PerchKind } from '../../utils/perchRanking';
+import type { PlayerMemeVisual } from '../../utils/chaosEngine';
 import type { PlayerStatusBadge } from '../../utils/playerMood';
 import type { Answer, Player, Room, Round } from '../../types/game';
 
@@ -86,6 +88,9 @@ interface GroupingViewProps {
   recentPerchHold?: PerchHoldPayload | null;
   isPerchShakeThrottled?: boolean;
   onShakePerch?: (targetPlayerId: string, perchKind: PerchKind) => void;
+  isDisguisedRound?: boolean;
+  disguisedAliases?: Record<string, string>;
+  playerMemeVisuals?: Record<string, PlayerMemeVisual>;
   onLeaveRoom: () => Promise<void>;
   onAnswersOptimisticUpdate: React.Dispatch<React.SetStateAction<Answer[]>>;
   onRoomOptimisticUpdate: (patch: Partial<Room>) => void;
@@ -151,6 +156,9 @@ export const GroupingView: React.FC<GroupingViewProps> = ({
   recentPerchHold = null,
   isPerchShakeThrottled = false,
   onShakePerch,
+  isDisguisedRound = false,
+  disguisedAliases,
+  playerMemeVisuals = {},
   onLeaveRoom,
   onAnswersOptimisticUpdate,
   onRoomOptimisticUpdate,
@@ -553,6 +561,16 @@ export const GroupingView: React.FC<GroupingViewProps> = ({
           )}
         </AnimatePresence>
 
+        {/* Banner da Rodada Especial Bando Disfarçado */}
+        {isDisguisedRound && (
+          <div className="flex items-center justify-center gap-2 px-3.5 py-2 bg-sand border-2 border-ink rounded-btn shadow-hard-xs text-xs sm:text-sm font-display font-extrabold text-ink text-center">
+            <EyeOff size={15} className="text-sky shrink-0" strokeWidth={2.6} />
+            <span>
+              Bando Disfarçado! Adivinhe quem escreveu cada resposta — as máscaras caem no voo!
+            </span>
+          </div>
+        )}
+
         {/* Banner de seleção ativa para fusão (Host) */}
         <AnimatePresence>
           {isHost && selectedGroupId && (
@@ -819,11 +837,15 @@ export const GroupingView: React.FC<GroupingViewProps> = ({
                               <BirdAvatar
                                 birdId={player.avatar_bird}
                                 size="xs"
-                                isHost={player.player_token === room.host_token}
-                                isLeader={playerStatusBadges[player.id]?.isLeader}
-                                isLastPlace={playerStatusBadges[player.id]?.isLastPlace}
-                                hasHotStreak={playerStatusBadges[player.id]?.hasHotStreak}
+                                isHost={!isDisguisedRound && player.player_token === room.host_token}
+                                isLeader={!isDisguisedRound && playerStatusBadges[player.id]?.isLeader}
+                                isLastPlace={!isDisguisedRound && playerStatusBadges[player.id]?.isLastPlace}
+                                hasHotStreak={!isDisguisedRound && playerStatusBadges[player.id]?.hasHotStreak}
                                 streakCount={playerStatusBadges[player.id]?.streak}
+                                disguised={isDisguisedRound}
+                                tomatoSplattered={playerMemeVisuals[player.id]?.tomatoSplattered}
+                                flowerCleansed={playerMemeVisuals[player.id]?.flowerCleansed}
+                                shameAccessory={playerMemeVisuals[player.id]?.shameAccessory}
                               />
                             </div>
 
@@ -833,7 +855,9 @@ export const GroupingView: React.FC<GroupingViewProps> = ({
                               </p>
                               <div className="flex flex-wrap items-center gap-1.5">
                                 <span className="font-sans text-[10px] font-semibold text-ink-muted truncate">
-                                  {player.name}
+                                  {isDisguisedRound
+                                    ? disguisedAliases?.[player.id] ?? 'Ave Suspeita'
+                                    : player.name}
                                   {player.id === currentPlayer.id ? ' (você)' : ''}
                                 </span>
                                 {answer.is_all_in && (
@@ -1084,6 +1108,9 @@ export const GroupingView: React.FC<GroupingViewProps> = ({
               recentHold={recentPerchHold}
               isThrottled={isPerchShakeThrottled}
               onShakePerch={onShakePerch}
+              disguised={isDisguisedRound}
+              disguisedAliases={disguisedAliases}
+              playerMemeVisuals={playerMemeVisuals}
               variant="strip"
             />
           </div>
@@ -1105,6 +1132,9 @@ export const GroupingView: React.FC<GroupingViewProps> = ({
               recentHold={recentPerchHold}
               isThrottled={isPerchShakeThrottled}
               onShakePerch={onShakePerch}
+              disguised={isDisguisedRound}
+              disguisedAliases={disguisedAliases}
+              playerMemeVisuals={playerMemeVisuals}
               variant="sidebar"
             />
           </div>

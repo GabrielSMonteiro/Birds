@@ -23,6 +23,7 @@ import { GroupingView } from '../components/game/GroupingView';
 import { BirdsFlyingView } from '../components/game/BirdsFlyingView';
 import { FloatingReactions } from '../components/game/ReactionBar';
 import { ThrowablesOverlay } from '../components/game/ThrowablesOverlay';
+import { ChaosOverlay } from '../components/game/ChaosOverlay';
 
 const FinishedView = lazy(() =>
   import('../components/game/FinishedView').then((m) => ({ default: m.FinishedView }))
@@ -32,11 +33,22 @@ import { useRoundRealtime } from '../hooks/useRoundRealtime';
 import { useRoomReactions, type ThrowableItem } from '../hooks/useRoomReactions';
 import {
   applyPerchTumbleTransfer,
+  applySeagullPenalty,
   claimHost,
   fetchMatchHistory,
+  getPendingImpostorPairForRound,
   leaveRoom,
   submitAnswer,
 } from '../services/gameActions';
+import {
+  buildDisguisedAliasMap,
+  computeNextRoundShameAccessories,
+  getSeagullClicksNeeded,
+  pickImpostorPlayer,
+  SEAGULL_DURATION_MS,
+  shouldTriggerDisguisedRound,
+  type PlayerMemeVisual,
+} from '../utils/chaosEngine';
 import { isBotPlayer, pickBotAnswer } from '../utils/bots';
 import {
   canTriggerPerchTumble,
@@ -360,6 +372,28 @@ export const RoomPage: React.FC<RoomPageProps> = ({ onActiveModifierChange }) =>
     broadcastPerchTumble,
     broadcastPerchHold,
     resetPerchCooldown,
+    tomatoSplatteredIds,
+    flowerCleansedIds,
+    shameAccessories,
+    broadcastShameAccessories,
+    matchPearl,
+    broadcastMatchPearl,
+    choirBurst,
+    seagullEvent,
+    seagullOutcome,
+    spawnSeagullEvent,
+    sendSeagullClick,
+    broadcastSeagullOutcome,
+    activeLeaderPrank,
+    prankUsedByMe,
+    sendLeaderPrank,
+    disguisedRoundNumber,
+    broadcastDisguisedRound,
+    impostorModeEnabled,
+    setImpostorModeSetting,
+    activeImpostorRound,
+    broadcastImpostorRound,
+    resetMatchChaosState,
   } = useRoomReactions({
     roomCode: room?.code ?? null,
     enabled: socialChannelEnabled,
@@ -372,16 +406,114 @@ export const RoomPage: React.FC<RoomPageProps> = ({ onActiveModifierChange }) =>
     onPlayerLeft: handleBroadcastPlayerLeft,
   });
 
-  // Zera cooldown dos poleiros ao voltar para o Lobby (nova partida)
+  const [flyingFlightComplete, setFlyingFlightComplete] = useState(false);
+  const tumbledThisRoundRef = useRef<string[]>([]);
+  const lastRoundInitIdRef = useRef<string | null>(null);
+  const lastShameRoundRef = useRef<number | null>(null);
+  const seagullTriggeredForMatchRef = useRef<boolean>(false);
+  const seagullResolvingRef = useRef<boolean>(false);
+  const seagullTimeoutRef = useRef<number | null>(null);
+  const prevImpostorIdRef = useRef<string | null>(null);
+
+  // Mapa unificado de efeitos visuais de meme por jogador (molho de tomate, flor e acessórios da vergonha)
+  const playerMemeVisuals = useMemo<Record<string, PlayerMemeVisual>>(() => {
+    const map: Record<string, PlayerMemeVisual> = {};
+    for (const p of players) {
+      const tomatoSplattered = Boolean(tomatoSplatteredIds[p.id]);
+      const flowerCleansed = Boolean(flowerCleansedIds[p.id]);
+      const shameAccessory = shameAccessories[p.id] ?? null;
+      if (tomatoSplattered || flowerCleansed || shameAccessory) {
+        map[p.id] = { tomatoSplattered, flowerCleansed, shameAccessory };
+      }
+    }
+    return map;
+  }, [players, tomatoSplatteredIds, flowerCleansedIds, shameAccessories]);
+
+  const isDisguisedRound = Boolean(
+    currentRound && disguisedRoundNumber === currentRound.round_number
+  );
+
+  const disguisedAliases = useMemo(() => {
+    if (!isDisguisedRound || !currentRound) return undefined;
+    return buildDisguisedAliasMap(players, currentRound.round_number);
+  }, [isDisguisedRound, currentRound, players]);
+
+  // Zera cooldown dos poleiros e estado caótico da partida ao voltar para o Lobby
   useEffect(() => {
     if (room?.status === 'LOBBY') {
       resetPerchCooldown();
+      resetMatchChaosState();
+      tumbledThisRoundRef.current = [];
+      lastRoundInitIdRef.current = null;
+      lastShameRoundRef.current = null;
+      seagullTriggeredForMatchRef.current = false;
+      seagullResolvingRef.current = false;
+      prevImpostorIdRef.current = null;
+      if (seagullTimeoutRef.current !== null) {
+        window.clearTimeout(seagullTimeoutRef.current);
+        seagullTimeoutRef.current = null;
+      }
     }
-  }, [room?.status, resetPerchCooldown]);
+  }, [room?.status, resetPerchCooldown, resetMatchChaosState]);
 
-  // Atualiza placar otimista imediatamente para todos quando alguém cai do poleiro
+  // Limpa flag de voo completo quando sai de BIRDS_FLYING
+  useEffect(() => {
+    if (room?.status !== 'BIRDS_FLYING') {
+      setFlyingFlightComplete(false);
+    }
+  }, [room?.status]);
+
+  // Ao entrar numa nova rodada (ANSWERING), Host inicializa Ave Impostora ou Bando Disfarçado
+  useEffect(() => {
+    if (!room || !currentPlayer || !currentRound) return;
+    if (room.status !== 'ANSWERING') return;
+    if (room.host_token !== currentPlayer.player_token) return;
+    if (lastRoundInitIdRef.current === currentRound.id) return;
+    lastRoundInitIdRef.current = currentRound.id;
+    tumbledThisRoundRef.current = [];
+
+    const pendingPair = getPendingImpostorPairForRound(room.id, currentRound.round_number);
+    if (pendingPair && players.length >= 3) {
+      const chosen = pickImpostorPlayer(players, prevImpostorIdRef.current);
+      if (chosen) {
+        prevImpostorIdRef.current = chosen.id;
+        void broadcastDisguisedRound(null);
+        void broadcastImpostorRound({
+          roundNumber: currentRound.round_number,
+          impostorPlayerId: chosen.id,
+          impostorName: chosen.name,
+          impostorQuestionText: pendingPair.impostorText,
+          majorityQuestionText: pendingPair.majorityText,
+        });
+        return;
+      }
+    }
+
+    void broadcastImpostorRound(null);
+    const shouldDisguise = shouldTriggerDisguisedRound(
+      room.special_rounds_enabled !== false,
+      currentRound.round_number,
+      currentRound.modifier ?? 'normal'
+    );
+    void broadcastDisguisedRound(shouldDisguise ? currentRound.round_number : null);
+  }, [
+    room,
+    currentPlayer,
+    currentRound,
+    players,
+    broadcastImpostorRound,
+    broadcastDisguisedRound,
+  ]);
+
+  // Atualiza placar otimista e marca "estrelinhas tontas" quando alguém cai do poleiro
+  const lastHandledTumbleIdRef = useRef<string | null>(null);
   useEffect(() => {
     if (!recentPerchTumble) return;
+    if (lastHandledTumbleIdRef.current === recentPerchTumble.id) return;
+    lastHandledTumbleIdRef.current = recentPerchTumble.id;
+    if (!tumbledThisRoundRef.current.includes(recentPerchTumble.fallenPlayerId)) {
+      tumbledThisRoundRef.current.push(recentPerchTumble.fallenPlayerId);
+    }
     setPlayersOptimistic((prev) =>
       prev.map((p) => {
         if (p.id === recentPerchTumble.fallenPlayerId) {
@@ -393,7 +525,167 @@ export const RoomPage: React.FC<RoomPageProps> = ({ onActiveModifierChange }) =>
         return p;
       })
     );
-  }, [recentPerchTumble, setPlayersOptimistic]);
+    if (room && currentPlayer && room.host_token === currentPlayer.player_token) {
+      void broadcastShameAccessories({
+        ...shameAccessories,
+        [recentPerchTumble.fallenPlayerId]: 'dizzy_stars',
+      });
+    }
+  }, [recentPerchTumble, setPlayersOptimistic, room, currentPlayer, shameAccessories, broadcastShameAccessories]);
+
+  // Host computa Acessórios da Vergonha para a próxima rodada ao finalizar o voo
+  useEffect(() => {
+    if (!room || !currentPlayer || !currentRound) return;
+    if (room.status !== 'BIRDS_FLYING' || !flyingFlightComplete) return;
+    if (room.host_token !== currentPlayer.player_token) return;
+    if (lastShameRoundRef.current === currentRound.round_number) return;
+    lastShameRoundRef.current = currentRound.round_number;
+
+    const nextAccessories = computeNextRoundShameAccessories(
+      answers,
+      players,
+      tumbledThisRoundRef.current
+    );
+    void broadcastShameAccessories(nextAccessories);
+  }, [
+    room,
+    currentPlayer,
+    currentRound,
+    flyingFlightComplete,
+    answers,
+    players,
+    broadcastShameAccessories,
+  ]);
+
+  // Host acompanha reações "Quê?!" no GROUPING para eleger a "Pérola da Partida"
+  useEffect(() => {
+    if (!room || !currentPlayer || !currentRound) return;
+    if (room.status !== 'GROUPING') return;
+    if (room.host_token !== currentPlayer.player_token) return;
+
+    let bestGroupId: string | null = null;
+    let bestCount = matchPearl?.whatCount ?? 0;
+
+    for (const [groupId, counts] of Object.entries(branchReactionCounts)) {
+      if ((counts?.what ?? 0) > bestCount) {
+        bestCount = counts.what;
+        bestGroupId = groupId;
+      }
+    }
+    if (!bestGroupId) return;
+
+    const sampleAnswer = answers.find(
+      (a) => a.group_id === bestGroupId && a.raw_text && a.raw_text.trim().length > 0
+    );
+    if (!sampleAnswer) return;
+    const author = players.find((p) => p.id === sampleAnswer.player_id);
+    if (!author) return;
+
+    void broadcastMatchPearl({
+      answerText: sampleAnswer.raw_text,
+      playerId: author.id,
+      playerName: author.name,
+      playerBird: author.avatar_bird,
+      questionText: currentRound.question_text,
+      whatCount: bestCount,
+      roundNumber: currentRound.round_number,
+    });
+  }, [
+    room,
+    currentPlayer,
+    currentRound,
+    branchReactionCounts,
+    answers,
+    players,
+    matchPearl,
+    broadcastMatchPearl,
+  ]);
+
+  // Evento relâmpago (1x por partida): Gaivota Ladrã em BIRDS_FLYING (a partir da Rodada 2)
+  useEffect(() => {
+    if (!room || !currentPlayer || !currentRound) return;
+    if (room.status !== 'BIRDS_FLYING' || !flyingFlightComplete) return;
+    if (room.host_token !== currentPlayer.player_token) return;
+    if (seagullTriggeredForMatchRef.current || seagullEvent) return;
+    if (currentRound.round_number < 2 || players.length < 2) return;
+
+    seagullTriggeredForMatchRef.current = true;
+    const ranked = sortPlayersForPerchRanking(players);
+    const leader = ranked[0];
+    if (!leader) return;
+
+    const clicksNeeded = getSeagullClicksNeeded(players.length);
+    const spawnTimer = window.setTimeout(() => {
+      void spawnSeagullEvent(leader.id, leader.name, clicksNeeded).then((ev) => {
+        seagullResolvingRef.current = false;
+        if (seagullTimeoutRef.current !== null) {
+          window.clearTimeout(seagullTimeoutRef.current);
+        }
+        seagullTimeoutRef.current = window.setTimeout(() => {
+          seagullTimeoutRef.current = null;
+          if (seagullResolvingRef.current) return;
+          seagullResolvingRef.current = true;
+          applySeagullPenalty(leader)
+            .then(({ newBirdsCount }) =>
+              broadcastSeagullOutcome({
+                seagullId: ev.id,
+                scaredOff: false,
+                leaderId: leader.id,
+                leaderName: leader.name,
+                newLeaderBirds: newBirdsCount,
+              })
+            )
+            .catch(() => {
+              seagullResolvingRef.current = false;
+            });
+        }, SEAGULL_DURATION_MS);
+      });
+    }, 900);
+
+    return () => window.clearTimeout(spawnTimer);
+  }, [
+    room,
+    currentPlayer,
+    currentRound,
+    flyingFlightComplete,
+    seagullEvent,
+    players,
+    spawnSeagullEvent,
+    broadcastSeagullOutcome,
+  ]);
+
+  // Host detecta quando a sala atingiu os cliques necessários para espantar a Gaivota Ladrã
+  useEffect(() => {
+    if (!room || !currentPlayer || !seagullEvent) return;
+    if (room.host_token !== currentPlayer.player_token) return;
+    if (seagullEvent.clicks < seagullEvent.clicksNeeded) return;
+    if (seagullResolvingRef.current) return;
+
+    seagullResolvingRef.current = true;
+    if (seagullTimeoutRef.current !== null) {
+      window.clearTimeout(seagullTimeoutRef.current);
+      seagullTimeoutRef.current = null;
+    }
+    void broadcastSeagullOutcome({
+      seagullId: seagullEvent.id,
+      scaredOff: true,
+      leaderId: seagullEvent.leaderId,
+      leaderName: seagullEvent.leaderName,
+    });
+  }, [room, currentPlayer, seagullEvent, broadcastSeagullOutcome]);
+
+  // Atualiza placar otimista se a Gaivota Ladrã escapou e largou +1 pássaro no líder
+  useEffect(() => {
+    if (!seagullOutcome || seagullOutcome.scaredOff) return;
+    if (typeof seagullOutcome.newLeaderBirds !== 'number') return;
+    setPlayersOptimistic((prev) =>
+      prev.map((p) =>
+        p.id === seagullOutcome.leaderId
+          ? { ...p, birds_count: seagullOutcome.newLeaderBirds! }
+          : p
+      )
+    );
+  }, [seagullOutcome, setPlayersOptimistic]);
 
   // Resolução autoritativa pelo Host: quando >= 80% dos outros sacodem bastante um poleiro, sorteia queda!
   const lastPerchAttemptAtRef = useRef<Record<string, number>>({});
@@ -913,6 +1205,11 @@ export const RoomPage: React.FC<RoomPageProps> = ({ onActiveModifierChange }) =>
             onTogglePerchShake={(next) => {
               void setPerchShakeSetting(next);
             }}
+            impostorModeEnabled={impostorModeEnabled}
+            onToggleImpostorMode={(next) => {
+              void setImpostorModeSetting(next);
+            }}
+            playerMemeVisuals={playerMemeVisuals}
             onLeaveRoom={handleLeaveRoom}
             setRoomOptimistic={setRoomOptimistic}
             setPlayersOptimistic={setPlayersOptimistic}
@@ -920,6 +1217,12 @@ export const RoomPage: React.FC<RoomPageProps> = ({ onActiveModifierChange }) =>
           <ThrowablesOverlay
             throws={incomingThrows}
             activeBirdCalls={activeBirdCalls}
+          />
+          <ChaosOverlay
+            seagullEvent={seagullEvent}
+            seagullOutcome={seagullOutcome}
+            onClickSeagull={() => void sendSeagullClick()}
+            choirBurst={choirBurst}
           />
         </>
       );
@@ -937,6 +1240,10 @@ export const RoomPage: React.FC<RoomPageProps> = ({ onActiveModifierChange }) =>
             answers={answers}
             onlineTokens={onlineTokens}
             playerStatusBadges={playerStatusBadges}
+            playerMemeVisuals={playerMemeVisuals}
+            activeLeaderPrank={activeLeaderPrank}
+            activeImpostorRound={activeImpostorRound}
+            isDisguisedRound={isDisguisedRound}
             onAnswerSaved={handleAnswerSaved}
             onAllInUsed={() => {
               setPlayersOptimistic((prev) =>
@@ -987,6 +1294,9 @@ export const RoomPage: React.FC<RoomPageProps> = ({ onActiveModifierChange }) =>
             onShakePerch={(targetId, kind) => {
               void sendPerchShake(targetId, kind);
             }}
+            isDisguisedRound={isDisguisedRound}
+            disguisedAliases={disguisedAliases}
+            playerMemeVisuals={playerMemeVisuals}
             onLeaveRoom={handleLeaveRoom}
             onAnswersOptimisticUpdate={setAnswersOptimistic}
             onRoomOptimisticUpdate={handleRoomOptimisticUpdate}
@@ -995,6 +1305,12 @@ export const RoomPage: React.FC<RoomPageProps> = ({ onActiveModifierChange }) =>
           <ThrowablesOverlay
             throws={incomingThrows}
             activeBirdCalls={activeBirdCalls}
+          />
+          <ChaosOverlay
+            seagullEvent={seagullEvent}
+            seagullOutcome={seagullOutcome}
+            onClickSeagull={() => void sendSeagullClick()}
+            choirBurst={choirBurst}
           />
         </>
       );
@@ -1030,6 +1346,15 @@ export const RoomPage: React.FC<RoomPageProps> = ({ onActiveModifierChange }) =>
             onShakePerch={(targetId, kind) => {
               void sendPerchShake(targetId, kind);
             }}
+            playerMemeVisuals={playerMemeVisuals}
+            wasDisguisedRound={isDisguisedRound}
+            activeImpostorRound={activeImpostorRound}
+            prankUsedByMe={prankUsedByMe}
+            activeLeaderPrank={activeLeaderPrank}
+            onSendLeaderPrank={(targetId, forRoundNumber) => {
+              void sendLeaderPrank(targetId, forRoundNumber);
+            }}
+            onFlightCompleteChange={setFlyingFlightComplete}
             onLeaveRoom={handleLeaveRoom}
             onRoomOptimisticUpdate={handleRoomOptimisticUpdate}
           />
@@ -1037,6 +1362,12 @@ export const RoomPage: React.FC<RoomPageProps> = ({ onActiveModifierChange }) =>
           <ThrowablesOverlay
             throws={incomingThrows}
             activeBirdCalls={activeBirdCalls}
+          />
+          <ChaosOverlay
+            seagullEvent={seagullEvent}
+            seagullOutcome={seagullOutcome}
+            onClickSeagull={() => void sendSeagullClick()}
+            choirBurst={choirBurst}
           />
         </>
       );
@@ -1071,6 +1402,7 @@ export const RoomPage: React.FC<RoomPageProps> = ({ onActiveModifierChange }) =>
             isThrowThrottled={isThrowThrottled}
             podiumStamps={podiumStamps}
             onAddPodiumStamp={sendPodiumStamp}
+            matchPearl={matchPearl}
             onLeaveRoom={handleLeaveRoom}
             onRoomOptimisticUpdate={handleRoomOptimisticUpdate}
             onPlayersOptimisticUpdate={setPlayersOptimistic}
@@ -1080,6 +1412,12 @@ export const RoomPage: React.FC<RoomPageProps> = ({ onActiveModifierChange }) =>
         <ThrowablesOverlay
           throws={incomingThrows}
           activeBirdCalls={activeBirdCalls}
+        />
+        <ChaosOverlay
+          seagullEvent={seagullEvent}
+          seagullOutcome={seagullOutcome}
+          onClickSeagull={() => void sendSeagullClick()}
+          choirBurst={choirBurst}
         />
       </>
     );

@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { motion } from 'framer-motion';
 import {
   FastForward,
   RotateCcw,
@@ -8,6 +9,7 @@ import {
   Loader2,
   Feather,
   Users,
+  EyeOff,
 } from 'lucide-react';
 import { CentralNest } from './CentralNest';
 import { QuestionCard } from './QuestionCard';
@@ -26,6 +28,7 @@ import { useRoundTimer } from '../../hooks/useRoundTimer';
 import {
   playCardFlip,
   playPop,
+  playPrankFlip,
   playSpecialRoundAlert,
   playSuddenDeathBell,
   playTick,
@@ -37,6 +40,8 @@ import {
   swapRoundQuestion,
 } from '../../services/gameActions';
 import { isBotPlayer } from '../../utils/bots';
+import { PRANK_FLIP_DURATION_MS, type PlayerMemeVisual } from '../../utils/chaosEngine';
+import type { ImpostorRoundPayload, LeaderPrankPayload } from '../../hooks/useRoomReactions';
 import type { PlayerStatusBadge } from '../../utils/playerMood';
 import type { Answer, Player, Room, Round } from '../../types/game';
 
@@ -48,6 +53,10 @@ interface AnsweringViewProps {
   answers: Answer[];
   onlineTokens: Set<string>;
   playerStatusBadges?: Record<string, PlayerStatusBadge>;
+  playerMemeVisuals?: Record<string, PlayerMemeVisual>;
+  activeLeaderPrank?: LeaderPrankPayload | null;
+  activeImpostorRound?: ImpostorRoundPayload | null;
+  isDisguisedRound?: boolean;
   onAnswerSaved: (saved: Answer) => void;
   onAllInUsed?: () => void;
   onLeaveRoom: () => Promise<void>;
@@ -78,6 +87,10 @@ export const AnsweringView: React.FC<AnsweringViewProps> = ({
   answers,
   onlineTokens,
   playerStatusBadges = {},
+  playerMemeVisuals = {},
+  activeLeaderPrank = null,
+  activeImpostorRound = null,
+  isDisguisedRound = false,
   onAnswerSaved,
   onAllInUsed,
   onLeaveRoom,
@@ -93,6 +106,51 @@ export const AnsweringView: React.FC<AnsweringViewProps> = ({
   const [isSwappingQuestion, setIsSwappingQuestion] = useState(false);
   const [hasSwappedThisRound, setHasSwappedThisRound] = useState(false);
   const [confirmLobby, setConfirmLobby] = useState(false);
+  const [prankSecondsLeft, setPrankSecondsLeft] = useState(0);
+  const playedPrankIdRef = useRef<string | null>(null);
+
+  const isPrankActiveForMe = Boolean(
+    activeLeaderPrank &&
+      currentRound &&
+      activeLeaderPrank.targetPlayerId === currentPlayer.id &&
+      activeLeaderPrank.forRoundNumber === currentRound.round_number
+  );
+
+  useEffect(() => {
+    if (!isPrankActiveForMe || !activeLeaderPrank) {
+      setPrankSecondsLeft(0);
+      return;
+    }
+    if (playedPrankIdRef.current === activeLeaderPrank.id) return;
+    playedPrankIdRef.current = activeLeaderPrank.id;
+    playPrankFlip();
+    const totalSec = Math.ceil(PRANK_FLIP_DURATION_MS / 1000);
+    setPrankSecondsLeft(totalSec);
+
+    const interval = window.setInterval(() => {
+      setPrankSecondsLeft((prev) => {
+        if (prev <= 1) {
+          window.clearInterval(interval);
+          return 0;
+        }
+        return prev - 1;
+      });
+    }, 1000);
+
+    return () => window.clearInterval(interval);
+  }, [isPrankActiveForMe, activeLeaderPrank]);
+
+  const effectiveQuestionText = useMemo(() => {
+    if (!currentRound) return '';
+    if (
+      activeImpostorRound &&
+      activeImpostorRound.roundNumber === currentRound.round_number &&
+      activeImpostorRound.impostorPlayerId === currentPlayer.id
+    ) {
+      return activeImpostorRound.impostorQuestionText;
+    }
+    return currentRound.question_text;
+  }, [currentRound, activeImpostorRound, currentPlayer.id]);
   const [isReturningLobby, setIsReturningLobby] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
@@ -439,6 +497,7 @@ export const AnsweringView: React.FC<AnsweringViewProps> = ({
                     isLastPlace: mood?.isLastPlace,
                     hasHotStreak: mood?.hasHotStreak,
                     streakCount: mood?.streak,
+                    memeVisual: playerMemeVisuals[p.id],
                   }}
                   isCurrentPlayer={p.id === currentPlayer.id}
                   isOnline={p.id === currentPlayer.id || isBotPlayer(p) || onlineTokens.has(p.player_token)}
@@ -458,7 +517,7 @@ export const AnsweringView: React.FC<AnsweringViewProps> = ({
               modifier={roundModifier}
             />
 
-            {(isSuddenDeath || roundModifier !== 'normal' || currentRound.author_name) && (
+            {(isSuddenDeath || roundModifier !== 'normal' || currentRound.author_name || isDisguisedRound) && (
               <div className="w-full max-w-md flex flex-col items-center gap-1.5">
                 {isSuddenDeath && <SuddenDeathBanner compact />}
                 <RoundModifierBanner
@@ -466,19 +525,37 @@ export const AnsweringView: React.FC<AnsweringViewProps> = ({
                   forbiddenWord={currentRound.forbidden_word}
                   compact
                 />
+                {isDisguisedRound && (
+                  <div className="w-full rounded-btn border-2 border-ink bg-sand shadow-hard-xs px-3 py-1.5 flex items-center justify-center gap-2 text-center text-xs font-display font-extrabold text-ink">
+                    <EyeOff size={14} className="shrink-0 text-sky" strokeWidth={2.6} />
+                    <span>Bando Disfarçado: as identidades ficarão ocultas no julgamento!</span>
+                  </div>
+                )}
                 <SecretAuthorBadge authorName={currentRound.author_name} revealed={false} />
               </div>
             )}
 
-            <QuestionCard
-              question={currentRound.question_text}
-              category={currentRound.question_category}
-              durationSeconds={effectiveTimerSeconds}
-              endsAt={currentRound.ends_at}
-              round={currentRound.round_number}
-              totalRounds={room.mode === 'ROUNDS' ? room.total_rounds : undefined}
-              timer={timer}
-            />
+            {prankSecondsLeft > 0 && activeLeaderPrank && (
+              <div className="px-3 py-1 rounded-full bg-rebel-coral-soft border-2 border-rebel-coral text-xs font-display font-extrabold text-ink shadow-hard-xs">
+                Susto de {activeLeaderPrank.fromName}! Desvirando em {prankSecondsLeft}s...
+              </div>
+            )}
+
+            <motion.div
+              animate={{ rotate: prankSecondsLeft > 0 ? 180 : 0 }}
+              transition={{ type: 'spring', stiffness: 220, damping: 20 }}
+              className="w-full flex justify-center"
+            >
+              <QuestionCard
+                question={effectiveQuestionText}
+                category={currentRound.question_category}
+                durationSeconds={effectiveTimerSeconds}
+                endsAt={currentRound.ends_at}
+                round={currentRound.round_number}
+                totalRounds={room.mode === 'ROUNDS' ? room.total_rounds : undefined}
+                timer={timer}
+              />
+            </motion.div>
 
             {canSwapQuestion && (
               <button
@@ -536,6 +613,7 @@ export const AnsweringView: React.FC<AnsweringViewProps> = ({
                     isLastPlace: mood?.isLastPlace,
                     hasHotStreak: mood?.hasHotStreak,
                     streakCount: mood?.streak,
+                    memeVisual: playerMemeVisuals[p.id],
                   }}
                   isCurrentPlayer={p.id === currentPlayer.id}
                   isOnline={p.id === currentPlayer.id || isBotPlayer(p) || onlineTokens.has(p.player_token)}
@@ -574,6 +652,7 @@ export const AnsweringView: React.FC<AnsweringViewProps> = ({
                     isLastPlace: mood?.isLastPlace,
                     hasHotStreak: mood?.hasHotStreak,
                     streakCount: mood?.streak,
+                    memeVisual: playerMemeVisuals[p.id],
                   }}
                   compact
                   isCurrentPlayer={p.id === currentPlayer.id}
@@ -584,7 +663,7 @@ export const AnsweringView: React.FC<AnsweringViewProps> = ({
           </div>
 
           {/* Banners de Rodada Especial / Pergunta Secreta / Desempate (Mobile) */}
-          {(isSuddenDeath || roundModifier !== 'normal' || currentRound.author_name) && (
+          {(isSuddenDeath || roundModifier !== 'normal' || currentRound.author_name || isDisguisedRound) && (
             <div className="w-full max-w-md mx-auto flex flex-col items-center gap-1.5">
               {isSuddenDeath && <SuddenDeathBanner compact />}
               <RoundModifierBanner
@@ -592,20 +671,38 @@ export const AnsweringView: React.FC<AnsweringViewProps> = ({
                 forbiddenWord={currentRound.forbidden_word}
                 compact
               />
+              {isDisguisedRound && (
+                <div className="w-full rounded-btn border-2 border-ink bg-sand shadow-hard-xs px-2.5 py-1.5 flex items-center justify-center gap-1.5 text-center text-[11px] font-display font-extrabold text-ink">
+                  <EyeOff size={13} className="shrink-0 text-sky" strokeWidth={2.6} />
+                  <span>Bando Disfarçado: identidades ocultas no julgamento!</span>
+                </div>
+              )}
               <SecretAuthorBadge authorName={currentRound.author_name} revealed={false} />
             </div>
           )}
 
+          {prankSecondsLeft > 0 && activeLeaderPrank && (
+            <div className="mx-auto px-3 py-1 rounded-full bg-rebel-coral-soft border-2 border-rebel-coral text-[11px] font-display font-extrabold text-ink shadow-hard-xs text-center">
+              Susto de {activeLeaderPrank.fromName}! Desvirando em {prankSecondsLeft}s...
+            </div>
+          )}
+
           {/* Carta de Pergunta */}
-          <QuestionCard
-            question={currentRound.question_text}
-            category={currentRound.question_category}
-            durationSeconds={effectiveTimerSeconds}
-            endsAt={currentRound.ends_at}
-            round={currentRound.round_number}
-            totalRounds={room.mode === 'ROUNDS' ? room.total_rounds : undefined}
-            timer={timer}
-          />
+          <motion.div
+            animate={{ rotate: prankSecondsLeft > 0 ? 180 : 0 }}
+            transition={{ type: 'spring', stiffness: 220, damping: 20 }}
+            className="w-full flex justify-center"
+          >
+            <QuestionCard
+              question={effectiveQuestionText}
+              category={currentRound.question_category}
+              durationSeconds={effectiveTimerSeconds}
+              endsAt={currentRound.ends_at}
+              round={currentRound.round_number}
+              totalRounds={room.mode === 'ROUNDS' ? room.total_rounds : undefined}
+              timer={timer}
+            />
+          </motion.div>
 
           {canSwapQuestion && (
             <button

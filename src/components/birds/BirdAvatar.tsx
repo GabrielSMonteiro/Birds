@@ -1,4 +1,5 @@
 import React from 'react';
+import type { ShameAccessory } from '../../utils/chaosEngine';
 
 export type BirdId =
   | 'tucano' | 'arara' | 'bem-te-vi' | 'pombo' | 'coruja' | 'flamingo'
@@ -59,6 +60,14 @@ interface BirdAvatarProps {
   hasHotStreak?: boolean;
   /** Quantidade de rodadas seguidas na maioria para exibir no mini selo (ex.: 3x) */
   streakCount?: number;
+  /** Encharcado de molho de tomate (4+ tomates na rodada) */
+  tomatoSplattered?: boolean;
+  /** Recém-limpo por flores ("Banho de flor!") */
+  flowerCleansed?: boolean;
+  /** Acessório temporário da vergonha por 1 rodada */
+  shameAccessory?: ShameAccessory | null;
+  /** Rodada especial "Bando Disfarçado" (óculos escuros + bigode falso) */
+  disguised?: boolean;
 }
 
 /** Coroa minimalista em traço sépia para o anfitrião da sala */
@@ -85,6 +94,10 @@ export const BirdAvatar: React.FC<BirdAvatarProps> = ({
   isLastPlace = false,
   hasHotStreak = false,
   streakCount,
+  tomatoSplattered = false,
+  flowerCleansed = false,
+  shameAccessory = null,
+  disguised = false,
 }) => {
   const def = BIRD_MAP[birdId] ?? BIRD_LIST[0];
   const px = SIZE_PX[size] ?? 60;
@@ -149,11 +162,50 @@ export const BirdAvatar: React.FC<BirdAvatarProps> = ({
         </div>
       )}
 
+      {/* Acessórios da Vergonha por 1 rodada (touca de dormir / estrelinhas tontas) */}
+      {shameAccessory === 'sleep_cap' && (
+        <div
+          title="Dormiu no ninho na última rodada!"
+          className="absolute -top-3 -right-1 z-30 pointer-events-none mood-float-slow"
+          style={{ width: Math.max(22, Math.round(px * 0.56)), height: Math.max(20, Math.round(px * 0.5)) }}
+        >
+          <svg viewBox="0 0 36 30" className="w-full h-full overflow-visible" aria-hidden="true">
+            <path
+              d="M5 21 C8 9 19 6 29 14 L25 22 Z"
+              fill="#5B8DEF"
+              stroke="#3A2F2A"
+              strokeWidth="2"
+              strokeLinejoin="round"
+            />
+            <rect x="4" y="19" width="22" height="5" rx="2.5" fill="#FFFDF9" stroke="#3A2F2A" strokeWidth="1.6" />
+            <circle cx="30" cy="15" r="3.4" fill="#FFFDF9" stroke="#3A2F2A" strokeWidth="1.5" />
+            <text x="20" y="7" fontSize="8" fontWeight="900" fill="#4A8FE7">Zzz</text>
+          </svg>
+        </div>
+      )}
+
+      {shameAccessory === 'dizzy_stars' && (
+        <div
+          title="Caiu do poleiro!"
+          className="absolute -top-3 left-1/2 -translate-x-1/2 z-30 pointer-events-none mood-float"
+          style={{ width: Math.max(28, Math.round(px * 0.78)), height: Math.max(14, Math.round(px * 0.34)) }}
+        >
+          <svg viewBox="0 0 48 18" className="w-full h-full overflow-visible" aria-hidden="true">
+            <ellipse cx="24" cy="10" rx="20" ry="5" fill="none" stroke="#EAB308" strokeWidth="1.4" strokeDasharray="3 3" />
+            <polygon points="7,4 8.6,7.5 12.5,8 9.6,10.5 10.4,14.2 7,12.3 3.6,14.2 4.4,10.5 1.5,8 5.4,7.5" fill="#FACC15" stroke="#5A4A42" strokeWidth="1.1" />
+            <polygon points="24,1 25.3,4 28.5,4.3 26,6.4 26.8,9.5 24,7.8 21.2,9.5 22,6.4 19.5,4.3 22.7,4" fill="#FDE047" stroke="#5A4A42" strokeWidth="1.1" />
+            <polygon points="41,4 42.6,7.5 46.5,8 43.6,10.5 44.4,14.2 41,12.3 37.6,14.2 38.4,10.5 35.5,8 39.4,7.5" fill="#FACC15" stroke="#5A4A42" strokeWidth="1.1" />
+          </svg>
+        </div>
+      )}
+
       {/* Medalhão de papel creme aquarelado */}
       <div
         className={[
-          'w-full h-full rounded-full bg-surface border border-sepia/80 shadow-hard-xs overflow-hidden flex items-center justify-center transition-all',
+          'relative w-full h-full rounded-full bg-surface border border-sepia/80 shadow-hard-xs overflow-hidden flex items-center justify-center transition-all',
           hasHotStreak ? 'ring-2 ring-amber-400/80 hot-streak-aura' : '',
+          flowerCleansed ? 'ring-2 ring-flow-green shadow-[0_0_12px_rgba(46,139,87,0.45)]' : '',
+          tomatoSplattered ? 'ring-2 ring-red-500/80' : '',
           isLastPlace ? 'saturate-[0.65] brightness-[0.96]' : '',
         ].join(' ')}
         style={{
@@ -163,11 +215,79 @@ export const BirdAvatar: React.FC<BirdAvatarProps> = ({
       >
         <img
           src={`/art/${def.id}.webp`}
-          alt={def.name}
+          alt={disguised ? 'Ave suspeita' : def.name}
           draggable={false}
           loading="eager"
-          className="w-full h-full object-contain scale-[1.08] drop-shadow-[0_2px_3px_rgba(90,74,66,0.16)]"
+          className={[
+            'w-full h-full object-contain scale-[1.08] drop-shadow-[0_2px_3px_rgba(90,74,66,0.16)] transition-all',
+            disguised ? 'brightness-[0.82] contrast-[1.08]' : '',
+          ].join(' ')}
         />
+
+        {/* Mancha de molho de tomate escorrendo (4+ tomates recebidos) */}
+        {tomatoSplattered && (
+          <svg
+            viewBox="0 0 64 64"
+            aria-label="Manchado de molho de tomate"
+            className="absolute inset-0 w-full h-full pointer-events-none z-10"
+          >
+            <path
+              d="M8 6 C14 14 18 11 22 18 C25 23 23 31 27 32 C31 33 29 22 34 20 C39 18 41 28 45 27 C49 26 48 16 56 12 C60 8 56 2 48 2 L12 2 Z"
+              fill="#DC2626"
+              fillOpacity="0.72"
+            />
+            <circle cx="17" cy="39" r="3.6" fill="#DC2626" fillOpacity="0.7" />
+            <circle cx="47" cy="42" r="2.8" fill="#B91C1C" fillOpacity="0.68" />
+            <circle cx="33" cy="48" r="2.1" fill="#EF4444" fillOpacity="0.65" />
+          </svg>
+        )}
+
+        {/* Nariz de palhaço (errou Aposto Tudo!) */}
+        {shameAccessory === 'clown_nose' && !disguised && (
+          <svg
+            viewBox="0 0 64 64"
+            aria-label="Nariz de palhaço"
+            className="absolute inset-0 w-full h-full pointer-events-none z-20"
+          >
+            <circle cx="32" cy="35" r="8.5" fill="#EF4444" stroke="#7F1D1D" strokeWidth="2.2" />
+            <circle cx="29" cy="32" r="2.4" fill="#FCA5A5" fillOpacity="0.85" />
+          </svg>
+        )}
+
+        {/* Disfarce: Óculos escuros + Bigode falso (Bando Disfarçado) */}
+        {disguised && (
+          <svg
+            viewBox="0 0 64 64"
+            aria-label="Ave disfarçada"
+            className="absolute inset-0 w-full h-full pointer-events-none z-20"
+          >
+            {/* Óculos escuros */}
+            <rect x="13" y="21" width="16" height="10" rx="3.5" fill="#1F2430" stroke="#F8FAFC" strokeWidth="1.6" />
+            <rect x="35" y="21" width="16" height="10" rx="3.5" fill="#1F2430" stroke="#F8FAFC" strokeWidth="1.6" />
+            <path d="M29 25 H35" stroke="#F8FAFC" strokeWidth="2" />
+            <path d="M16 24 L21 29 M38 24 L43 29" stroke="#FFFFFF" strokeOpacity="0.35" strokeWidth="1.5" strokeLinecap="round" />
+            {/* Bigode estiloso */}
+            <path
+              d="M32 38 C28 34 21 35 16 40 C20 43 27 43 32 40 C37 43 44 43 48 40 C43 35 36 34 32 38 Z"
+              fill="#2B211B"
+              stroke="#FFFDF9"
+              strokeWidth="1.1"
+              strokeLinejoin="round"
+            />
+          </svg>
+        )}
+
+        {/* Brilho de Banho de Flor */}
+        {flowerCleansed && (
+          <svg
+            viewBox="0 0 64 64"
+            aria-hidden="true"
+            className="absolute inset-0 w-full h-full pointer-events-none z-20"
+          >
+            <path d="M14 14 L16 19 L21 21 L16 23 L14 28 L12 23 L7 21 L12 19 Z" fill="#FDE047" />
+            <path d="M50 38 L51.5 42 L55.5 43.5 L51.5 45 L50 49 L48.5 45 L44.5 43.5 L48.5 42 Z" fill="#86EFAC" />
+          </svg>
+        )}
       </div>
 
       {/* Mini selo discreto de sequência quente (3x, 4x...) */}

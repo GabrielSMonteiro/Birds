@@ -17,6 +17,11 @@ import {
 } from '../utils/questionTemplates';
 import { pickForbiddenWordForQuestion } from '../utils/forbiddenWords';
 import {
+  drawNextImpostorPair,
+  getRoomImpostorModeEnabled,
+  type ImpostorQuestionPair,
+} from '../utils/chaosEngine';
+import {
   autoGroupAnswers,
   calculateRoundScores,
   isValidAnswer,
@@ -37,6 +42,15 @@ const FALLBACK_SPECIAL_MODIFIERS: Exclude<RoundModifier, 'normal' | 'forbidden_w
   'fast_wind',
   'double_flock',
 ];
+
+const pendingImpostorPairByRound = new Map<string, ImpostorQuestionPair>();
+
+export function getPendingImpostorPairForRound(
+  roomId: string,
+  roundNumber: number
+): ImpostorQuestionPair | null {
+  return pendingImpostorPairByRound.get(`${roomId}:${roundNumber}`) ?? null;
+}
 
 const SPECIAL_TRACKER_PREFIX = 'segue_o_bando_special_tracker_';
 
@@ -208,18 +222,26 @@ export async function startNextRound(
   const nextRoundNumber = (room.current_round ?? 0) + 1;
   const isSuddenDeath = Boolean(options?.isSuddenDeath);
 
-  // 1) Verifica se há perguntas na Cartola Secreta (intercala a cada 2 rodadas com alta prioridade)
+  // 1) Verifica Cartola Secreta e modo opcional Ave Impostora
   const secretQueue = getSecretHatQueue(room.code);
   const shouldUseSecretHat =
     !isSuddenDeath &&
     secretQueue.length > 0 &&
     (nextRoundNumber === 1 || nextRoundNumber % 2 === 1);
 
+  const shouldUseImpostorPair =
+    !isSuddenDeath &&
+    !shouldUseSecretHat &&
+    getRoomImpostorModeEnabled(room.code) &&
+    (options?.players?.length ?? 0) >= 3;
+
   let questionId: number;
   let questionText: string;
   let questionCategory: string;
   let authorName: string | null = null;
   let nextUsedIds = room.used_question_ids ?? [];
+
+  pendingImpostorPairByRound.delete(`${room.id}:${nextRoundNumber}`);
 
   if (shouldUseSecretHat) {
     const secret = popNextSecretHatQuestion(room.code);
@@ -243,6 +265,12 @@ export async function startNextRound(
       nextUsedIds = picked.nextUsedIds;
       saveSeenQuestionIds(nextUsedIds);
     }
+  } else if (shouldUseImpostorPair) {
+    const pair = drawNextImpostorPair();
+    questionId = 90000 + pair.id;
+    questionText = pair.majorityText;
+    questionCategory = pair.category;
+    pendingImpostorPairByRound.set(`${room.id}:${nextRoundNumber}`, pair);
   } else {
     const deckMode = getRoomDeckMode(room.code);
     const mergedUsedIds = mergeUsedQuestionIds(room.used_question_ids ?? []);
@@ -1036,4 +1064,23 @@ export async function returnToLobby(roomId: string): Promise<void> {
   if (error) {
     throw new Error(`Erro ao voltar para o Lobby: ${error.message}`);
   }
+}
+
+/**
+ * Aplica +1 pássaro no líder quando a sala não consegue espantar a Gaivota Ladrã a tempo.
+ */
+export async function applySeagullPenalty(
+  leaderPlayer: Player
+): Promise<{ newBirdsCount: number }> {
+  const supabase = getSupabaseClient();
+  const newBirdsCount = Math.max(0, leaderPlayer.birds_count) + 1;
+  const { error } = await supabase
+    .from('players')
+    .update({ birds_count: newBirdsCount })
+    .eq('id', leaderPlayer.id);
+
+  if (error) {
+    throw new Error(`Erro ao aplicar travessura da Gaivota Ladrã: ${error.message}`);
+  }
+  return { newBirdsCount };
 }

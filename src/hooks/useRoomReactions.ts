@@ -6,11 +6,26 @@ import {
   BIRD_CALL_LABELS,
   playBirdCall,
   playBranchReact,
+  playChoirFanfare,
+  playCleanseSparkle,
   playGavelProtest,
   playPerchBrace,
   playPerchShake,
   playPerchTumble,
+  playSeagullSquawk,
 } from '../utils/sound';
+import {
+  CHOIR_COOLDOWN_MS,
+  CHOIR_WINDOW_MS,
+  FLOWER_CLEANSE_REDUCTION,
+  getRoomImpostorModeEnabled,
+  SEAGULL_DURATION_MS,
+  setRoomImpostorModeEnabled,
+  shouldTriggerChoir,
+  TOMATO_SPLAT_THRESHOLD,
+  type MatchPearl,
+  type ShameAccessory,
+} from '../utils/chaosEngine';
 import {
   getRoomPerchShakeEnabled,
   PERCH_SHAKE_WINDOW_MS,
@@ -57,6 +72,44 @@ export interface PodiumStampPayload {
   rotation: number;
   authorId: string;
   authorName: string;
+}
+
+export interface ChoirBurstPayload {
+  id: string;
+  singerCount: number;
+}
+
+export interface SeagullEventState {
+  id: string;
+  leaderId: string;
+  leaderName: string;
+  clicks: number;
+  clicksNeeded: number;
+  durationMs: number;
+}
+
+export interface SeagullOutcomePayload {
+  id: string;
+  seagullId: string;
+  scaredOff: boolean;
+  leaderId: string;
+  leaderName: string;
+  newLeaderBirds?: number;
+}
+
+export interface LeaderPrankPayload {
+  id: string;
+  fromName: string;
+  targetPlayerId: string;
+  forRoundNumber: number;
+}
+
+export interface ImpostorRoundPayload {
+  roundNumber: number;
+  impostorPlayerId: string;
+  impostorName: string;
+  impostorQuestionText: string;
+  majorityQuestionText: string;
 }
 
 export interface PlayerLeftPayload {
@@ -268,6 +321,20 @@ export function useRoomReactions({
   const [perchActivity, setPerchActivity] = useState<Record<string, PerchActivityState>>({});
   const [recentPerchTumble, setRecentPerchTumble] = useState<PerchTumblePayload | null>(null);
   const [recentPerchHold, setRecentPerchHold] = useState<PerchHoldPayload | null>(null);
+  const [tomatoSplatteredIds, setTomatoSplatteredIds] = useState<Record<string, boolean>>({});
+  const [flowerCleansedIds, setFlowerCleansedIds] = useState<Record<string, boolean>>({});
+  const [shameAccessories, setShameAccessories] = useState<Record<string, ShameAccessory>>({});
+  const [matchPearl, setMatchPearl] = useState<MatchPearl | null>(null);
+  const [choirBurst, setChoirBurst] = useState<ChoirBurstPayload | null>(null);
+  const [seagullEvent, setSeagullEvent] = useState<SeagullEventState | null>(null);
+  const [seagullOutcome, setSeagullOutcome] = useState<SeagullOutcomePayload | null>(null);
+  const [activeLeaderPrank, setActiveLeaderPrank] = useState<LeaderPrankPayload | null>(null);
+  const [prankUsedByMe, setPrankUsedByMe] = useState(false);
+  const [disguisedRoundNumber, setDisguisedRoundNumber] = useState<number | null>(null);
+  const [impostorModeEnabled, setImpostorModeEnabled] = useState<boolean>(() =>
+    roomCode ? getRoomImpostorModeEnabled(roomCode) : false
+  );
+  const [activeImpostorRound, setActiveImpostorRound] = useState<ImpostorRoundPayload | null>(null);
   const [secretPool, setSecretPool] = useState<SecretPoolState>(() => {
     if (isHost && roomCode) {
       const q = getSecretHatQueue(roomCode);
@@ -301,9 +368,25 @@ export function useRoomReactions({
   perchShakeEnabledRef.current = perchShakeEnabled;
   const lastPerchTumbleRoundRef = useRef<number | null>(lastPerchTumbleRound);
   lastPerchTumbleRoundRef.current = lastPerchTumbleRound;
+  const playersCountRef = useRef<number>(playersCount);
+  playersCountRef.current = playersCount;
+  const tomatoHitsRef = useRef<Record<string, number>>({});
+  const tomatoSplatteredRef = useRef<Record<string, boolean>>({});
+  const choirCallsRef = useRef<{ playerId: string; at: number }[]>([]);
+  const lastChoirAtRef = useRef<number>(0);
+  const impostorModeEnabledRef = useRef<boolean>(impostorModeEnabled);
+  impostorModeEnabledRef.current = impostorModeEnabled;
+  const disguisedRoundRef = useRef<number | null>(disguisedRoundNumber);
+  disguisedRoundRef.current = disguisedRoundNumber;
+  const activeImpostorRoundRef = useRef<ImpostorRoundPayload | null>(activeImpostorRound);
+  activeImpostorRoundRef.current = activeImpostorRound;
+  const shameAccessoriesRef = useRef<Record<string, ShameAccessory>>(shameAccessories);
+  shameAccessoriesRef.current = shameAccessories;
+  const matchPearlRef = useRef<MatchPearl | null>(matchPearl);
+  matchPearlRef.current = matchPearl;
   const seenIdsRef = useRef<Set<string>>(new Set());
 
-  // Zera contadores efêmeros de galhos, poleiros e carimbos ao trocar de rodada/partida
+  // Zera contadores efêmeros de galhos, poleiros, tomate e carimbos ao trocar de rodada/partida
   useEffect(() => {
     setActiveProtests({});
     setProtestCounts({});
@@ -313,12 +396,18 @@ export function useRoomReactions({
     setPodiumStamps([]);
     perchEventsRef.current = {};
     setPerchActivity({});
+    tomatoHitsRef.current = {};
+    tomatoSplatteredRef.current = {};
+    setTomatoSplatteredIds({});
+    setFlowerCleansedIds({});
+    setSeagullEvent(null);
   }, [roundKey]);
 
-  // Sincroniza preferência inicial do Host ao abrir/mudar sala
+  // Sincroniza preferências iniciais do Host ao abrir/mudar sala
   useEffect(() => {
     if (isHost && roomCode) {
       setPerchShakeEnabled(getRoomPerchShakeEnabled(roomCode));
+      setImpostorModeEnabled(getRoomImpostorModeEnabled(roomCode));
     }
   }, [isHost, roomCode]);
 
@@ -404,6 +493,34 @@ export function useRoomReactions({
 
     birdCallTimersRef.current.set(payload.playerId, timerId);
     timersRef.current.push(timerId);
+
+    // Easter egg: Coro do Bando (3+ cantos em janela curta)
+    const now = Date.now();
+    const recentCalls = choirCallsRef.current.filter((c) => now - c.at <= CHOIR_WINDOW_MS);
+    recentCalls.push({ playerId: payload.playerId, at: now });
+    choirCallsRef.current = recentCalls;
+
+    const totalPlayers = Math.max(2, playersCountRef.current || 3);
+    if (
+      now - lastChoirAtRef.current >= CHOIR_COOLDOWN_MS &&
+      shouldTriggerChoir(
+        recentCalls.map((c) => c.playerId),
+        totalPlayers
+      )
+    ) {
+      lastChoirAtRef.current = now;
+      choirCallsRef.current = [];
+      const burst: ChoirBurstPayload = {
+        id: createEventId(),
+        singerCount: Math.max(2, new Set(recentCalls.map((c) => c.playerId)).size),
+      };
+      setChoirBurst(burst);
+      playChoirFanfare();
+      const burstTimer = window.setTimeout(() => {
+        setChoirBurst((curr) => (curr?.id === burst.id ? null : curr));
+      }, 2600);
+      timersRef.current.push(burstTimer);
+    }
   }, []);
 
   const triggerThrowItem = useCallback((payload: ThrowItemPayload) => {
@@ -411,6 +528,41 @@ export function useRoomReactions({
     seenIdsRef.current.add(payload.id);
 
     setIncomingThrows((prev) => [...prev.slice(-(MAX_SIMULTANEOUS_THROWS - 1)), payload]);
+
+    // Mancha de Molho de Tomate (4+ tomates) + Banho de Flor (flores limpam)
+    const targetId = payload.toPlayerId;
+    if (payload.item === 'tomato') {
+      const nextHits = (tomatoHitsRef.current[targetId] ?? 0) + 1;
+      tomatoHitsRef.current[targetId] = nextHits;
+      if (nextHits >= TOMATO_SPLAT_THRESHOLD && !tomatoSplatteredRef.current[targetId]) {
+        tomatoSplatteredRef.current[targetId] = true;
+        setTomatoSplatteredIds((prev) => ({ ...prev, [targetId]: true }));
+      }
+    } else if (payload.item === 'flower') {
+      const currentHits = tomatoHitsRef.current[targetId] ?? 0;
+      const nextHits = Math.max(0, currentHits - FLOWER_CLEANSE_REDUCTION);
+      tomatoHitsRef.current[targetId] = nextHits;
+      if (tomatoSplatteredRef.current[targetId] && nextHits <= TOMATO_SPLAT_THRESHOLD - FLOWER_CLEANSE_REDUCTION * 2) {
+        tomatoSplatteredRef.current[targetId] = false;
+        setTomatoSplatteredIds((prev) => {
+          if (!prev[targetId]) return prev;
+          const copy = { ...prev };
+          delete copy[targetId];
+          return copy;
+        });
+        setFlowerCleansedIds((prev) => ({ ...prev, [targetId]: true }));
+        playCleanseSparkle();
+        const cleanTimer = window.setTimeout(() => {
+          setFlowerCleansedIds((prev) => {
+            if (!prev[targetId]) return prev;
+            const copy = { ...prev };
+            delete copy[targetId];
+            return copy;
+          });
+        }, 3200);
+        timersRef.current.push(cleanTimer);
+      }
+    }
 
     const cleanupId = window.setTimeout(() => {
       setIncomingThrows((prev) => prev.filter((t) => t.id !== payload.id));
@@ -715,6 +867,107 @@ export function useRoomReactions({
         if (!isHost || !roomCode) return;
         broadcastSecretSync(getSecretHatQueue(roomCode));
         broadcastPerchSettings(perchShakeEnabledRef.current, lastPerchTumbleRoundRef.current);
+        channel.send({
+          type: 'broadcast',
+          event: 'sync_impostor_settings',
+          payload: { enabled: impostorModeEnabledRef.current },
+        });
+        if (disguisedRoundRef.current !== null) {
+          channel.send({
+            type: 'broadcast',
+            event: 'sync_disguised_round',
+            payload: { roundNumber: disguisedRoundRef.current },
+          });
+        }
+        if (activeImpostorRoundRef.current) {
+          channel.send({
+            type: 'broadcast',
+            event: 'sync_impostor_round',
+            payload: activeImpostorRoundRef.current,
+          });
+        }
+        if (Object.keys(shameAccessoriesRef.current).length > 0) {
+          channel.send({
+            type: 'broadcast',
+            event: 'sync_shame_accessories',
+            payload: { accessories: shameAccessoriesRef.current },
+          });
+        }
+        if (matchPearlRef.current) {
+          channel.send({
+            type: 'broadcast',
+            event: 'sync_match_pearl',
+            payload: { pearl: matchPearlRef.current },
+          });
+        }
+      })
+      .on('broadcast', { event: 'seagull_spawn' }, ({ payload }) => {
+        if (!payload || !payload.id || !payload.leaderId) return;
+        const ev = payload as SeagullEventState;
+        if (seenIdsRef.current.has(ev.id)) return;
+        seenIdsRef.current.add(ev.id);
+        setSeagullEvent(ev);
+        playSeagullSquawk();
+      })
+      .on('broadcast', { event: 'seagull_click' }, ({ payload }) => {
+        if (!payload || !payload.seagullId) return;
+        setSeagullEvent((curr) =>
+          curr && curr.id === payload.seagullId
+            ? { ...curr, clicks: curr.clicks + 1 }
+            : curr
+        );
+      })
+      .on('broadcast', { event: 'seagull_outcome' }, ({ payload }) => {
+        if (!payload || !payload.id) return;
+        const out = payload as SeagullOutcomePayload;
+        if (seenIdsRef.current.has(out.id)) return;
+        seenIdsRef.current.add(out.id);
+        setSeagullEvent(null);
+        setSeagullOutcome(out);
+        if (out.scaredOff) {
+          playCleanseSparkle();
+        } else {
+          playSeagullSquawk();
+        }
+        const tId = window.setTimeout(() => {
+          setSeagullOutcome((curr) => (curr?.id === out.id ? null : curr));
+        }, 4200);
+        timersRef.current.push(tId);
+      })
+      .on('broadcast', { event: 'prank_flip_leader' }, ({ payload }) => {
+        if (!payload || !payload.id || !payload.targetPlayerId) return;
+        setActiveLeaderPrank(payload as LeaderPrankPayload);
+      })
+      .on('broadcast', { event: 'sync_shame_accessories' }, ({ payload }) => {
+        if (!payload || typeof payload.accessories !== 'object') return;
+        setShameAccessories(payload.accessories as Record<string, ShameAccessory>);
+      })
+      .on('broadcast', { event: 'sync_match_pearl' }, ({ payload }) => {
+        if (!payload) return;
+        setMatchPearl((payload.pearl ?? null) as MatchPearl | null);
+      })
+      .on('broadcast', { event: 'sync_disguised_round' }, ({ payload }) => {
+        if (!payload) return;
+        setDisguisedRoundNumber(
+          typeof payload.roundNumber === 'number' ? payload.roundNumber : null
+        );
+      })
+      .on('broadcast', { event: 'sync_impostor_settings' }, ({ payload }) => {
+        if (!payload || typeof payload.enabled !== 'boolean') return;
+        setImpostorModeEnabled(payload.enabled);
+      })
+      .on('broadcast', { event: 'sync_impostor_round' }, ({ payload }) => {
+        if (!payload) {
+          setActiveImpostorRound(null);
+          return;
+        }
+        if (payload.clear) {
+          setActiveImpostorRound(null);
+          return;
+        }
+        if (typeof payload.roundNumber === 'number' && payload.impostorPlayerId) {
+          setActiveImpostorRound(payload as ImpostorRoundPayload);
+        }
       })
       .on('broadcast', { event: 'perch_shake' }, ({ payload }) => {
         if (!payload || !payload.id || !payload.targetPlayerId || !payload.shakerPlayerId) return;
@@ -1149,6 +1402,188 @@ export function useRoomReactions({
     }
   }, [isHost, broadcastPerchSettings]);
 
+  const setImpostorModeSetting = useCallback(
+    async (nextEnabled: boolean) => {
+      setImpostorModeEnabled(nextEnabled);
+      if (roomCode) {
+        setRoomImpostorModeEnabled(roomCode, nextEnabled);
+      }
+      if (channelRef.current) {
+        await channelRef.current.send({
+          type: 'broadcast',
+          event: 'sync_impostor_settings',
+          payload: { enabled: nextEnabled },
+        });
+      }
+    },
+    [roomCode]
+  );
+
+  const broadcastDisguisedRound = useCallback(async (roundNumber: number | null) => {
+    setDisguisedRoundNumber(roundNumber);
+    if (channelRef.current) {
+      await channelRef.current.send({
+        type: 'broadcast',
+        event: 'sync_disguised_round',
+        payload: { roundNumber },
+      });
+    }
+  }, []);
+
+  const broadcastImpostorRound = useCallback(async (payload: ImpostorRoundPayload | null) => {
+    setActiveImpostorRound(payload);
+    if (channelRef.current) {
+      await channelRef.current.send({
+        type: 'broadcast',
+        event: 'sync_impostor_round',
+        payload: payload ?? { clear: true },
+      });
+    }
+  }, []);
+
+  const broadcastShameAccessories = useCallback(
+    async (accessories: Record<string, ShameAccessory>) => {
+      setShameAccessories(accessories);
+      if (channelRef.current) {
+        await channelRef.current.send({
+          type: 'broadcast',
+          event: 'sync_shame_accessories',
+          payload: { accessories },
+        });
+      }
+    },
+    []
+  );
+
+  const broadcastMatchPearl = useCallback(async (pearl: MatchPearl | null) => {
+    setMatchPearl(pearl);
+    if (channelRef.current) {
+      await channelRef.current.send({
+        type: 'broadcast',
+        event: 'sync_match_pearl',
+        payload: { pearl },
+      });
+    }
+  }, []);
+
+  const spawnSeagullEvent = useCallback(
+    async (leaderId: string, leaderName: string, clicksNeeded: number) => {
+      const ev: SeagullEventState = {
+        id: createEventId(),
+        leaderId,
+        leaderName,
+        clicks: 0,
+        clicksNeeded,
+        durationMs: SEAGULL_DURATION_MS,
+      };
+      seenIdsRef.current.add(ev.id);
+      setSeagullEvent(ev);
+      playSeagullSquawk();
+      if (channelRef.current) {
+        await channelRef.current.send({
+          type: 'broadcast',
+          event: 'seagull_spawn',
+          payload: ev,
+        });
+      }
+      return ev;
+    },
+    []
+  );
+
+  const sendSeagullClick = useCallback(async () => {
+    setSeagullEvent((curr) => {
+      if (!curr) return null;
+      const next = { ...curr, clicks: curr.clicks + 1 };
+      if (channelRef.current) {
+        void channelRef.current.send({
+          type: 'broadcast',
+          event: 'seagull_click',
+          payload: { seagullId: curr.id, by: playerId },
+        });
+      }
+      return next;
+    });
+  }, [playerId]);
+
+  const broadcastSeagullOutcome = useCallback(
+    async (data: Omit<SeagullOutcomePayload, 'id'>) => {
+      const payload: SeagullOutcomePayload = {
+        ...data,
+        id: createEventId(),
+      };
+      seenIdsRef.current.add(payload.id);
+      setSeagullEvent(null);
+      setSeagullOutcome(payload);
+      if (payload.scaredOff) {
+        playCleanseSparkle();
+      } else {
+        playSeagullSquawk();
+      }
+      const tId = window.setTimeout(() => {
+        setSeagullOutcome((curr) => (curr?.id === payload.id ? null : curr));
+      }, 4200);
+      timersRef.current.push(tId);
+      if (channelRef.current) {
+        await channelRef.current.send({
+          type: 'broadcast',
+          event: 'seagull_outcome',
+          payload,
+        });
+      }
+    },
+    []
+  );
+
+  const sendLeaderPrank = useCallback(
+    async (targetPlayerId: string, forRoundNumber: number) => {
+      if (prankUsedByMe || !playerId) return;
+      setPrankUsedByMe(true);
+      const payload: LeaderPrankPayload = {
+        id: createEventId(),
+        fromName: playerName,
+        targetPlayerId,
+        forRoundNumber,
+      };
+      setActiveLeaderPrank(payload);
+      if (channelRef.current) {
+        await channelRef.current.send({
+          type: 'broadcast',
+          event: 'prank_flip_leader',
+          payload,
+        });
+      }
+    },
+    [prankUsedByMe, playerId, playerName]
+  );
+
+  const resetMatchChaosState = useCallback(() => {
+    setPrankUsedByMe(false);
+    setActiveLeaderPrank(null);
+    setSeagullEvent(null);
+    setSeagullOutcome(null);
+    setShameAccessories({});
+    setMatchPearl(null);
+    setDisguisedRoundNumber(null);
+    setActiveImpostorRound(null);
+    tomatoHitsRef.current = {};
+    tomatoSplatteredRef.current = {};
+    setTomatoSplatteredIds({});
+    setFlowerCleansedIds({});
+    if (isHost) {
+      void broadcastShameAccessories({});
+      void broadcastMatchPearl(null);
+      void broadcastDisguisedRound(null);
+      void broadcastImpostorRound(null);
+    }
+  }, [
+    isHost,
+    broadcastShameAccessories,
+    broadcastMatchPearl,
+    broadcastDisguisedRound,
+    broadcastImpostorRound,
+  ]);
+
   const sendPlayerLeft = useCallback(async () => {
     if (!playerId || !channelRef.current) return;
     const payload: PlayerLeftPayload = {
@@ -1201,5 +1636,27 @@ export function useRoomReactions({
     broadcastPerchTumble,
     broadcastPerchHold,
     resetPerchCooldown,
+    tomatoSplatteredIds,
+    flowerCleansedIds,
+    shameAccessories,
+    broadcastShameAccessories,
+    matchPearl,
+    broadcastMatchPearl,
+    choirBurst,
+    seagullEvent,
+    seagullOutcome,
+    spawnSeagullEvent,
+    sendSeagullClick,
+    broadcastSeagullOutcome,
+    activeLeaderPrank,
+    prankUsedByMe,
+    sendLeaderPrank,
+    disguisedRoundNumber,
+    broadcastDisguisedRound,
+    impostorModeEnabled,
+    setImpostorModeSetting,
+    activeImpostorRound,
+    broadcastImpostorRound,
+    resetMatchChaosState,
   };
 }

@@ -45,6 +45,7 @@ import {
   type ReactionKey,
   type ThrowableItem,
 } from '../../hooks/useRoomReactions';
+import type { MatchPearl } from '../../utils/chaosEngine';
 import type { Answer, Player, Room, Round } from '../../types/game';
 
 interface FinishedViewProps {
@@ -66,6 +67,7 @@ interface FinishedViewProps {
     yPercent: number,
     text?: string
   ) => void;
+  matchPearl?: MatchPearl | null;
   onLeaveRoom: () => Promise<void>;
   onRoomOptimisticUpdate: (patch: Partial<Room>) => void;
   onPlayersOptimisticUpdate: React.Dispatch<React.SetStateAction<Player[]>>;
@@ -103,6 +105,7 @@ export const FinishedView: React.FC<FinishedViewProps> = ({
   isThrowThrottled,
   podiumStamps = [],
   onAddPodiumStamp,
+  matchPearl = null,
   onLeaveRoom,
   onRoomOptimisticUpdate,
   onPlayersOptimisticUpdate,
@@ -849,6 +852,34 @@ export const FinishedView: React.FC<FinishedViewProps> = ({
               </>
             )}
           </TactileButton>
+
+          {/* Destaque "Pérola da Partida" (resposta que mais recebeu "Quê?!") */}
+          {matchPearl && (
+            <motion.div
+              initial={{ opacity: 0, y: 10, scale: 0.96 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              transition={{ delay: 0.15, type: 'spring', stiffness: 280, damping: 22 }}
+              className="w-full max-w-md mx-auto bg-rebel-coral-soft/85 border-2 border-rebel-coral rounded-card shadow-hard p-3.5 text-center space-y-1.5"
+            >
+              <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-surface border border-rebel-coral/60 text-[10px] font-display font-extrabold text-rebel-coral uppercase tracking-wide">
+                <span>Pérola da Partida · {matchPearl.whatCount}× “Quê?!”</span>
+              </div>
+              <p className="font-hand text-2xl sm:text-3xl text-ink leading-tight break-words">
+                “{matchPearl.answerText}”
+              </p>
+              <div className="flex items-center justify-center gap-1.5 text-xs font-sans font-semibold text-ink-muted">
+                <BirdAvatar birdId={matchPearl.playerBird} size="xs" />
+                <span>
+                  por <strong className="text-ink font-display">{matchPearl.playerName}</strong> (Rodada {matchPearl.roundNumber})
+                </span>
+              </div>
+              {matchPearl.questionText && (
+                <p className="text-[11px] font-sans text-ink-muted/90 italic leading-snug">
+                  Na pergunta: “{matchPearl.questionText}”
+                </p>
+              )}
+            </motion.div>
+          )}
         </div>
 
         {/* Grade dos 4 Prêmios Divertidos (2x2 desktop, 1x4 mobile) */}

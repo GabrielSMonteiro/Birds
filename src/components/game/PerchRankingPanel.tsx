@@ -16,6 +16,7 @@ import type {
   PerchHoldPayload,
   PerchTumblePayload,
 } from '../../hooks/useRoomReactions';
+import type { PlayerMemeVisual } from '../../utils/chaosEngine';
 import type { Player } from '../../types/game';
 
 interface PerchRankingPanelProps {
@@ -30,6 +31,11 @@ interface PerchRankingPanelProps {
   recentHold: PerchHoldPayload | null;
   isThrottled?: boolean;
   onShakePerch: (targetPlayerId: string, perchKind: PerchKind) => void;
+  /** Rodada especial "Bando Disfarçado": oculta identidades e aplica disfarce */
+  disguised?: boolean;
+  disguisedAliases?: Record<string, string>;
+  /** Efeitos visuais de meme por jogador (molho de tomate, acessórios da vergonha) */
+  playerMemeVisuals?: Record<string, PlayerMemeVisual>;
   variant?: 'sidebar' | 'strip';
   className?: string;
 }
@@ -171,6 +177,9 @@ export const PerchRankingPanel: React.FC<PerchRankingPanelProps> = ({
   recentHold,
   isThrottled = false,
   onShakePerch,
+  disguised = false,
+  disguisedAliases,
+  playerMemeVisuals,
   variant = 'sidebar',
   className = '',
 }) => {
@@ -311,6 +320,12 @@ export const PerchRankingPanel: React.FC<PerchRankingPanelProps> = ({
             );
             const displayRank = firstSameScoreIdx >= 0 ? firstSameScoreIdx + 1 : index + 1;
 
+            const displayName =
+              disguised && !isMe
+                ? disguisedAliases?.[player.id] ?? `Ave #${index + 1}`
+                : player.name;
+            const meme = playerMemeVisuals?.[player.id];
+
             return (
               <motion.button
                 key={player.id}
@@ -338,18 +353,18 @@ export const PerchRankingPanel: React.FC<PerchRankingPanelProps> = ({
                 }
                 title={
                   isLast
-                    ? `${player.name} já está na base (${perch.label})`
+                    ? `${displayName} já está na base`
                     : isMe
                     ? activeShakers > 0
-                      ? `Clique rápido para se segurar no ${perch.label.toLowerCase()}!`
-                      : `Seu ${perch.label.toLowerCase()}`
+                      ? 'Clique rápido para se segurar!'
+                      : 'Seu poleiro'
                     : canDrop
-                    ? `Sacudir ${perch.label.toLowerCase()} de ${player.name}!`
-                    : `${perch.label} de ${player.name}`
+                    ? `Sacudir poleiro de ${displayName}!`
+                    : `Poleiro de ${displayName}`
                 }
                 className={[
                   'relative text-left rounded-btn border transition-all touch-manipulation flex flex-col items-center',
-                  isSidebar ? 'w-full px-2 pt-2 pb-1.5' : 'min-w-[116px] shrink-0 px-2 pt-2 pb-1.5',
+                  isSidebar ? 'w-full px-2 pt-2 pb-1.5' : 'min-w-[110px] shrink-0 px-2 pt-2 pb-1.5',
                   isJustFallen
                     ? 'bg-rebel-coral-soft border-rebel-coral ring-2 ring-rebel-coral/60'
                     : isMe && activeShakers > 0
@@ -377,7 +392,7 @@ export const PerchRankingPanel: React.FC<PerchRankingPanelProps> = ({
                     {displayRank}º
                   </span>
                   <span className="flex-1 truncate text-ink font-bold text-[11px] px-0.5">
-                    {player.name}
+                    {displayName}
                     {isMe ? ' (vc)' : ''}
                   </span>
                   <span className="font-extrabold text-ink tabular-nums shrink-0">
@@ -385,18 +400,22 @@ export const PerchRankingPanel: React.FC<PerchRankingPanelProps> = ({
                   </span>
                 </div>
 
-                {/* Ave empoleirada diretamente sobre o poleiro ilustrado */}
+                {/* Ave empoleirada diretamente sobre o ícone ilustrado do poleiro */}
                 <div
                   className={[
                     'relative flex flex-col items-center w-full',
-                    player.player_token === hostToken ? 'pt-2' : 'pt-0.5',
+                    player.player_token === hostToken && !disguised ? 'pt-2' : 'pt-0.5',
                   ].join(' ')}
                 >
                   <div className="-mb-2.5 relative z-10">
                     <BirdAvatar
                       birdId={player.avatar_bird}
                       size="xs"
-                      isHost={player.player_token === hostToken}
+                      isHost={!disguised && player.player_token === hostToken}
+                      disguised={disguised}
+                      tomatoSplattered={meme?.tomatoSplattered}
+                      flowerCleansed={meme?.flowerCleansed}
+                      shameAccessory={meme?.shameAccessory}
                     />
                   </div>
                   <div className="w-full max-w-[112px]">
@@ -404,8 +423,8 @@ export const PerchRankingPanel: React.FC<PerchRankingPanelProps> = ({
                   </div>
                 </div>
 
-                {/* Ação contextual / Barra de tremor */}
-                {activeShakers > 0 && requiredShakers ? (
+                {/* Barra de tremor apenas enquanto estiver sendo sacudido */}
+                {activeShakers > 0 && requiredShakers && (
                   <div className="w-full mt-1 space-y-0.5">
                     <div className="flex items-center justify-between text-[9px] font-display font-extrabold leading-none">
                       <span className={isDanger ? 'text-rebel-coral' : 'text-amber-600'}>
@@ -430,16 +449,6 @@ export const PerchRankingPanel: React.FC<PerchRankingPanelProps> = ({
                       />
                     </div>
                   </div>
-                ) : (
-                  <span className="mt-0.5 text-[9px] font-sans font-semibold text-ink-muted leading-none truncate max-w-full">
-                    {isLast
-                      ? `${perch.label} · Base`
-                      : isMe
-                      ? perch.label
-                      : canDrop
-                      ? `Sacudir ${perch.label.toLowerCase()}`
-                      : perch.label}
-                  </span>
                 )}
               </motion.button>
             );

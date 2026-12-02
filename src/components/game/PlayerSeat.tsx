@@ -3,6 +3,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { X, Pencil } from 'lucide-react';
 import { BirdAvatar } from '../birds/BirdAvatar';
 import type { BirdId } from '../birds/BirdAvatar';
+import type { PlayerMemeVisual } from '../../utils/chaosEngine';
 
 export interface PlayerSeatData {
   id: string;
@@ -16,6 +17,8 @@ export interface PlayerSeatData {
   isLastPlace?: boolean;
   hasHotStreak?: boolean;
   streakCount?: number;
+  memeVisual?: PlayerMemeVisual;
+  disguised?: boolean;
 }
 
 interface PlayerSeatProps {
@@ -62,6 +65,8 @@ export const PlayerSeat = forwardRef<HTMLDivElement, PlayerSeatProps>(
       isLastPlace = false,
       hasHotStreak = false,
       streakCount,
+      memeVisual,
+      disguised = false,
     } = player;
 
     return (
@@ -143,6 +148,10 @@ export const PlayerSeat = forwardRef<HTMLDivElement, PlayerSeatProps>(
               isLastPlace={isLastPlace}
               hasHotStreak={hasHotStreak}
               streakCount={streakCount}
+              tomatoSplattered={memeVisual?.tomatoSplattered}
+              flowerCleansed={memeVisual?.flowerCleansed}
+              shameAccessory={memeVisual?.shameAccessory}
+              disguised={disguised}
             />
             <span
               className="absolute -bottom-0.5 -right-0.5 w-5 h-5 rounded-full bg-surface group-hover:bg-nest text-ink border border-ink shadow-hard-xs flex items-center justify-center transition-colors"
@@ -160,6 +169,10 @@ export const PlayerSeat = forwardRef<HTMLDivElement, PlayerSeatProps>(
             isLastPlace={isLastPlace}
             hasHotStreak={hasHotStreak}
             streakCount={streakCount}
+            tomatoSplattered={memeVisual?.tomatoSplattered}
+            flowerCleansed={memeVisual?.flowerCleansed}
+            shameAccessory={memeVisual?.shameAccessory}
+            disguised={disguised}
           />
         )}
 

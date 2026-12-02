@@ -15,6 +15,7 @@ import {
   ChevronUp,
   MessageCircle,
   Bot,
+  EyeOff,
 } from 'lucide-react';
 import { TactileButton } from '../ui/TactileButton';
 import { TactileCard } from '../ui/TactileCard';
@@ -54,6 +55,7 @@ import {
   MAX_SECRET_QUESTIONS_PER_PLAYER,
 } from '../../utils/secretHat';
 import type { SecretPoolState, ThrowableItem } from '../../hooks/useRoomReactions';
+import type { PlayerMemeVisual } from '../../utils/chaosEngine';
 import type { GameMode, Player, Room } from '../../types/game';
 
 interface LobbyViewProps {
@@ -71,6 +73,9 @@ interface LobbyViewProps {
   onSubmitSecretQuestion: (text: string) => Promise<{ ok: boolean; error?: string }>;
   perchShakeEnabled?: boolean;
   onTogglePerchShake?: (enabled: boolean) => void;
+  impostorModeEnabled?: boolean;
+  onToggleImpostorMode?: (enabled: boolean) => void;
+  playerMemeVisuals?: Record<string, PlayerMemeVisual>;
   onLeaveRoom: () => Promise<void>;
   setRoomOptimistic: React.Dispatch<React.SetStateAction<Room | null>>;
   setPlayersOptimistic: React.Dispatch<React.SetStateAction<Player[]>>;
@@ -97,6 +102,9 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
   onSubmitSecretQuestion,
   perchShakeEnabled = true,
   onTogglePerchShake,
+  impostorModeEnabled = false,
+  onToggleImpostorMode,
+  playerMemeVisuals,
   onLeaveRoom,
   setRoomOptimistic,
   setPlayersOptimistic,
@@ -586,6 +594,7 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
                       birdCount: p.birds_count,
                       isHost: isPlayerHost,
                       isConnected: p.is_connected,
+                      memeVisual: playerMemeVisuals?.[p.id],
                     }}
                     compact
                     isCurrentPlayer={isMe}
@@ -1009,7 +1018,7 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
                               Rodadas Especiais
                             </span>
                             <span className="block text-[10px] font-sans text-ink-muted truncate">
-                              Ninho Dourado, Vento 12s, Dobrado, Bico Calado
+                              Ninho Dourado, Vento 12s, Dobrado, Bico Calado, Disfarçado
                             </span>
                           </div>
                         </div>
@@ -1039,43 +1048,74 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
                         </button>
                       </div>
 
-                      {/* Linha 5: Poleiros Clicáveis (80% sacode para derrubar, cooldown 3 rodadas) */}
-                      {onTogglePerchShake && (
-                        <div className="pt-2.5 border-t border-ink/15 flex items-center justify-between gap-2.5">
-                          <div className="flex items-center gap-2 min-w-0">
-                            <Feather size={18} className="text-flow-green shrink-0 ml-0.5" strokeWidth={2.4} />
-                            <div className="min-w-0">
-                              <span className="block text-xs font-display font-extrabold text-ink leading-tight">
-                                Poleiros Clicáveis
-                              </span>
-                              <span className="block text-[10px] font-sans text-ink-muted truncate">
-                                80% sacode pra derrubar (+1 pássaro · 3 rodadas)
-                              </span>
-                            </div>
-                          </div>
-
-                          <button
-                            type="button"
-                            role="switch"
-                            aria-checked={perchShakeEnabled}
-                            aria-label="Alternar Poleiros Clicáveis"
-                            onClick={() => {
-                              playPop();
-                              onTogglePerchShake(!perchShakeEnabled);
-                            }}
-                            className={[
-                              'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border-[1.5px] font-display font-extrabold text-[11px] transition-all cursor-pointer touch-manipulation shrink-0',
-                              perchShakeEnabled ? 'lobby-pill-selected' : 'lobby-pill-idle',
-                            ].join(' ')}
-                          >
-                            <span
+                      {/* Linha 5: Modos extras compactos lado a lado (Poleiros Clicáveis + Ave Impostora) */}
+                      {(onTogglePerchShake || onToggleImpostorMode) && (
+                        <div className="pt-2.5 border-t border-ink/15 grid grid-cols-2 gap-2">
+                          {onTogglePerchShake && (
+                            <button
+                              type="button"
+                              role="switch"
+                              aria-checked={perchShakeEnabled}
+                              aria-label="Alternar Poleiros Clicáveis"
+                              title="80% sacode para tentar derrubar quem está acima (+1 pássaro · cooldown 3 rodadas)"
+                              onClick={() => {
+                                playPop();
+                                onTogglePerchShake(!perchShakeEnabled);
+                              }}
                               className={[
-                                'w-2 h-2 rounded-full',
-                                perchShakeEnabled ? 'bg-[#2A2118]' : 'bg-ink-muted/45',
+                                'flex items-center justify-between gap-1.5 px-2.5 py-1.5 rounded-btn border-[1.5px] transition-all cursor-pointer touch-manipulation text-left',
+                                perchShakeEnabled ? 'lobby-pill-selected' : 'lobby-pill-idle',
                               ].join(' ')}
-                            />
-                            <span>{perchShakeEnabled ? 'Ativados' : 'Off'}</span>
-                          </button>
+                            >
+                              <div className="flex items-center gap-1.5 min-w-0">
+                                <Feather size={14} className="shrink-0" strokeWidth={2.5} />
+                                <div className="min-w-0">
+                                  <span className="block font-display font-extrabold text-[11px] leading-tight truncate">
+                                    Poleiros
+                                  </span>
+                                  <span className="block lobby-pill-sub font-sans text-[9px] leading-tight truncate">
+                                    Sacudir (80%)
+                                  </span>
+                                </div>
+                              </div>
+                              <span className="font-display font-extrabold text-[10px] shrink-0">
+                                {perchShakeEnabled ? 'ON' : 'Off'}
+                              </span>
+                            </button>
+                          )}
+
+                          {onToggleImpostorMode && (
+                            <button
+                              type="button"
+                              role="switch"
+                              aria-checked={impostorModeEnabled}
+                              aria-label="Alternar Ave Impostora"
+                              title="1 jogador secreto recebe uma pergunta parecida, mas diferente (3+ jogadores)"
+                              onClick={() => {
+                                playPop();
+                                onToggleImpostorMode(!impostorModeEnabled);
+                              }}
+                              className={[
+                                'flex items-center justify-between gap-1.5 px-2.5 py-1.5 rounded-btn border-[1.5px] transition-all cursor-pointer touch-manipulation text-left',
+                                impostorModeEnabled ? 'lobby-pill-selected' : 'lobby-pill-idle',
+                              ].join(' ')}
+                            >
+                              <div className="flex items-center gap-1.5 min-w-0">
+                                <EyeOff size={14} className="shrink-0" strokeWidth={2.5} />
+                                <div className="min-w-0">
+                                  <span className="block font-display font-extrabold text-[11px] leading-tight truncate">
+                                    Impostora
+                                  </span>
+                                  <span className="block lobby-pill-sub font-sans text-[9px] leading-tight truncate">
+                                    Pergunta secreta
+                                  </span>
+                                </div>
+                              </div>
+                              <span className="font-display font-extrabold text-[10px] shrink-0">
+                                {impostorModeEnabled ? 'ON' : 'Off'}
+                              </span>
+                            </button>
+                          )}
                         </div>
                       )}
                     </div>
@@ -1102,6 +1142,7 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
                         · {room.timer_seconds}s · Especiais{' '}
                         {specialRoundsEnabled ? 'ON' : 'OFF'} · Poleiros{' '}
                         {perchShakeEnabled ? 'ON' : 'OFF'}
+                        {impostorModeEnabled ? ' · Impostora ON' : ''}
                       </span>
                     </div>
 
