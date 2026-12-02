@@ -1,0 +1,20 @@
+# Créditos dos Cantos Reais das Aves (Wikimedia Commons)
+
+Todas as gravações abaixo foram recortadas (~1,5s–2,2s) e normalizadas a partir de arquivos abertos do Wikimedia Commons:
+
+- **bem-te-vi**: [File:Pitangus sulphuratus sound2.ogg](https://commons.wikimedia.org/wiki/File%3APitangus_sulphuratus_sound2.ogg) (CC BY-SA 3.0)
+- **galo**: [File:Rooster crowing.ogg](https://commons.wikimedia.org/wiki/File%3ARooster_crowing.ogg) (CC BY-SA 4.0)
+- **pombo**: [File:Dove cooing.ogg](https://commons.wikimedia.org/wiki/File%3ADove_cooing.ogg) (Public domain)
+- **coruja**: [File:Strix aluco - Tawny Owl XC603209.mp3](https://commons.wikimedia.org/wiki/File%3AStrix_aluco_-_Tawny_Owl_XC603209.mp3) (CC BY-SA 4.0)
+- **patinho**: [File:Anas platyrhynchos - Mallard - XC62258.ogg](https://commons.wikimedia.org/wiki/File%3AAnas_platyrhynchos_-_Mallard_-_XC62258.ogg) (CC BY-SA 3.0)
+- **pinguim**: [File:Vocal-individuality-cues-in-the-African-penguin-(Spheniscus-demersus)-a-source-filter-theory-srep17255-s2.oga](https://commons.wikimedia.org/wiki/File%3AVocal-individuality-cues-in-the-African-penguin-%28Spheniscus-demersus%29-a-source-filter-theory-srep17255-s2.oga) (CC BY 4.0)
+- **calopsita**: [File:Nymphicus hollandicus call.ogg](https://commons.wikimedia.org/wiki/File%3ANymphicus_hollandicus_call.ogg) (CC BY-SA 3.0)
+- **arara**: [File:Scarlet macaw 01.wav](https://commons.wikimedia.org/wiki/File%3AScarlet_macaw_01.wav) (CC BY-SA 4.0)
+- **tucano**: [File:Toco Toucan call (Ramphastos toco).ogg](https://commons.wikimedia.org/wiki/File%3AToco_Toucan_call_%28Ramphastos_toco%29.ogg) (CC BY 4.0)
+- **flamingo**: [File:Phoenicopterus roseus - Greater Flamingo XC432217.mp3](https://commons.wikimedia.org/wiki/File%3APhoenicopterus_roseus_-_Greater_Flamingo_XC432217.mp3) (CC BY-SA 4.0)
+- **beija-flor**: [File:Calypte anna - Anna's Hummingbird XC99550.mp3](https://commons.wikimedia.org/wiki/File%3ACalypte_anna_-_Anna%27s_Hummingbird_XC99550.mp3) (CC BY-SA 3.0)
+- **pardal**: [File:Passer domesticus - House Sparrow - XC86749.ogg](https://commons.wikimedia.org/wiki/File%3APasser_domesticus_-_House_Sparrow_-_XC86749.ogg) (CC BY-SA 3.0)
+- **papagaio**: [File:Amazona farinosa - Mealy Amazon XC250466.mp3](https://commons.wikimedia.org/wiki/File%3AAmazona_farinosa_-_Mealy_Amazon_XC250466.mp3) (CC BY-SA 4.0)
+- **pica-pau**: [File:Woodpeckerdrum.ogg](https://commons.wikimedia.org/wiki/File%3AWoodpeckerdrum.ogg) (CC BY-SA 3.0)
+- **pavao**: [File:Pavo cristatus (call).ogg](https://commons.wikimedia.org/wiki/File%3APavo_cristatus_%28call%29.ogg) (Public domain)
+- **corvo**: [File:Corvus corone - Carrion Crow XC511982.mp3](https://commons.wikimedia.org/wiki/File%3ACorvus_corone_-_Carrion_Crow_XC511982.mp3) (CC BY-SA 4.0)

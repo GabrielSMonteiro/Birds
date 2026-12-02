@@ -195,4 +195,45 @@ describe('sound.ts — motor de áudio procedural Web Audio API', () => {
     expect(await soundSuspended.unlockAudioManually()).toBe(true);
     soundSuspended.playPop();
   });
+
+  it('reproduz áudio real em MP3 com cache instantâneo via decodeAudioData e faz fallback se falhar', async () => {
+    const fakeBuffer = { duration: 1.8 } as unknown as AudioBuffer;
+    const decodeAudioData = vi.fn(async () => fakeBuffer);
+    const { win } = createWindowMock();
+    class DecodingCtx extends MockAudioContext {
+      decodeAudioData = decodeAudioData;
+    }
+    (win as unknown as { AudioContext: typeof DecodingCtx }).AudioContext = DecodingCtx;
+
+    const origFetch = globalThis.fetch;
+    const fetchMock = vi.fn(async () => ({
+      ok: true,
+      arrayBuffer: async () => new ArrayBuffer(16),
+    }));
+    Object.defineProperty(globalThis, 'fetch', { value: fetchMock, configurable: true });
+
+    try {
+      const sound = await import('../../src/utils/sound');
+      // 1ª chamada: baixa /sounds/birds/bem-te-vi.mp3 e decodifica
+      sound.playBirdCall('bem-te-vi');
+      await new Promise((r) => setTimeout(r, 20));
+      expect(fetchMock).toHaveBeenCalledWith('/sounds/birds/bem-te-vi.mp3');
+      expect(decodeAudioData).toHaveBeenCalledTimes(1);
+
+      // 2ª chamada: usa cache instantâneo sem novo fetch
+      sound.playBirdCall('bem-te-vi');
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+
+      // Falha de rede aciona fallback procedural sem lançar erro
+      fetchMock.mockResolvedValueOnce({
+        ok: false,
+        arrayBuffer: async () => new ArrayBuffer(0),
+      });
+      sound.playBirdCall('tucano');
+      await new Promise((r) => setTimeout(r, 20));
+      expect(fetchMock).toHaveBeenCalledWith('/sounds/birds/tucano.mp3');
+    } finally {
+      Object.defineProperty(globalThis, 'fetch', { value: origFetch, configurable: true });
+    }
+  });
 });

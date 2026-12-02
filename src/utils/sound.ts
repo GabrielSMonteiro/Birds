@@ -453,14 +453,98 @@ function playOrganicBreath(
   noise.stop(startTime + durationSec + 0.015);
 }
 
+const REAL_BIRD_AUDIO_IDS = new Set<string>(Object.keys(BIRD_CALL_LABELS));
+const birdBufferCache = new Map<string, AudioBuffer>();
+const birdBufferLoading = new Map<string, Promise<AudioBuffer | null>>();
+
+async function loadBirdAudioBuffer(
+  ctx: AudioContext,
+  birdId: string
+): Promise<AudioBuffer | null> {
+  const cached = birdBufferCache.get(birdId);
+  if (cached) return cached;
+  const inflight = birdBufferLoading.get(birdId);
+  if (inflight) return inflight;
+  if (typeof fetch !== 'function' || typeof ctx.decodeAudioData !== 'function') {
+    return null;
+  }
+
+  const task = (async () => {
+    try {
+      const res = await fetch(`/sounds/birds/${birdId}.mp3`);
+      if (!res.ok) return null;
+      const arr = await res.arrayBuffer();
+      const decoded = await ctx.decodeAudioData(arr);
+      birdBufferCache.set(birdId, decoded);
+      return decoded;
+    } catch {
+      return null;
+    } finally {
+      birdBufferLoading.delete(birdId);
+    }
+  })();
+
+  birdBufferLoading.set(birdId, task);
+  return task;
+}
+
+function playDecodedBirdBuffer(ctx: AudioContext, buffer: AudioBuffer): void {
+  const now = ctx.currentTime;
+  const src = ctx.createBufferSource();
+  const gain = ctx.createGain();
+  src.buffer = buffer;
+  if (src.playbackRate) {
+    src.playbackRate.value = 0.985 + Math.random() * 0.03;
+  }
+  gain.gain.setValueAtTime(0.78, now);
+  src.connect(gain);
+  gain.connect(ctx.destination);
+  src.start(now);
+}
+
 /**
- * 8. Canto exclusivo procedural natural de cada um dos 16 pássaros (Web Audio API pura)
- * com variação orgânica de afinação (±3%), sopro de ar e formantes vocais realistas.
+ * 8. Canto exclusivo de cada um dos 16 pássaros:
+ * toca a gravação real de campo em `/sounds/birds/<birdId>.mp3` (com cache instantâneo
+ * via Web Audio API) e usa síntese orgânica como fallback automático caso offline.
  */
 export function playBirdCall(birdId: BirdId): void {
   const ctx = canPlay();
   if (!ctx) return;
 
+  if (
+    REAL_BIRD_AUDIO_IDS.has(birdId) &&
+    typeof fetch === 'function' &&
+    typeof ctx.decodeAudioData === 'function'
+  ) {
+    const cached = birdBufferCache.get(birdId);
+    if (cached) {
+      try {
+        playDecodedBirdBuffer(ctx, cached);
+        return;
+      } catch {
+        // segue para fallback procedural
+      }
+    } else {
+      void loadBirdAudioBuffer(ctx, birdId).then((buf) => {
+        if (isSoundMuted()) return;
+        if (buf) {
+          try {
+            playDecodedBirdBuffer(ctx, buf);
+            return;
+          } catch {
+            // fallback
+          }
+        }
+        playProceduralBirdCall(ctx, birdId);
+      });
+      return;
+    }
+  }
+
+  playProceduralBirdCall(ctx, birdId);
+}
+
+function playProceduralBirdCall(ctx: AudioContext, birdId: BirdId): void {
   try {
     const now = ctx.currentTime;
     // Leve variação natural de afinação para nunca soar robótico em cliques seguidos
