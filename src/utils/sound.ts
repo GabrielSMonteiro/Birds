@@ -3,6 +3,7 @@
 
 import type { BirdId } from '../components/birds/BirdAvatar';
 import type { RoundModifier } from '../types/game';
+import type { PerchKind } from './perchRanking';
 
 export const BIRD_CALL_LABELS: Record<BirdId, string> = {
   'bem-te-vi': 'Bem-te-vi!',
@@ -1512,6 +1513,136 @@ export function playSuddenDeathBell(): void {
       osc.start(now);
       osc.stop(now + 0.9);
     });
+  } catch {
+    // ignore
+  }
+}
+
+/**
+ * 17. Som tátil curto ao sacudir um poleiro (varia conforme galho, gelo, água, cerca, flor ou pedra)
+ */
+export function playPerchShake(kind: PerchKind = 'branch'): void {
+  const ctx = canPlay();
+  if (!ctx) return;
+  try {
+    const now = ctx.currentTime;
+    if (kind === 'ice') {
+      // Estalo cristalino de gelo rachando
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(1950, now);
+      osc.frequency.exponentialRampToValueAtTime(980, now + 0.065);
+      gain.gain.setValueAtTime(0.001, now);
+      gain.gain.linearRampToValueAtTime(0.11, now + 0.006);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.075);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(now);
+      osc.stop(now + 0.085);
+      return;
+    }
+
+    if (kind === 'lilypad') {
+      // Splash suave na água
+      const noise = ctx.createBufferSource();
+      noise.buffer = createNoiseBuffer(ctx, 0.09);
+      const filter = ctx.createBiquadFilter();
+      filter.type = 'bandpass';
+      filter.frequency.setValueAtTime(850, now);
+      filter.frequency.exponentialRampToValueAtTime(1600, now + 0.08);
+      filter.Q.value = 2.2;
+      const gain = ctx.createGain();
+      gain.gain.setValueAtTime(0.1, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.09);
+      noise.connect(filter);
+      filter.connect(gain);
+      gain.connect(ctx.destination);
+      noise.start(now);
+      noise.stop(now + 0.095);
+      return;
+    }
+
+    // Galho / cerca / pedra / flor: rangido/estalo leve de madeira
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = 'triangle';
+    const base = kind === 'ledge' ? 260 : kind === 'flower' ? 520 : 340;
+    osc.frequency.setValueAtTime(base, now);
+    osc.frequency.exponentialRampToValueAtTime(base * 0.62, now + 0.075);
+    gain.gain.setValueAtTime(0.001, now);
+    gain.gain.linearRampToValueAtTime(0.11, now + 0.008);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.085);
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start(now);
+    osc.stop(now + 0.095);
+  } catch {
+    // ignore
+  }
+}
+
+/**
+ * 18. Pop firme quando o alvo clica no próprio poleiro para se segurar
+ */
+export function playPerchBrace(): void {
+  const ctx = canPlay();
+  if (!ctx) return;
+  try {
+    const now = ctx.currentTime;
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(420, now);
+    osc.frequency.exponentialRampToValueAtTime(720, now + 0.07);
+    gain.gain.setValueAtTime(0.001, now);
+    gain.gain.linearRampToValueAtTime(0.1, now + 0.01);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.085);
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start(now);
+    osc.stop(now + 0.095);
+  } catch {
+    // ignore
+  }
+}
+
+/**
+ * 19. Tombo cômico (assobio descendente + baque fofo) quando alguém cai do poleiro
+ */
+export function playPerchTumble(): void {
+  const ctx = canPlay();
+  if (!ctx) return;
+  try {
+    const now = ctx.currentTime;
+
+    // Assobio descendente de queda
+    const whistle = ctx.createOscillator();
+    const wGain = ctx.createGain();
+    whistle.type = 'sine';
+    whistle.frequency.setValueAtTime(980, now);
+    whistle.frequency.exponentialRampToValueAtTime(210, now + 0.34);
+    wGain.gain.setValueAtTime(0.001, now);
+    wGain.gain.linearRampToValueAtTime(0.12, now + 0.02);
+    wGain.gain.exponentialRampToValueAtTime(0.001, now + 0.35);
+    whistle.connect(wGain);
+    wGain.connect(ctx.destination);
+    whistle.start(now);
+    whistle.stop(now + 0.37);
+
+    // Baque suave no final
+    const thud = ctx.createOscillator();
+    const tGain = ctx.createGain();
+    thud.type = 'triangle';
+    thud.frequency.setValueAtTime(140, now + 0.31);
+    thud.frequency.exponentialRampToValueAtTime(48, now + 0.48);
+    tGain.gain.setValueAtTime(0.001, now + 0.31);
+    tGain.gain.linearRampToValueAtTime(0.19, now + 0.325);
+    tGain.gain.exponentialRampToValueAtTime(0.001, now + 0.5);
+    thud.connect(tGain);
+    tGain.connect(ctx.destination);
+    thud.start(now + 0.31);
+    thud.stop(now + 0.52);
   } catch {
     // ignore
   }

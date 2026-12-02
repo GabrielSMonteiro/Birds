@@ -23,6 +23,7 @@ import { HowToPlayButton } from '../ui/HowToPlayModal';
 import { LeaveRoomButton } from '../ui/LeaveRoomButton';
 import { BirdAvatar } from '../birds/BirdAvatar';
 import { BirdCallButton, ThrowablePicker } from './ReactionBar';
+import { PerchRankingPanel } from './PerchRankingPanel';
 import {
   RoundModifierBanner,
   SecretAuthorBadge,
@@ -44,10 +45,14 @@ import {
 import type {
   BranchReactionKind,
   FloatingBranchSticker,
+  PerchActivityState,
+  PerchHoldPayload,
+  PerchTumblePayload,
   ProtestBranchPayload,
   ReactionKey,
   ThrowableItem,
 } from '../../hooks/useRoomReactions';
+import type { PerchKind } from '../../utils/perchRanking';
 import type { PlayerStatusBadge } from '../../utils/playerMood';
 import type { Answer, Player, Room, Round } from '../../types/game';
 
@@ -74,6 +79,13 @@ interface GroupingViewProps {
   floatingBranchStickers: FloatingBranchSticker[];
   onSendBranchReaction: (groupId: string, kind: BranchReactionKind) => void;
   isBranchReactThrottled: boolean;
+  perchShakeEnabled?: boolean;
+  lastPerchTumbleRound?: number | null;
+  perchActivity?: Record<string, PerchActivityState>;
+  recentPerchTumble?: PerchTumblePayload | null;
+  recentPerchHold?: PerchHoldPayload | null;
+  isPerchShakeThrottled?: boolean;
+  onShakePerch?: (targetPlayerId: string, perchKind: PerchKind) => void;
   onLeaveRoom: () => Promise<void>;
   onAnswersOptimisticUpdate: React.Dispatch<React.SetStateAction<Answer[]>>;
   onRoomOptimisticUpdate: (patch: Partial<Room>) => void;
@@ -132,6 +144,13 @@ export const GroupingView: React.FC<GroupingViewProps> = ({
   floatingBranchStickers,
   onSendBranchReaction,
   isBranchReactThrottled,
+  perchShakeEnabled = false,
+  lastPerchTumbleRound = null,
+  perchActivity = {},
+  recentPerchTumble = null,
+  recentPerchHold = null,
+  isPerchShakeThrottled = false,
+  onShakePerch,
   onLeaveRoom,
   onAnswersOptimisticUpdate,
   onRoomOptimisticUpdate,
@@ -417,8 +436,21 @@ export const GroupingView: React.FC<GroupingViewProps> = ({
         </div>
       </header>
 
-      {/* Corpo principal */}
-      <main className="flex-1 w-full max-w-4xl mx-auto px-3 sm:px-4 py-4 space-y-4 pb-6">
+      {/* Corpo principal (+ Ranking vertical nos poleiros no canto em desktop / faixa compacta no mobile) */}
+      <main
+        className={[
+          'flex-1 w-full mx-auto px-3 sm:px-4 py-4 pb-6',
+          perchShakeEnabled && onShakePerch ? 'max-w-6xl' : 'max-w-4xl',
+        ].join(' ')}
+      >
+        <div
+          className={
+            perchShakeEnabled && onShakePerch
+              ? 'grid grid-cols-1 lg:grid-cols-[1fr_232px] gap-4 lg:gap-5 items-start'
+              : 'space-y-4'
+          }
+        >
+        <div className="space-y-4 min-w-0">
         {/* Pergunta da rodada + Banners Especiais / Desempate / Autor Secreto */}
         <TactileCard className="p-4 sm:p-5 space-y-2.5" size="md">
           {(isSuddenDeath || roundModifier !== 'normal' || currentRound?.author_name) && (
@@ -1035,6 +1067,48 @@ export const GroupingView: React.FC<GroupingViewProps> = ({
             onSelectItem={onSelectThrowItem}
             isThrottled={isThrowThrottled}
           />
+        </div>
+
+        {/* Faixa compacta de Poleiros no mobile/tablet (< lg) */}
+        {perchShakeEnabled && onShakePerch && (
+          <div className="lg:hidden">
+            <PerchRankingPanel
+              players={players}
+              currentPlayerId={currentPlayer.id}
+              hostToken={room.host_token}
+              currentRoundNumber={currentRound?.round_number ?? room.current_round}
+              enabled={perchShakeEnabled}
+              lastTumbleRound={lastPerchTumbleRound}
+              perchActivity={perchActivity}
+              recentTumble={recentPerchTumble}
+              recentHold={recentPerchHold}
+              isThrottled={isPerchShakeThrottled}
+              onShakePerch={onShakePerch}
+              variant="strip"
+            />
+          </div>
+        )}
+        </div>
+
+        {/* Ranking vertical nos Poleiros no canto direito (Desktop >= lg) */}
+        {perchShakeEnabled && onShakePerch && (
+          <div className="hidden lg:block sticky top-16">
+            <PerchRankingPanel
+              players={players}
+              currentPlayerId={currentPlayer.id}
+              hostToken={room.host_token}
+              currentRoundNumber={currentRound?.round_number ?? room.current_round}
+              enabled={perchShakeEnabled}
+              lastTumbleRound={lastPerchTumbleRound}
+              perchActivity={perchActivity}
+              recentTumble={recentPerchTumble}
+              recentHold={recentPerchHold}
+              isThrottled={isPerchShakeThrottled}
+              onShakePerch={onShakePerch}
+              variant="sidebar"
+            />
+          </div>
+        )}
         </div>
       </main>
 

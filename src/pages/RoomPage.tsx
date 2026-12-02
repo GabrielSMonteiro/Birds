@@ -31,12 +31,21 @@ import { useRoomRealtime } from '../hooks/useRoomRealtime';
 import { useRoundRealtime } from '../hooks/useRoundRealtime';
 import { useRoomReactions, type ThrowableItem } from '../hooks/useRoomReactions';
 import {
+  applyPerchTumbleTransfer,
   claimHost,
   fetchMatchHistory,
   leaveRoom,
   submitAnswer,
 } from '../services/gameActions';
 import { isBotPlayer, pickBotAnswer } from '../utils/bots';
+import {
+  canTriggerPerchTumble,
+  computeFallChance,
+  computeRequiredShakers,
+  getPerchTargetBelow,
+  getRequiredShakeEnergy,
+  sortPlayersForPerchRanking,
+} from '../utils/perchRanking';
 import { LATE_JOIN_GROUP_ID } from '../utils/grouping';
 import {
   computeCurrentMajorityStreaks,
@@ -340,6 +349,17 @@ export const RoomPage: React.FC<RoomPageProps> = ({ onActiveModifierChange }) =>
     sendPlayerLeft,
     secretPool,
     submitSecretQuestion,
+    perchShakeEnabled,
+    setPerchShakeSetting,
+    lastPerchTumbleRound,
+    perchActivity,
+    recentPerchTumble,
+    recentPerchHold,
+    isPerchShakeThrottled,
+    sendPerchShake,
+    broadcastPerchTumble,
+    broadcastPerchHold,
+    resetPerchCooldown,
   } = useRoomReactions({
     roomCode: room?.code ?? null,
     enabled: socialChannelEnabled,
@@ -351,6 +371,114 @@ export const RoomPage: React.FC<RoomPageProps> = ({ onActiveModifierChange }) =>
     playersCount: players.length,
     onPlayerLeft: handleBroadcastPlayerLeft,
   });
+
+  // Zera cooldown dos poleiros ao voltar para o Lobby (nova partida)
+  useEffect(() => {
+    if (room?.status === 'LOBBY') {
+      resetPerchCooldown();
+    }
+  }, [room?.status, resetPerchCooldown]);
+
+  // Atualiza placar otimista imediatamente para todos quando alguém cai do poleiro
+  useEffect(() => {
+    if (!recentPerchTumble) return;
+    setPlayersOptimistic((prev) =>
+      prev.map((p) => {
+        if (p.id === recentPerchTumble.fallenPlayerId) {
+          return { ...p, birds_count: recentPerchTumble.newFallenBirds };
+        }
+        if (p.id === recentPerchTumble.belowPlayerId) {
+          return { ...p, birds_count: recentPerchTumble.newBelowBirds };
+        }
+        return p;
+      })
+    );
+  }, [recentPerchTumble, setPlayersOptimistic]);
+
+  // Resolução autoritativa pelo Host: quando >= 80% dos outros sacodem bastante um poleiro, sorteia queda!
+  const lastPerchAttemptAtRef = useRef<Record<string, number>>({});
+  const resolvingPerchRef = useRef<boolean>(false);
+
+  useEffect(() => {
+    if (!room || !currentPlayer || !perchShakeEnabled) return;
+    if (room.host_token !== currentPlayer.player_token) return;
+    if (room.status !== 'GROUPING' && room.status !== 'BIRDS_FLYING') return;
+    if (resolvingPerchRef.current) return;
+
+    const ranked = sortPlayersForPerchRanking(players);
+    const requiredShakers = computeRequiredShakers(ranked.length);
+    if (!requiredShakers) return;
+
+    const minEnergy = getRequiredShakeEnergy(requiredShakers);
+    const roundNumber = currentRound?.round_number ?? room.current_round ?? 1;
+    const now = Date.now();
+
+    for (let idx = 0; idx < ranked.length - 1; idx++) {
+      const target = ranked[idx];
+      const act = perchActivity[target.id];
+      if (!act) continue;
+      if (act.shakerIds.length < requiredShakers || act.shakeEnergy < minEnergy) continue;
+
+      const allowed = canTriggerPerchTumble({
+        enabled: perchShakeEnabled,
+        totalPlayers: ranked.length,
+        currentRoundNumber: roundNumber,
+        lastTumbleRound: lastPerchTumbleRound,
+        targetIndex: idx,
+      });
+      if (!allowed) continue;
+
+      const lastTry = lastPerchAttemptAtRef.current[target.id] ?? 0;
+      if (now - lastTry < 2200) continue;
+
+      const below = getPerchTargetBelow(ranked, target.id);
+      if (!below) continue;
+
+      lastPerchAttemptAtRef.current[target.id] = now;
+      const fallChance = computeFallChance({
+        shakeEnergy: act.shakeEnergy,
+        requiredShakers,
+        braceCount: act.braceCount,
+      });
+
+      if (Math.random() < fallChance) {
+        resolvingPerchRef.current = true;
+        applyPerchTumbleTransfer(target, below)
+          .then(({ fallenBirdsCount, belowBirdsCount, transferredFromBelow }) => {
+            return broadcastPerchTumble({
+              fallenPlayerId: target.id,
+              fallenName: target.name,
+              fallenBird: target.avatar_bird,
+              belowPlayerId: below.id,
+              belowName: below.name,
+              roundNumber,
+              newFallenBirds: fallenBirdsCount,
+              newBelowBirds: belowBirdsCount,
+              transferredFromBelow,
+            });
+          })
+          .catch((err) => {
+            console.error('Erro ao aplicar queda do poleiro:', err);
+          })
+          .finally(() => {
+            resolvingPerchRef.current = false;
+          });
+      } else {
+        void broadcastPerchHold(target.id, target.name);
+      }
+      break;
+    }
+  }, [
+    room,
+    currentPlayer,
+    players,
+    currentRound?.round_number,
+    perchShakeEnabled,
+    lastPerchTumbleRound,
+    perchActivity,
+    broadcastPerchTumble,
+    broadcastPerchHold,
+  ]);
 
   // Recuperação de Host offline (> 15s ausente no Presence)
   const [hostOfflineLong, setHostOfflineLong] = useState(false);
@@ -781,6 +909,10 @@ export const RoomPage: React.FC<RoomPageProps> = ({ onActiveModifierChange }) =>
             isThrowThrottled={isThrowThrottled}
             secretPool={secretPool}
             onSubmitSecretQuestion={submitSecretQuestion}
+            perchShakeEnabled={perchShakeEnabled}
+            onTogglePerchShake={(next) => {
+              void setPerchShakeSetting(next);
+            }}
             onLeaveRoom={handleLeaveRoom}
             setRoomOptimistic={setRoomOptimistic}
             setPlayersOptimistic={setPlayersOptimistic}
@@ -846,6 +978,15 @@ export const RoomPage: React.FC<RoomPageProps> = ({ onActiveModifierChange }) =>
             floatingBranchStickers={floatingBranchStickers}
             onSendBranchReaction={sendBranchReaction}
             isBranchReactThrottled={isBranchReactThrottled}
+            perchShakeEnabled={perchShakeEnabled}
+            lastPerchTumbleRound={lastPerchTumbleRound}
+            perchActivity={perchActivity}
+            recentPerchTumble={recentPerchTumble}
+            recentPerchHold={recentPerchHold}
+            isPerchShakeThrottled={isPerchShakeThrottled}
+            onShakePerch={(targetId, kind) => {
+              void sendPerchShake(targetId, kind);
+            }}
             onLeaveRoom={handleLeaveRoom}
             onAnswersOptimisticUpdate={setAnswersOptimistic}
             onRoomOptimisticUpdate={handleRoomOptimisticUpdate}
@@ -880,6 +1021,15 @@ export const RoomPage: React.FC<RoomPageProps> = ({ onActiveModifierChange }) =>
             onSelectThrowItem={setArmedThrowItem}
             onThrowItem={sendThrow}
             isThrowThrottled={isThrowThrottled}
+            perchShakeEnabled={perchShakeEnabled}
+            lastPerchTumbleRound={lastPerchTumbleRound}
+            perchActivity={perchActivity}
+            recentPerchTumble={recentPerchTumble}
+            recentPerchHold={recentPerchHold}
+            isPerchShakeThrottled={isPerchShakeThrottled}
+            onShakePerch={(targetId, kind) => {
+              void sendPerchShake(targetId, kind);
+            }}
             onLeaveRoom={handleLeaveRoom}
             onRoomOptimisticUpdate={handleRoomOptimisticUpdate}
           />

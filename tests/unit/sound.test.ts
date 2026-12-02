@@ -120,6 +120,13 @@ describe('sound.ts — motor de áudio procedural Web Audio API', () => {
     sound.playSpecialRoundAlert('forbidden_word');
     sound.playReturnBirdChime();
     sound.playSuddenDeathBell();
+    sound.playPerchShake('branch');
+    sound.playPerchShake('ice');
+    sound.playPerchShake('lilypad');
+    sound.playPerchShake('ledge');
+    sound.playPerchShake('flower');
+    sound.playPerchBrace();
+    sound.playPerchTumble();
 
     // Silenciar e reativar som + subscription
     const states: boolean[] = [];
@@ -149,6 +156,13 @@ describe('sound.ts — motor de áudio procedural Web Audio API', () => {
     sound.playSpecialRoundAlert('forbidden_word');
     sound.playReturnBirdChime();
     sound.playSuddenDeathBell();
+    sound.playPerchShake('branch');
+    sound.playPerchShake('ice');
+    sound.playPerchShake('lilypad');
+    sound.playPerchShake('ledge');
+    sound.playPerchShake('flower');
+    sound.playPerchBrace();
+    sound.playPerchTumble();
 
     sound.setSoundMuted(false);
     expect(states).toEqual([true, false]);

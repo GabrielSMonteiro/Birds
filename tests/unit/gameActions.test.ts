@@ -67,6 +67,7 @@ vi.mock('../../src/lib/supabase', () => ({
 
 import {
   advanceToGrouping,
+  applyPerchTumbleTransfer,
   claimHost,
   clearRoomLocalSession,
   confirmGroupingAndScore,
@@ -345,6 +346,36 @@ describe('gameActions.ts — lógica de serviço e fluxos Supabase', () => {
     // Erro ao atualizar rooms
     mockState.errorTables.add('rooms:update');
     await expect(swapRoundQuestion(baseRoom, round1, [ana, beto])).rejects.toThrow(/baralho da sala/i);
+    mockState.errorTables.clear();
+  });
+
+  it('applyPerchTumbleTransfer transfere 1 pássaro do jogador abaixo ou adiciona +1 no empate em 0', async () => {
+    mockState.responses.set('players:select', [
+      { id: ana.id, birds_count: 1 },
+      { id: beto.id, birds_count: 2 },
+    ]);
+    const res1 = await applyPerchTumbleTransfer(ana, beto);
+    expect(res1).toEqual({
+      fallenBirdsCount: 2,
+      belowBirdsCount: 1,
+      transferredFromBelow: true,
+    });
+
+    // Empate em 0 pássaros: adiciona +1 em quem caiu sem negativar quem estava abaixo
+    mockState.responses.set('players:select', [
+      { id: ana.id, birds_count: 0 },
+      { id: beto.id, birds_count: 0 },
+    ]);
+    const resZero = await applyPerchTumbleTransfer(ana, beto);
+    expect(resZero).toEqual({
+      fallenBirdsCount: 1,
+      belowBirdsCount: 0,
+      transferredFromBelow: false,
+    });
+
+    // Erro de banco
+    mockState.errorTables.add('players:select');
+    await expect(applyPerchTumbleTransfer(ana, beto)).rejects.toThrow(/placar dos poleiros/i);
     mockState.errorTables.clear();
   });
 });

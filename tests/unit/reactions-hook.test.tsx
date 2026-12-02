@@ -328,6 +328,40 @@ describe('useRoomReactions — 100% de eventos Broadcast, throttles, dedup, cart
     expect(result.current.podiumStamps).toHaveLength(3);
     expect(result.current.podiumStamps[1].text).toBe('GG DEMAIS');
 
+    // Poleiros Clicáveis: setting, shake, hold, tumble e reset de cooldown
+    await act(async () => {
+      await result.current.setPerchShakeSetting(true);
+      await result.current.sendPerchShake('p2', 'ice');
+      await result.current.sendPerchShake('p2', 'ice'); // throttled
+    });
+    expect(result.current.perchActivity.p2?.shakerIds).toContain('p9');
+
+    await act(async () => {
+      await result.current.broadcastPerchHold('p2', 'Beto');
+    });
+    expect(result.current.recentPerchHold?.targetName).toBe('Beto');
+
+    await act(async () => {
+      await result.current.broadcastPerchTumble({
+        fallenPlayerId: 'p2',
+        fallenName: 'Beto',
+        fallenBird: 'pinguim',
+        belowPlayerId: 'p3',
+        belowName: 'Caio',
+        roundNumber: 2,
+        newFallenBirds: 2,
+        newBelowBirds: 1,
+        transferredFromBelow: true,
+      });
+    });
+    expect(result.current.recentPerchTumble?.fallenName).toBe('Beto');
+    expect(result.current.lastPerchTumbleRound).toBe(2);
+
+    act(() => {
+      result.current.resetPerchCooldown();
+    });
+    expect(result.current.lastPerchTumbleRound).toBeNull();
+
     // sendPlayerLeft normal e com erro de broadcast capturado
     const curCh = state.channels[state.channels.length - 1];
     await act(async () => {

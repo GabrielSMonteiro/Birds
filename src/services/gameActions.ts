@@ -781,6 +781,69 @@ export async function confirmGroupingAndScore(
 export const finalizeRoundScoring = confirmGroupingAndScore;
 
 /**
+ * Aplica o efeito balanceado de queda do poleiro:
+ * - Se o jogador imediatamente abaixo tiver >= 1 pássaro, transfere 1 pássaro dele para quem caiu.
+ * - Se ambos estiverem zerados (ex.: empate em 0 no topo), adiciona +1 pássaro em quem caiu para quebrar o empate.
+ */
+export async function applyPerchTumbleTransfer(
+  fallenPlayer: Pick<Player, 'id' | 'birds_count'>,
+  belowPlayer: Pick<Player, 'id' | 'birds_count'>
+): Promise<{
+  fallenBirdsCount: number;
+  belowBirdsCount: number;
+  transferredFromBelow: boolean;
+}> {
+  const supabase = getSupabaseClient();
+
+  const { data: freshRows, error: fetchErr } = await supabase
+    .from('players')
+    .select('id, birds_count')
+    .in('id', [fallenPlayer.id, belowPlayer.id]);
+
+  if (fetchErr) {
+    throw new Error(`Erro ao ler placar dos poleiros: ${fetchErr.message}`);
+  }
+
+  const freshMap = new Map<string, number>();
+  (freshRows ?? []).forEach((row: { id: string; birds_count: number }) => {
+    freshMap.set(row.id, row.birds_count);
+  });
+
+  const currentFallen = freshMap.get(fallenPlayer.id) ?? fallenPlayer.birds_count;
+  const currentBelow = freshMap.get(belowPlayer.id) ?? belowPlayer.birds_count;
+
+  const transferredFromBelow = currentBelow > 0;
+  const nextFallen = currentFallen + 1;
+  const nextBelow = transferredFromBelow ? currentBelow - 1 : currentBelow;
+
+  const { error: errFallen } = await supabase
+    .from('players')
+    .update({ birds_count: nextFallen })
+    .eq('id', fallenPlayer.id);
+
+  if (errFallen) {
+    throw new Error(`Erro ao atualizar pássaros após queda: ${errFallen.message}`);
+  }
+
+  if (transferredFromBelow) {
+    const { error: errBelow } = await supabase
+      .from('players')
+      .update({ birds_count: nextBelow })
+      .eq('id', belowPlayer.id);
+
+    if (errBelow) {
+      throw new Error(`Erro ao transferir pássaro do jogador abaixo: ${errBelow.message}`);
+    }
+  }
+
+  return {
+    fallenBirdsCount: nextFallen,
+    belowBirdsCount: nextBelow,
+    transferredFromBelow,
+  };
+}
+
+/**
  * Encerra a partida e abre o Pódio Final de forma idempotente.
  */
 export async function finishGame(roomId: string): Promise<void> {

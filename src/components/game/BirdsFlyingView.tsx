@@ -23,6 +23,7 @@ import { CentralNest } from './CentralNest';
 import { PlayerSeat } from './PlayerSeat';
 import { BirdFlightOverlay, type FlightSpec } from './BirdFlightOverlay';
 import { ReactionBar } from './ReactionBar';
+import { PerchRankingPanel } from './PerchRankingPanel';
 import { RoundModifierBanner, SecretAuthorBadge } from './RoundModifierBanner';
 import {
   isLateJoinAnswer,
@@ -41,7 +42,14 @@ import {
   startSuddenDeathRound,
 } from '../../services/gameActions';
 import { supabase } from '../../lib/supabase';
-import type { ReactionKey, ThrowableItem } from '../../hooks/useRoomReactions';
+import type {
+  PerchActivityState,
+  PerchHoldPayload,
+  PerchTumblePayload,
+  ReactionKey,
+  ThrowableItem,
+} from '../../hooks/useRoomReactions';
+import type { PerchKind } from '../../utils/perchRanking';
 import type { PlayerStatusBadge } from '../../utils/playerMood';
 import type { LiveTelepathyPair } from '../../utils/liveRivalry';
 import type { Answer, Player, Room, Round } from '../../types/game';
@@ -63,6 +71,13 @@ interface BirdsFlyingViewProps {
   onSelectThrowItem: (item: ThrowableItem | null) => void;
   onThrowItem: (toPlayerId: string, item: ThrowableItem) => void;
   isThrowThrottled: boolean;
+  perchShakeEnabled?: boolean;
+  lastPerchTumbleRound?: number | null;
+  perchActivity?: Record<string, PerchActivityState>;
+  recentPerchTumble?: PerchTumblePayload | null;
+  recentPerchHold?: PerchHoldPayload | null;
+  isPerchShakeThrottled?: boolean;
+  onShakePerch?: (targetPlayerId: string, perchKind: PerchKind) => void;
   onLeaveRoom: () => Promise<void>;
   onRoomOptimisticUpdate: (patch: Partial<Room>) => void;
 }
@@ -111,6 +126,13 @@ export const BirdsFlyingView: React.FC<BirdsFlyingViewProps> = ({
   onSelectThrowItem,
   onThrowItem,
   isThrowThrottled,
+  perchShakeEnabled = false,
+  lastPerchTumbleRound = null,
+  perchActivity = {},
+  recentPerchTumble = null,
+  recentPerchHold = null,
+  isPerchShakeThrottled = false,
+  onShakePerch,
   onLeaveRoom,
   onRoomOptimisticUpdate,
 }) => {
@@ -551,6 +573,16 @@ export const BirdsFlyingView: React.FC<BirdsFlyingViewProps> = ({
     finishFlightNow(false);
   };
 
+  // Mantém os placares exibidos sincronizados caso alguém caia do poleiro após o voo
+  useEffect(() => {
+    if (!flightComplete || !recentPerchTumble) return;
+    setDisplayedPlayerBirds((prev) => ({
+      ...prev,
+      [recentPerchTumble.fallenPlayerId]: recentPerchTumble.newFallenBirds,
+      [recentPerchTumble.belowPlayerId]: recentPerchTumble.newBelowBirds,
+    }));
+  }, [flightComplete, recentPerchTumble]);
+
   // Registra/remove nós DOM sem sobrescrever visíveis com ocultos
   const registerNestRef = useCallback((el: HTMLDivElement | null) => {
     if (el) {
@@ -901,6 +933,26 @@ export const BirdsFlyingView: React.FC<BirdsFlyingViewProps> = ({
         isThrowThrottled={isThrowThrottled}
         className="pt-1"
       />
+
+      {/* Faixa compacta de Poleiros em telas menores que xl (mobile/tablet) após o voo */}
+      {flightComplete && perchShakeEnabled && onShakePerch && (
+        <div className="w-full xl:hidden">
+          <PerchRankingPanel
+            players={effectivePlayers}
+            currentPlayerId={currentPlayer.id}
+            hostToken={room.host_token}
+            currentRoundNumber={currentRound?.round_number ?? room.current_round}
+            enabled={perchShakeEnabled}
+            lastTumbleRound={lastPerchTumbleRound}
+            perchActivity={perchActivity}
+            recentTumble={recentPerchTumble}
+            recentHold={recentPerchHold}
+            isThrottled={isPerchShakeThrottled}
+            onShakePerch={onShakePerch}
+            variant="strip"
+          />
+        </div>
+      )}
     </div>
   );
 
@@ -1022,6 +1074,26 @@ export const BirdsFlyingView: React.FC<BirdsFlyingViewProps> = ({
                 );
               })}
             </div>
+
+            {/* Ranking vertical nos Poleiros no canto direito (Desktop >= xl) após o voo */}
+            {flightComplete && perchShakeEnabled && onShakePerch && (
+              <div className="hidden xl:block w-[224px] shrink-0 self-center">
+                <PerchRankingPanel
+                  players={effectivePlayers}
+                  currentPlayerId={currentPlayer.id}
+                  hostToken={room.host_token}
+                  currentRoundNumber={currentRound?.round_number ?? room.current_round}
+                  enabled={perchShakeEnabled}
+                  lastTumbleRound={lastPerchTumbleRound}
+                  perchActivity={perchActivity}
+                  recentTumble={recentPerchTumble}
+                  recentHold={recentPerchHold}
+                  isThrottled={isPerchShakeThrottled}
+                  onShakePerch={onShakePerch}
+                  variant="sidebar"
+                />
+              </div>
+            )}
           </div>
         ) : (
           <div className="flex-1 flex flex-col gap-3 px-3 py-3 w-full max-w-full min-w-0">

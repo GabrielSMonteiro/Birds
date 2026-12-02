@@ -7,7 +7,16 @@ import {
   playBirdCall,
   playBranchReact,
   playGavelProtest,
+  playPerchBrace,
+  playPerchShake,
+  playPerchTumble,
 } from '../utils/sound';
+import {
+  getRoomPerchShakeEnabled,
+  PERCH_SHAKE_WINDOW_MS,
+  setRoomPerchShakeEnabled,
+  type PerchKind,
+} from '../utils/perchRanking';
 import {
   getSecretHatQueue,
   MAX_SECRET_QUESTION_LENGTH,
@@ -158,16 +167,55 @@ export interface SecretPoolState {
   submittedByIds: string[];
 }
 
+export interface PerchShakePayload {
+  id: string;
+  targetPlayerId: string;
+  shakerPlayerId: string;
+  shakerName: string;
+  isBrace: boolean;
+  perchKind?: PerchKind;
+}
+
+export interface PerchTumblePayload {
+  id: string;
+  fallenPlayerId: string;
+  fallenName: string;
+  fallenBird: BirdId;
+  belowPlayerId: string;
+  belowName: string;
+  roundNumber: number;
+  newFallenBirds: number;
+  newBelowBirds: number;
+  transferredFromBelow: boolean;
+}
+
+export interface PerchHoldPayload {
+  id: string;
+  targetPlayerId: string;
+  targetName: string;
+}
+
+export interface PerchActivityState {
+  shakerIds: string[];
+  shakeEnergy: number;
+  braceCount: number;
+  lastTick: number;
+  lastIsBrace: boolean;
+}
+
 const REACTION_THROTTLE_MS = 800;
 const BIRD_CALL_THROTTLE_MS = 1100;
 const THROW_THROTTLE_MS = 650;
 const PROTEST_THROTTLE_MS = 2000;
 const BRANCH_REACT_THROTTLE_MS = 700;
+const PERCH_SHAKE_THROTTLE_MS = 220;
 
 const FLOAT_DURATION_MS = 2200;
 const BIRD_CALL_BUBBLE_MS = 1600;
 const PROTEST_DURATION_MS = 2800;
 const STICKER_DURATION_MS = 1200;
+const PERCH_TUMBLE_BANNER_MS = 4200;
+const PERCH_HOLD_BANNER_MS = 2300;
 const MAX_SIMULTANEOUS_THROWS = 12;
 
 function createEventId(): string {
@@ -213,6 +261,13 @@ export function useRoomReactions({
   >({});
   const [floatingBranchStickers, setFloatingBranchStickers] = useState<FloatingBranchSticker[]>([]);
   const [podiumStamps, setPodiumStamps] = useState<PodiumStampPayload[]>([]);
+  const [perchShakeEnabled, setPerchShakeEnabled] = useState<boolean>(() =>
+    roomCode ? getRoomPerchShakeEnabled(roomCode) : true
+  );
+  const [lastPerchTumbleRound, setLastPerchTumbleRound] = useState<number | null>(null);
+  const [perchActivity, setPerchActivity] = useState<Record<string, PerchActivityState>>({});
+  const [recentPerchTumble, setRecentPerchTumble] = useState<PerchTumblePayload | null>(null);
+  const [recentPerchHold, setRecentPerchHold] = useState<PerchHoldPayload | null>(null);
   const [secretPool, setSecretPool] = useState<SecretPoolState>(() => {
     if (isHost && roomCode) {
       const q = getSecretHatQueue(roomCode);
@@ -226,6 +281,7 @@ export function useRoomReactions({
   const [isThrowThrottled, setIsThrowThrottled] = useState(false);
   const [isProtestThrottled, setIsProtestThrottled] = useState(false);
   const [isBranchReactThrottled, setIsBranchReactThrottled] = useState(false);
+  const [isPerchShakeThrottled, setIsPerchShakeThrottled] = useState(false);
 
   const channelRef = useRef<RealtimeChannel | null>(null);
   const lastReactionAtRef = useRef<number>(0);
@@ -233,12 +289,21 @@ export function useRoomReactions({
   const lastThrowAtRef = useRef<number>(0);
   const lastProtestAtRef = useRef<number>(0);
   const lastBranchReactAtRef = useRef<number>(0);
+  const lastPerchShakeAtRef = useRef<number>(0);
   const timersRef = useRef<number[]>([]);
   const birdCallTimersRef = useRef<Map<string, number>>(new Map());
   const protestTimersRef = useRef<Map<string, number>>(new Map());
+  const perchTimersRef = useRef<Map<string, number>>(new Map());
+  const perchEventsRef = useRef<
+    Record<string, { shakerPlayerId: string; isBrace: boolean; at: number }[]>
+  >({});
+  const perchShakeEnabledRef = useRef<boolean>(perchShakeEnabled);
+  perchShakeEnabledRef.current = perchShakeEnabled;
+  const lastPerchTumbleRoundRef = useRef<number | null>(lastPerchTumbleRound);
+  lastPerchTumbleRoundRef.current = lastPerchTumbleRound;
   const seenIdsRef = useRef<Set<string>>(new Set());
 
-  // Zera contadores efêmeros de galhos e carimbos ao trocar de rodada/partida
+  // Zera contadores efêmeros de galhos, poleiros e carimbos ao trocar de rodada/partida
   useEffect(() => {
     setActiveProtests({});
     setProtestCounts({});
@@ -246,7 +311,16 @@ export function useRoomReactions({
     setBranchReactionCounts({});
     setFloatingBranchStickers([]);
     setPodiumStamps([]);
+    perchEventsRef.current = {};
+    setPerchActivity({});
   }, [roundKey]);
+
+  // Sincroniza preferência inicial do Host ao abrir/mudar sala
+  useEffect(() => {
+    if (isHost && roomCode) {
+      setPerchShakeEnabled(getRoomPerchShakeEnabled(roomCode));
+    }
+  }, [isHost, roomCode]);
 
   const broadcastSecretSync = useCallback(
     async (queue: SecretHatQuestion[]) => {
@@ -435,6 +509,138 @@ export function useRoomReactions({
     });
   }, []);
 
+  const broadcastPerchSettings = useCallback(
+    async (nextEnabled: boolean, nextLastRound: number | null) => {
+      if (channelRef.current) {
+        await channelRef.current.send({
+          type: 'broadcast',
+          event: 'sync_perch_settings',
+          payload: {
+            enabled: nextEnabled,
+            lastTumbleRound: nextLastRound,
+          },
+        });
+      }
+    },
+    []
+  );
+
+  const recomputePerchTarget = useCallback((targetPlayerId: string, lastIsBrace: boolean) => {
+    const now = Date.now();
+    const fresh = (perchEventsRef.current[targetPlayerId] ?? []).filter(
+      (ev) => now - ev.at <= PERCH_SHAKE_WINDOW_MS
+    );
+    perchEventsRef.current[targetPlayerId] = fresh;
+
+    if (fresh.length === 0) {
+      setPerchActivity((prev) => {
+        if (!(targetPlayerId in prev)) return prev;
+        const next = { ...prev };
+        delete next[targetPlayerId];
+        return next;
+      });
+      return;
+    }
+
+    const shakerSet = new Set<string>();
+    let shakeEnergy = 0;
+    let braceCount = 0;
+    for (const ev of fresh) {
+      if (ev.isBrace) {
+        braceCount += 1;
+      } else {
+        shakerSet.add(ev.shakerPlayerId);
+        shakeEnergy += 1;
+      }
+    }
+
+    setPerchActivity((prev) => ({
+      ...prev,
+      [targetPlayerId]: {
+        shakerIds: Array.from(shakerSet),
+        shakeEnergy,
+        braceCount,
+        lastTick: now,
+        lastIsBrace,
+      },
+    }));
+  }, []);
+
+  const triggerPerchShake = useCallback(
+    (payload: PerchShakePayload) => {
+      if (seenIdsRef.current.has(payload.id)) return;
+      seenIdsRef.current.add(payload.id);
+
+      if (payload.isBrace) {
+        playPerchBrace();
+      } else {
+        playPerchShake(payload.perchKind ?? 'branch');
+      }
+
+      const now = Date.now();
+      const prevList = (perchEventsRef.current[payload.targetPlayerId] ?? []).filter(
+        (ev) => now - ev.at <= PERCH_SHAKE_WINDOW_MS
+      );
+      perchEventsRef.current[payload.targetPlayerId] = [
+        ...prevList.slice(-36),
+        { shakerPlayerId: payload.shakerPlayerId, isBrace: payload.isBrace, at: now },
+      ];
+      recomputePerchTarget(payload.targetPlayerId, payload.isBrace);
+
+      const prevTimer = perchTimersRef.current.get(payload.targetPlayerId);
+      if (prevTimer !== undefined) {
+        window.clearTimeout(prevTimer);
+      }
+      const cleanupTimer = window.setTimeout(() => {
+        recomputePerchTarget(payload.targetPlayerId, false);
+        seenIdsRef.current.delete(payload.id);
+      }, PERCH_SHAKE_WINDOW_MS + 60);
+
+      perchTimersRef.current.set(payload.targetPlayerId, cleanupTimer);
+      timersRef.current.push(cleanupTimer);
+    },
+    [recomputePerchTarget]
+  );
+
+  const triggerPerchTumble = useCallback((payload: PerchTumblePayload) => {
+    if (seenIdsRef.current.has(payload.id)) return;
+    seenIdsRef.current.add(payload.id);
+
+    playPerchTumble();
+    perchEventsRef.current = {};
+    setPerchActivity({});
+    setLastPerchTumbleRound(payload.roundNumber);
+    setRecentPerchHold(null);
+    setRecentPerchTumble(payload);
+
+    const timerId = window.setTimeout(() => {
+      setRecentPerchTumble((curr) => (curr?.id === payload.id ? null : curr));
+      seenIdsRef.current.delete(payload.id);
+    }, PERCH_TUMBLE_BANNER_MS);
+    timersRef.current.push(timerId);
+  }, []);
+
+  const triggerPerchHold = useCallback((payload: PerchHoldPayload) => {
+    if (seenIdsRef.current.has(payload.id)) return;
+    seenIdsRef.current.add(payload.id);
+
+    playPerchBrace();
+    perchEventsRef.current[payload.targetPlayerId] = [];
+    setPerchActivity((prev) => {
+      if (!(payload.targetPlayerId in prev)) return prev;
+      const next = { ...prev };
+      delete next[payload.targetPlayerId];
+      return next;
+    });
+    setRecentPerchHold(payload);
+
+    const timerId = window.setTimeout(() => {
+      setRecentPerchHold((curr) => (curr?.id === payload.id ? null : curr));
+      seenIdsRef.current.delete(payload.id);
+    }, PERCH_HOLD_BANNER_MS);
+    timersRef.current.push(timerId);
+  }, []);
+
   useEffect(() => {
     if (!supabase || !roomCode || !enabled) {
       channelRef.current = null;
@@ -508,6 +714,26 @@ export function useRoomReactions({
       .on('broadcast', { event: 'request_secret_sync' }, () => {
         if (!isHost || !roomCode) return;
         broadcastSecretSync(getSecretHatQueue(roomCode));
+        broadcastPerchSettings(perchShakeEnabledRef.current, lastPerchTumbleRoundRef.current);
+      })
+      .on('broadcast', { event: 'perch_shake' }, ({ payload }) => {
+        if (!payload || !payload.id || !payload.targetPlayerId || !payload.shakerPlayerId) return;
+        triggerPerchShake(payload as PerchShakePayload);
+      })
+      .on('broadcast', { event: 'perch_tumble' }, ({ payload }) => {
+        if (!payload || !payload.id || !payload.fallenPlayerId || !payload.belowPlayerId) return;
+        triggerPerchTumble(payload as PerchTumblePayload);
+      })
+      .on('broadcast', { event: 'perch_hold' }, ({ payload }) => {
+        if (!payload || !payload.id || !payload.targetPlayerId) return;
+        triggerPerchHold(payload as PerchHoldPayload);
+      })
+      .on('broadcast', { event: 'sync_perch_settings' }, ({ payload }) => {
+        if (!payload || typeof payload.enabled !== 'boolean') return;
+        setPerchShakeEnabled(payload.enabled);
+        if (typeof payload.lastTumbleRound === 'number' || payload.lastTumbleRound === null) {
+          setLastPerchTumbleRound(payload.lastTumbleRound);
+        }
       })
       .on('broadcast', { event: 'sync_secret_pool' }, ({ payload }) => {
         if (!payload || typeof payload.count !== 'number') return;
@@ -543,6 +769,10 @@ export function useRoomReactions({
     triggerBranchReaction,
     triggerPodiumStamp,
     broadcastSecretSync,
+    broadcastPerchSettings,
+    triggerPerchShake,
+    triggerPerchTumble,
+    triggerPerchHold,
   ]);
 
   // Limpa timers no unmount
@@ -824,6 +1054,101 @@ export function useRoomReactions({
     [playerId, playerName, podiumStamps, triggerPodiumStamp]
   );
 
+  const sendPerchShake = useCallback(
+    async (targetPlayerId: string, perchKind?: PerchKind) => {
+      if (!playerId || !targetPlayerId || !perchShakeEnabledRef.current) return;
+      const now = Date.now();
+      if (now - lastPerchShakeAtRef.current < PERCH_SHAKE_THROTTLE_MS) return;
+
+      lastPerchShakeAtRef.current = now;
+      setIsPerchShakeThrottled(true);
+      const cooldownTimer = window.setTimeout(
+        () => setIsPerchShakeThrottled(false),
+        PERCH_SHAKE_THROTTLE_MS
+      );
+      timersRef.current.push(cooldownTimer);
+
+      const payload: PerchShakePayload = {
+        id: createEventId(),
+        targetPlayerId,
+        shakerPlayerId: playerId,
+        shakerName: playerName,
+        isBrace: targetPlayerId === playerId,
+        perchKind,
+      };
+
+      triggerPerchShake(payload);
+
+      if (channelRef.current) {
+        await channelRef.current.send({
+          type: 'broadcast',
+          event: 'perch_shake',
+          payload,
+        });
+      }
+    },
+    [playerId, playerName, triggerPerchShake]
+  );
+
+  const setPerchShakeSetting = useCallback(
+    async (nextEnabled: boolean) => {
+      setPerchShakeEnabled(nextEnabled);
+      if (roomCode) {
+        setRoomPerchShakeEnabled(roomCode, nextEnabled);
+      }
+      await broadcastPerchSettings(nextEnabled, lastPerchTumbleRoundRef.current);
+    },
+    [roomCode, broadcastPerchSettings]
+  );
+
+  const broadcastPerchTumble = useCallback(
+    async (data: Omit<PerchTumblePayload, 'id'>) => {
+      const payload: PerchTumblePayload = {
+        ...data,
+        id: createEventId(),
+      };
+      triggerPerchTumble(payload);
+      if (channelRef.current) {
+        await channelRef.current.send({
+          type: 'broadcast',
+          event: 'perch_tumble',
+          payload,
+        });
+      }
+    },
+    [triggerPerchTumble]
+  );
+
+  const broadcastPerchHold = useCallback(
+    async (targetPlayerId: string, targetName: string) => {
+      const payload: PerchHoldPayload = {
+        id: createEventId(),
+        targetPlayerId,
+        targetName,
+      };
+      triggerPerchHold(payload);
+      if (channelRef.current) {
+        await channelRef.current.send({
+          type: 'broadcast',
+          event: 'perch_hold',
+          payload,
+        });
+      }
+    },
+    [triggerPerchHold]
+  );
+
+  const resetPerchCooldown = useCallback(() => {
+    setLastPerchTumbleRound(null);
+    perchEventsRef.current = {};
+    setPerchActivity({});
+    setRecentPerchTumble(null);
+    setRecentPerchHold(null);
+    if (isHost) {
+      void broadcastPerchSettings(perchShakeEnabledRef.current, null);
+    }
+  }, [isHost, broadcastPerchSettings]);
+
   const sendPlayerLeft = useCallback(async () => {
     if (!playerId || !channelRef.current) return;
     const payload: PlayerLeftPayload = {
@@ -865,5 +1190,16 @@ export function useRoomReactions({
     sendPlayerLeft,
     secretPool,
     submitSecretQuestion,
+    perchShakeEnabled,
+    setPerchShakeSetting,
+    lastPerchTumbleRound,
+    perchActivity,
+    recentPerchTumble,
+    recentPerchHold,
+    isPerchShakeThrottled,
+    sendPerchShake,
+    broadcastPerchTumble,
+    broadcastPerchHold,
+    resetPerchCooldown,
   };
 }

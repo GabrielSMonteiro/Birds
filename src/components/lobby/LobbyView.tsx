@@ -69,6 +69,8 @@ interface LobbyViewProps {
   isThrowThrottled: boolean;
   secretPool: SecretPoolState;
   onSubmitSecretQuestion: (text: string) => Promise<{ ok: boolean; error?: string }>;
+  perchShakeEnabled?: boolean;
+  onTogglePerchShake?: (enabled: boolean) => void;
   onLeaveRoom: () => Promise<void>;
   setRoomOptimistic: React.Dispatch<React.SetStateAction<Room | null>>;
   setPlayersOptimistic: React.Dispatch<React.SetStateAction<Player[]>>;
@@ -93,6 +95,8 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
   isThrowThrottled,
   secretPool,
   onSubmitSecretQuestion,
+  perchShakeEnabled = true,
+  onTogglePerchShake,
   onLeaveRoom,
   setRoomOptimistic,
   setPlayersOptimistic,
@@ -1034,6 +1038,46 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
                           <span>{specialRoundsEnabled ? 'Ativadas' : 'Off'}</span>
                         </button>
                       </div>
+
+                      {/* Linha 5: Poleiros Clicáveis (80% sacode para derrubar, cooldown 3 rodadas) */}
+                      {onTogglePerchShake && (
+                        <div className="pt-2.5 border-t border-ink/15 flex items-center justify-between gap-2.5">
+                          <div className="flex items-center gap-2 min-w-0">
+                            <Feather size={18} className="text-flow-green shrink-0 ml-0.5" strokeWidth={2.4} />
+                            <div className="min-w-0">
+                              <span className="block text-xs font-display font-extrabold text-ink leading-tight">
+                                Poleiros Clicáveis
+                              </span>
+                              <span className="block text-[10px] font-sans text-ink-muted truncate">
+                                80% sacode pra derrubar (+1 pássaro · 3 rodadas)
+                              </span>
+                            </div>
+                          </div>
+
+                          <button
+                            type="button"
+                            role="switch"
+                            aria-checked={perchShakeEnabled}
+                            aria-label="Alternar Poleiros Clicáveis"
+                            onClick={() => {
+                              playPop();
+                              onTogglePerchShake(!perchShakeEnabled);
+                            }}
+                            className={[
+                              'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border-[1.5px] font-display font-extrabold text-[11px] transition-all cursor-pointer touch-manipulation shrink-0',
+                              perchShakeEnabled ? 'lobby-pill-selected' : 'lobby-pill-idle',
+                            ].join(' ')}
+                          >
+                            <span
+                              className={[
+                                'w-2 h-2 rounded-full',
+                                perchShakeEnabled ? 'bg-[#2A2118]' : 'bg-ink-muted/45',
+                              ].join(' ')}
+                            />
+                            <span>{perchShakeEnabled ? 'Ativados' : 'Off'}</span>
+                          </button>
+                        </div>
+                      )}
                     </div>
                   ) : (
                     renderSecretHatContent()
@@ -1056,7 +1100,8 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
                           ? `Bando ${room.birds_pool}`
                           : `${room.total_rounds} rodadas`}{' '}
                         · {room.timer_seconds}s · Especiais{' '}
-                        {specialRoundsEnabled ? 'ON' : 'OFF'}
+                        {specialRoundsEnabled ? 'ON' : 'OFF'} · Poleiros{' '}
+                        {perchShakeEnabled ? 'ON' : 'OFF'}
                       </span>
                     </div>
 
