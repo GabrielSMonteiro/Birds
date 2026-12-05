@@ -1,0 +1,36 @@
+name: CI — Typecheck, Build e Testes
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Configurar Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+
+      - name: Instalar dependências
+        run: npm ci
+
+      - name: Verificação de tipos (TypeScript)
+        run: npx tsc --noEmit
+
+      - name: Build de produção (Vite)
+        run: npm run build
+
+      - name: Testes unitários (Vitest)
+        run: npm run test:unit

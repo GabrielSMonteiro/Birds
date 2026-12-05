@@ -14,7 +14,7 @@ interface UseRoundRealtimeReturn {
 /**
  * Sincroniza em tempo real a rodada ativa (`rounds`) e suas respostas (`answers`).
  */
-export function useRoundRealtime(room: Room | null): UseRoundRealtimeReturn {
+export function useRoundRealtime(room: Room | null, enabled = true): UseRoundRealtimeReturn {
   const [currentRound, setCurrentRound] = useState<Round | null>(null);
   const [answers, setAnswers] = useState<Answer[]>([]);
   const [loadingRound, setLoadingRound] = useState(false);
@@ -42,9 +42,10 @@ export function useRoundRealtime(room: Room | null): UseRoundRealtimeReturn {
   }, []);
 
   const fetchCurrentRound = useCallback(async () => {
-    if (!supabase || !roomId) {
+    if (!enabled || !supabase || !roomId) {
       setCurrentRound(null);
       setAnswers([]);
+      setLoadingRound(false);
       return;
     }
 
@@ -98,16 +99,16 @@ export function useRoundRealtime(room: Room | null): UseRoundRealtimeReturn {
     } finally {
       setLoadingRound(false);
     }
-  }, [roomId, roomStatus, roomRoundNumber, fetchAnswersForRound]);
+  }, [enabled, roomId, roomStatus, roomRoundNumber, fetchAnswersForRound]);
 
-  // Busca rodada sempre que a sala muda de status ou número da rodada
+  // Busca rodada sempre que a sala muda de status, número da rodada ou entrada de membro
   useEffect(() => {
     fetchCurrentRound();
   }, [fetchCurrentRound]);
 
   // Assina INSERT e UPDATE em `rounds` para a sala ativa
   useEffect(() => {
-    if (!supabase || !roomId) return;
+    if (!enabled || !supabase || !roomId) return;
     const client = supabase;
 
     const roundsChannel = client
@@ -139,13 +140,13 @@ export function useRoundRealtime(room: Room | null): UseRoundRealtimeReturn {
     return () => {
       client.removeChannel(roundsChannel);
     };
-  }, [roomId]);
+  }, [enabled, roomId]);
 
   // Assina INSERT, UPDATE e DELETE em `answers` para a rodada atual
   const activeRoundId = currentRound?.id ?? null;
 
   useEffect(() => {
-    if (!supabase || !activeRoundId) return;
+    if (!enabled || !supabase || !activeRoundId) return;
     const client = supabase;
 
     const answersChannel = client
@@ -216,7 +217,7 @@ export function useRoundRealtime(room: Room | null): UseRoundRealtimeReturn {
     return () => {
       client.removeChannel(answersChannel);
     };
-  }, [activeRoundId, fetchAnswersForRound]);
+  }, [enabled, activeRoundId, fetchAnswersForRound]);
 
   return {
     currentRound,

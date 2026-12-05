@@ -15,6 +15,7 @@ import { LeaveRoomButton } from '../../src/components/ui/LeaveRoomButton';
 import { HowToPlayButton } from '../../src/components/ui/HowToPlayModal';
 import { FlightDiaryButton } from '../../src/components/ui/FlightDiaryModal';
 import { TactileCard } from '../../src/components/ui/TactileCard';
+import { AppErrorBoundary } from '../../src/components/ui/AppErrorBoundary';
 import { BirdAvatar } from '../../src/components/birds/BirdAvatar';
 import { AnimatedBirdSprite } from '../../src/components/ui/AnimatedBirdSprite';
 import { PlayerSeat } from '../../src/components/game/PlayerSeat';
@@ -292,5 +293,24 @@ describe('Componentes de UI e Jogo — cobertura completa de ramos e estados', (
 
     // Estado timeUp
     expect(screen.getByText(/Tempo esgotado!/i)).toBeInTheDocument();
+  });
+
+  it('AppErrorBoundary captura erro de renderização e exibe tela amigável de recuperação', () => {
+    const errSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const BrokenChild = () => {
+      throw new Error('Falha simulada');
+    };
+
+    render(
+      <AppErrorBoundary>
+        <BrokenChild />
+      </AppErrorBoundary>
+    );
+
+    expect(screen.getByRole('alert')).toBeInTheDocument();
+    expect(screen.getByText(/Um galho quebrou por aqui/i)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Recarregar/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Ir ao início/i })).toBeInTheDocument();
+    errSpy.mockRestore();
   });
 });

@@ -140,7 +140,8 @@ export const RoomPage: React.FC<RoomPageProps> = ({ onActiveModifierChange }) =>
     answers,
     setCurrentRoundOptimistic,
     setAnswersOptimistic,
-  } = useRoundRealtime(room);
+    refetchRound,
+  } = useRoundRealtime(room, isMemberFlag);
 
   const handleRoomOptimisticUpdate = (patch: Partial<Room>) => {
     setRoomOptimistic((curr) => (curr ? { ...curr, ...patch } : curr));
@@ -997,10 +998,12 @@ export const RoomPage: React.FC<RoomPageProps> = ({ onActiveModifierChange }) =>
       if (rpcJoin.ok) {
         savePlayerNickname(trimmedName);
         savePlayerBird(selectedBird);
+        setIsMemberFlag(true);
         setPlayersOptimistic((prev) =>
           prev.some((p) => p.id === rpcJoin.player.id) ? prev : [...prev, rpcJoin.player]
         );
         await refetchRoom();
+        await refetchRound();
         return;
       }
 

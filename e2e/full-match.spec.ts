@@ -21,13 +21,35 @@ function readSupabaseEnv(): { url: string; anonKey: string } {
   };
 }
 
-async function setRoomTotalRounds(roomCode: string, totalRounds: number): Promise<void> {
+async function setRoomTotalRounds(
+  hostPage: Page,
+  roomCode: string,
+  totalRounds: number
+): Promise<void> {
   const { url, anonKey } = readSupabaseEnv();
+
+  // Sob RLS restritivo, apenas o Host autenticado (JWT da sessão anônima) pode atualizar a sala
+  const hostAccessToken = await hostPage.evaluate(() => {
+    for (let i = 0; i < window.localStorage.length; i++) {
+      const key = window.localStorage.key(i);
+      if (!key || !key.startsWith('sb-') || !key.endsWith('-auth-token')) continue;
+      try {
+        const parsed = JSON.parse(window.localStorage.getItem(key) ?? '{}') as {
+          access_token?: string;
+        };
+        if (parsed.access_token) return parsed.access_token;
+      } catch {
+        // ignore
+      }
+    }
+    return null;
+  });
+
   const res = await fetch(`${url}/rest/v1/rooms?code=eq.${encodeURIComponent(roomCode)}`, {
     method: 'PATCH',
     headers: {
       apikey: anonKey,
-      Authorization: `Bearer ${anonKey}`,
+      Authorization: `Bearer ${hostAccessToken ?? anonKey}`,
       'Content-Type': 'application/json',
       Prefer: 'return=minimal',
     },
@@ -97,7 +119,7 @@ test.describe('Partida Completa até Pódio Final, Telepatia (3 rodadas), Foto P
 
       // Configura modo ROUNDS com 3 rodadas para completar a partida e acionar Telepatia ao vivo (streak 3)
       await hostPage.getByRole('button', { name: /Rodadas/i }).click();
-      await setRoomTotalRounds(roomCode, 3);
+      await setRoomTotalRounds(hostPage, roomCode, 3);
 
       // 2. Beto e Caio entram por link direto
       await guest1Page.goto(`/sala/${roomCode}`);

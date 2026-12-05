@@ -403,4 +403,27 @@ describe('useRoundRealtime — 100% de caminhos de rounds e answers', () => {
     unmount();
     expect(state.removeChannel).toHaveBeenCalled();
   });
+
+  it('useRoundRealtime aguarda enabled=true antes de buscar/assinar (entrada tardia pós-RLS)', async () => {
+    state.roundResponses = [{ data: round1, error: null }];
+    state.answersResponse = { data: [ans1], error: null };
+
+    const { result, rerender } = renderHook(
+      ({ enabled }: { enabled: boolean }) => useRoundRealtime(room1, enabled),
+      { initialProps: { enabled: false } }
+    );
+
+    // Enquanto ainda não é membro, não busca nem abre canais
+    expect(result.current.currentRound).toBeNull();
+    expect(state.channels).toHaveLength(0);
+
+    // Assim que entra na sala (enabled=true), carrega rodada ativa e respostas automaticamente
+    rerender({ enabled: true });
+
+    await waitFor(() => {
+      expect(result.current.currentRound?.id).toBe('r1');
+      expect(result.current.answers).toHaveLength(1);
+    });
+    expect(state.channels.some((c) => c.name === 'db-rounds-room-1')).toBe(true);
+  });
 });

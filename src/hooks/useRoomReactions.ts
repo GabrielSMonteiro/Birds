@@ -377,10 +377,25 @@ export function useRoomReactions({
   const lastProtestAtRef = useRef<number>(0);
   const lastBranchReactAtRef = useRef<number>(0);
   const lastPerchShakeAtRef = useRef<number>(0);
-  const timersRef = useRef<number[]>([]);
+  const timersRef = useRef<Set<number>>(new Set());
   const birdCallTimersRef = useRef<Map<string, number>>(new Map());
   const protestTimersRef = useRef<Map<string, number>>(new Map());
   const perchTimersRef = useRef<Map<string, number>>(new Map());
+
+  const scheduleTimer = useCallback((fn: () => void, delayMs: number): number => {
+    const id = window.setTimeout(() => {
+      timersRef.current.delete(id);
+      fn();
+    }, delayMs);
+    timersRef.current.add(id);
+    return id;
+  }, []);
+
+  const cancelTimer = useCallback((id: number | undefined): void => {
+    if (id === undefined) return;
+    window.clearTimeout(id);
+    timersRef.current.delete(id);
+  }, []);
   const perchEventsRef = useRef<
     Record<string, { shakerPlayerId: string; isBrace: boolean; at: number }[]>
   >({});
@@ -479,13 +494,11 @@ export function useRoomReactions({
 
     setFloatingReactions((prev) => [...prev.slice(-14), item]);
 
-    const timerId = window.setTimeout(() => {
+    scheduleTimer(() => {
       setFloatingReactions((prev) => prev.filter((r) => r.id !== payload.id));
       seenIdsRef.current.delete(payload.id);
     }, FLOAT_DURATION_MS);
-
-    timersRef.current.push(timerId);
-  }, []);
+  }, [scheduleTimer]);
 
   const triggerBirdCall = useCallback((payload: BirdCallPayload) => {
     if (seenIdsRef.current.has(payload.id)) return;
@@ -505,18 +518,15 @@ export function useRoomReactions({
     ]);
 
     const prevTimer = birdCallTimersRef.current.get(payload.playerId);
-    if (prevTimer !== undefined) {
-      window.clearTimeout(prevTimer);
-    }
+    cancelTimer(prevTimer);
 
-    const timerId = window.setTimeout(() => {
+    const timerId = scheduleTimer(() => {
       setActiveBirdCalls((prev) => prev.filter((c) => c.id !== payload.id));
       seenIdsRef.current.delete(payload.id);
       birdCallTimersRef.current.delete(payload.playerId);
     }, BIRD_CALL_BUBBLE_MS);
 
     birdCallTimersRef.current.set(payload.playerId, timerId);
-    timersRef.current.push(timerId);
 
     // Easter egg: Coro do Bando (3+ cantos em janela curta)
     const now = Date.now();
@@ -540,12 +550,11 @@ export function useRoomReactions({
       };
       setChoirBurst(burst);
       playChoirFanfare();
-      const burstTimer = window.setTimeout(() => {
+      scheduleTimer(() => {
         setChoirBurst((curr) => (curr?.id === burst.id ? null : curr));
       }, 2600);
-      timersRef.current.push(burstTimer);
     }
-  }, []);
+  }, [cancelTimer, scheduleTimer]);
 
   const triggerThrowItem = useCallback((payload: ThrowItemPayload) => {
     if (seenIdsRef.current.has(payload.id)) return;
@@ -576,7 +585,7 @@ export function useRoomReactions({
         });
         setFlowerCleansedIds((prev) => ({ ...prev, [targetId]: true }));
         playCleanseSparkle();
-        const cleanTimer = window.setTimeout(() => {
+        scheduleTimer(() => {
           setFlowerCleansedIds((prev) => {
             if (!prev[targetId]) return prev;
             const copy = { ...prev };
@@ -584,17 +593,14 @@ export function useRoomReactions({
             return copy;
           });
         }, 3200);
-        timersRef.current.push(cleanTimer);
       }
     }
 
-    const cleanupId = window.setTimeout(() => {
+    scheduleTimer(() => {
       setIncomingThrows((prev) => prev.filter((t) => t.id !== payload.id));
       seenIdsRef.current.delete(payload.id);
     }, 900);
-
-    timersRef.current.push(cleanupId);
-  }, []);
+  }, [scheduleTimer]);
 
   const triggerProtestBranch = useCallback((payload: ProtestBranchPayload) => {
     if (seenIdsRef.current.has(payload.id)) return;
@@ -620,11 +626,9 @@ export function useRoomReactions({
     }
 
     const prevTimer = protestTimersRef.current.get(payload.groupId);
-    if (prevTimer !== undefined) {
-      window.clearTimeout(prevTimer);
-    }
+    cancelTimer(prevTimer);
 
-    const timerId = window.setTimeout(() => {
+    const timerId = scheduleTimer(() => {
       setActiveProtests((prev) => {
         if (prev[payload.groupId]?.id !== payload.id) return prev;
         const next = { ...prev };
@@ -636,8 +640,7 @@ export function useRoomReactions({
     }, PROTEST_DURATION_MS);
 
     protestTimersRef.current.set(payload.groupId, timerId);
-    timersRef.current.push(timerId);
-  }, []);
+  }, [cancelTimer, scheduleTimer]);
 
   const triggerBranchReaction = useCallback((payload: BranchReactionPayload) => {
     if (seenIdsRef.current.has(payload.id)) return;
@@ -665,13 +668,11 @@ export function useRoomReactions({
 
     setFloatingBranchStickers((prev) => [...prev.slice(-18), sticker]);
 
-    const timerId = window.setTimeout(() => {
+    scheduleTimer(() => {
       setFloatingBranchStickers((prev) => prev.filter((s) => s.id !== payload.id));
       seenIdsRef.current.delete(payload.id);
     }, STICKER_DURATION_MS);
-
-    timersRef.current.push(timerId);
-  }, []);
+  }, [scheduleTimer]);
 
   const triggerPodiumStamp = useCallback((payload: PodiumStampPayload) => {
     if (seenIdsRef.current.has(payload.id)) return;
@@ -764,18 +765,16 @@ export function useRoomReactions({
       recomputePerchTarget(payload.targetPlayerId, payload.isBrace);
 
       const prevTimer = perchTimersRef.current.get(payload.targetPlayerId);
-      if (prevTimer !== undefined) {
-        window.clearTimeout(prevTimer);
-      }
-      const cleanupTimer = window.setTimeout(() => {
+      cancelTimer(prevTimer);
+      const cleanupTimer = scheduleTimer(() => {
         recomputePerchTarget(payload.targetPlayerId, false);
         seenIdsRef.current.delete(payload.id);
+        perchTimersRef.current.delete(payload.targetPlayerId);
       }, PERCH_SHAKE_WINDOW_MS + 60);
 
       perchTimersRef.current.set(payload.targetPlayerId, cleanupTimer);
-      timersRef.current.push(cleanupTimer);
     },
-    [recomputePerchTarget]
+    [cancelTimer, recomputePerchTarget, scheduleTimer]
   );
 
   const triggerPerchTumble = useCallback((payload: PerchTumblePayload) => {
@@ -789,12 +788,11 @@ export function useRoomReactions({
     setRecentPerchHold(null);
     setRecentPerchTumble(payload);
 
-    const timerId = window.setTimeout(() => {
+    scheduleTimer(() => {
       setRecentPerchTumble((curr) => (curr?.id === payload.id ? null : curr));
       seenIdsRef.current.delete(payload.id);
     }, PERCH_TUMBLE_BANNER_MS);
-    timersRef.current.push(timerId);
-  }, []);
+  }, [scheduleTimer]);
 
   const triggerPerchHold = useCallback((payload: PerchHoldPayload) => {
     if (seenIdsRef.current.has(payload.id)) return;
@@ -810,12 +808,11 @@ export function useRoomReactions({
     });
     setRecentPerchHold(payload);
 
-    const timerId = window.setTimeout(() => {
+    scheduleTimer(() => {
       setRecentPerchHold((curr) => (curr?.id === payload.id ? null : curr));
       seenIdsRef.current.delete(payload.id);
     }, PERCH_HOLD_BANNER_MS);
-    timersRef.current.push(timerId);
-  }, []);
+  }, [scheduleTimer]);
 
   useEffect(() => {
     if (!supabase || !roomCode || !enabled) {
@@ -920,10 +917,9 @@ export function useRoomReactions({
         setSeagullEvent(ev);
         playSeagullSquawk();
         // Fallback de segurança caso o Host perca conexão no meio da Gaivota
-        const safetyTimer = window.setTimeout(() => {
+        scheduleTimer(() => {
           setSeagullEvent((curr) => (curr?.id === ev.id ? null : curr));
         }, ev.durationMs + 3500);
-        timersRef.current.push(safetyTimer);
       })
       .on('broadcast', { event: 'seagull_click' }, ({ payload }) => {
         const seagullId = sanitizeId(payload?.seagullId);
@@ -972,10 +968,9 @@ export function useRoomReactions({
         } else {
           playSeagullSquawk();
         }
-        const tId = window.setTimeout(() => {
+        scheduleTimer(() => {
           setSeagullOutcome((curr) => (curr?.id === out.id ? null : curr));
         }, 4200);
-        timersRef.current.push(tId);
       })
       .on('broadcast', { event: 'prank_flip_leader' }, ({ payload }) => {
         const clean = sanitizeLeaderPrank(payload);
@@ -1089,17 +1084,20 @@ export function useRoomReactions({
     triggerPerchShake,
     triggerPerchTumble,
     triggerPerchHold,
+    scheduleTimer,
   ]);
 
   // Limpa timers no unmount
   useEffect(() => {
     return () => {
       timersRef.current.forEach((id) => window.clearTimeout(id));
-      timersRef.current = [];
+      timersRef.current.clear();
       birdCallTimersRef.current.forEach((id) => window.clearTimeout(id));
       birdCallTimersRef.current.clear();
       protestTimersRef.current.forEach((id) => window.clearTimeout(id));
       protestTimersRef.current.clear();
+      perchTimersRef.current.forEach((id) => window.clearTimeout(id));
+      perchTimersRef.current.clear();
     };
   }, []);
 
@@ -1110,8 +1108,7 @@ export function useRoomReactions({
 
       lastReactionAtRef.current = now;
       setIsThrottled(true);
-      const cooldownTimer = window.setTimeout(() => setIsThrottled(false), REACTION_THROTTLE_MS);
-      timersRef.current.push(cooldownTimer);
+      scheduleTimer(() => setIsThrottled(false), REACTION_THROTTLE_MS);
 
       const payload: BroadcastReactionPayload = {
         id: createEventId(),
@@ -1140,11 +1137,7 @@ export function useRoomReactions({
 
     lastBirdCallAtRef.current = now;
     setIsBirdCallThrottled(true);
-    const cooldownTimer = window.setTimeout(
-      () => setIsBirdCallThrottled(false),
-      BIRD_CALL_THROTTLE_MS
-    );
-    timersRef.current.push(cooldownTimer);
+    scheduleTimer(() => setIsBirdCallThrottled(false), BIRD_CALL_THROTTLE_MS);
 
     const payload: BirdCallPayload = {
       id: createEventId(),
@@ -1171,11 +1164,7 @@ export function useRoomReactions({
 
       lastThrowAtRef.current = now;
       setIsThrowThrottled(true);
-      const cooldownTimer = window.setTimeout(
-        () => setIsThrowThrottled(false),
-        THROW_THROTTLE_MS
-      );
-      timersRef.current.push(cooldownTimer);
+      scheduleTimer(() => setIsThrowThrottled(false), THROW_THROTTLE_MS);
 
       const payload: ThrowItemPayload = {
         id: createEventId(),
@@ -1205,11 +1194,7 @@ export function useRoomReactions({
 
       lastProtestAtRef.current = now;
       setIsProtestThrottled(true);
-      const cooldownTimer = window.setTimeout(
-        () => setIsProtestThrottled(false),
-        PROTEST_THROTTLE_MS
-      );
-      timersRef.current.push(cooldownTimer);
+      scheduleTimer(() => setIsProtestThrottled(false), PROTEST_THROTTLE_MS);
 
       const payload: ProtestBranchPayload = {
         id: createEventId(),
@@ -1239,11 +1224,7 @@ export function useRoomReactions({
 
       lastBranchReactAtRef.current = now;
       setIsBranchReactThrottled(true);
-      const cooldownTimer = window.setTimeout(
-        () => setIsBranchReactThrottled(false),
-        BRANCH_REACT_THROTTLE_MS
-      );
-      timersRef.current.push(cooldownTimer);
+      scheduleTimer(() => setIsBranchReactThrottled(false), BRANCH_REACT_THROTTLE_MS);
 
       const payload: BranchReactionPayload = {
         id: createEventId(),
@@ -1378,11 +1359,7 @@ export function useRoomReactions({
 
       lastPerchShakeAtRef.current = now;
       setIsPerchShakeThrottled(true);
-      const cooldownTimer = window.setTimeout(
-        () => setIsPerchShakeThrottled(false),
-        PERCH_SHAKE_THROTTLE_MS
-      );
-      timersRef.current.push(cooldownTimer);
+      scheduleTimer(() => setIsPerchShakeThrottled(false), PERCH_SHAKE_THROTTLE_MS);
 
       const payload: PerchShakePayload = {
         id: createEventId(),
@@ -1599,10 +1576,9 @@ export function useRoomReactions({
       } else {
         playSeagullSquawk();
       }
-      const tId = window.setTimeout(() => {
+      scheduleTimer(() => {
         setSeagullOutcome((curr) => (curr?.id === payload.id ? null : curr));
       }, 4200);
-      timersRef.current.push(tId);
       if (channelRef.current) {
         await channelRef.current.send({
           type: 'broadcast',
@@ -1611,7 +1587,7 @@ export function useRoomReactions({
         });
       }
     },
-    []
+    [scheduleTimer]
   );
 
   const sendLeaderPrank = useCallback(

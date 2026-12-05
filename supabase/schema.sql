@@ -1,6 +1,9 @@
 -- ==============================================================================
--- Voe Junto — ESQUEMA DE BANCO DE DADOS (SUPABASE POSTGRES + REALTIME)
--- Cole este script no SQL Editor do seu projeto Supabase e clique em "Run".
+-- Voe Junto — ESQUEMA BASE DE BANCO DE DADOS (SUPABASE POSTGRES + REALTIME)
+-- 1) Cole este script no SQL Editor do seu projeto Supabase e clique em "Run".
+-- 2) Em produção, ATIVE "Allow anonymous sign-ins" em Authentication -> Providers
+--    e rode em seguida `supabase/migrations/20261205_security_hardening.sql`
+--    para substituir as políticas MVP abertas por RLS restritivo + RPCs seguras.
 -- ==============================================================================
 
 create extension if not exists "pgcrypto";

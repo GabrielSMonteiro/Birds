@@ -6,6 +6,7 @@ import { OfflineBanner } from './components/ui/OfflineBanner';
 import { AmbientBirdsLayer } from './components/ui/AmbientBirdsLayer';
 import { SpecialRoundAtmosphere } from './components/game/SpecialRoundAtmosphere';
 import { TactileCard } from './components/ui/TactileCard';
+import { AppErrorBoundary } from './components/ui/AppErrorBoundary';
 import { useThemePalette } from './hooks/useThemePalette';
 import type { RoundModifier } from './types/game';
 
@@ -36,18 +37,20 @@ export default function App() {
       <SpecialRoundAtmosphere modifier={activeModifier} />
       <OfflineBanner />
       <div className="relative z-10 min-h-[100dvh]">
-        <BrowserRouter>
-          <Suspense fallback={<RouteLoadingFallback />}>
-            <Routes>
-              <Route path="/" element={<HomePage />} />
-              <Route
-                path="/sala/:code"
-                element={<RoomPage onActiveModifierChange={setActiveModifier} />}
-              />
-              <Route path="*" element={<Navigate to="/" replace />} />
-            </Routes>
-          </Suspense>
-        </BrowserRouter>
+        <AppErrorBoundary>
+          <BrowserRouter>
+            <Suspense fallback={<RouteLoadingFallback />}>
+              <Routes>
+                <Route path="/" element={<HomePage />} />
+                <Route
+                  path="/sala/:code"
+                  element={<RoomPage onActiveModifierChange={setActiveModifier} />}
+                />
+                <Route path="*" element={<Navigate to="/" replace />} />
+              </Routes>
+            </Suspense>
+          </BrowserRouter>
+        </AppErrorBoundary>
       </div>
     </div>
   );
