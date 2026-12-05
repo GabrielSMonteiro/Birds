@@ -277,7 +277,7 @@ const EXTRA_QUESTIONS: StandardQuestion[] = [
   // NOVO PACOTE: Nostalgia Anos 2000 (35 perguntas)
   // =========================================================
   { id: 341, categoria: 'Nostalgia Anos 2000', category: 'anos_2000', texto: 'Um desenho clássico que passava de manhã na TV Globinho ou Bom Dia & Cia.' },
-  { id: 342, categoria: 'Nostalgia Anos 2000', category: 'anos_2000', texto: 'Algo inesquecível da época do Orkut.' },
+  { id: 342, categoria: 'Nostalgia Anos 2000', category: 'anos_2000', texto: 'Algo inesquecível da época do Youtube.' },
   { id: 343, categoria: 'Nostalgia Anos 2000', category: 'anos_2000', texto: 'Um jogo obrigatório de lan house nos anos 2000.' },
   { id: 344, categoria: 'Nostalgia Anos 2000', category: 'anos_2000', texto: 'Algo que todo mundo fazia no MSN Messenger.' },
   { id: 345, categoria: 'Nostalgia Anos 2000', category: 'anos_2000', texto: 'Um doce ou salgadinho da infância que traz nostalgia na hora.' },
@@ -306,7 +306,7 @@ const EXTRA_QUESTIONS: StandardQuestion[] = [
   { id: 368, categoria: 'Nostalgia Anos 2000', category: 'anos_2000', texto: 'Algo que dava muito medo quando você era criança.' },
   { id: 369, categoria: 'Nostalgia Anos 2000', category: 'anos_2000', texto: 'Um toque de celular famoso da era dos botões.' },
   { id: 370, categoria: 'Nostalgia Anos 2000', category: 'anos_2000', texto: 'O maior drama de usar computador compartilhado com a família.' },
-  { id: 371, categoria: 'Nostalgia Anos 2000', category: 'anos_2000', texto: 'Uma comunidade engraçada que existia no Orkut.' },
+  { id: 371, categoria: 'Nostalgia Anos 2000', category: 'anos_2000', texto: 'Um youtuber engraçado.' },
   { id: 372, categoria: 'Nostalgia Anos 2000', category: 'anos_2000', texto: 'O melhor lanche da cantina da escola.' },
   { id: 373, categoria: 'Nostalgia Anos 2000', category: 'anos_2000', texto: 'Um livro ou saga que todo jovem leu nos anos 2000.' },
   { id: 374, categoria: 'Nostalgia Anos 2000', category: 'anos_2000', texto: 'Qual brinquedo ou jogo antigo {JOGADOR} ainda jogaria hoje?' },
