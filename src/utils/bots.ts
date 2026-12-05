@@ -140,6 +140,9 @@ export async function addTestBotsToRoom(
     .select('*');
 
   if (error) {
+    if (error.code === '23505') {
+      throw new Error('Outro jogador acabou de escolher um desses pássaros. Tente adicionar os bots novamente.');
+    }
     throw new Error(`Erro ao adicionar bots de teste: ${error.message}`);
   }
 

@@ -3,7 +3,7 @@ import type { Player } from '../../src/types/game';
 import { BIRD_LIST } from '../../src/components/birds/BirdAvatar';
 
 const insertSpy = vi.fn();
-let mockError: { message: string } | null = null;
+let mockError: { code?: string; message: string } | null = null;
 
 vi.mock('../../src/lib/supabase', () => ({
   getSupabaseClient: () => ({
@@ -87,7 +87,11 @@ describe('bots.ts — bots de teste solo', () => {
     const allBirdsPlayers = BIRD_LIST.map((b, i) => mkPlayer(`p-${i}`, `P${i}`, b.id));
     expect(await addTestBotsToRoom('room-1', allBirdsPlayers, 20)).toEqual([]);
 
-    // Erro do banco lança Error legível
+    // Erro de colisão de pássaro (23505) retorna mensagem amigável
+    mockError = { code: '23505', message: 'duplicate key value violates unique constraint' };
+    await expect(addTestBotsToRoom('room-1', [host], 3)).rejects.toThrow(/escolher um desses pássaros/i);
+
+    // Erro genérico do banco lança Error legível
     mockError = { message: 'insert failed' };
     await expect(addTestBotsToRoom('room-1', [host], 3)).rejects.toThrow(/bots de teste/i);
   });

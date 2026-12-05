@@ -298,7 +298,26 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
         })
         .eq('id', currentPlayer.id);
 
-      if (updateErr) throw updateErr;
+      if (updateErr) {
+        if (updateErr.code === '23505') {
+          const { data: refreshed } = await supabase
+            .from('players')
+            .select('*')
+            .eq('room_id', room.id);
+          const refreshedList = (refreshed ?? latestList) as Player[];
+          setPlayersOptimistic(refreshedList);
+          const owner = refreshedList.find(
+            (p) => p.id !== currentPlayer.id && p.avatar_bird === birdId
+          );
+          setBirdModalError(
+            owner
+              ? `${owner.name} acabou de escolher esse pássaro! Escolha outro livre.`
+              : 'Outro jogador acabou de escolher esse pássaro! Escolha outro livre.'
+          );
+          return;
+        }
+        throw updateErr;
+      }
 
       savePlayerBird(birdId);
       setPlayersOptimistic((prev) =>

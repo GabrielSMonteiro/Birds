@@ -3,7 +3,8 @@
 -- 1) Cole este script no SQL Editor do seu projeto Supabase e clique em "Run".
 -- 2) Em produção, ATIVE "Allow anonymous sign-ins" em Authentication -> Providers
 --    e rode em seguida `supabase/migrations/20261205_security_hardening.sql`
---    para substituir as políticas MVP abertas por RLS restritivo + RPCs seguras.
+--    e `supabase/migrations/20261205_unique_bird_and_cron.sql`
+--    para aplicar RLS restritivo, RPCs seguras, ave única e limpeza automática.
 -- ==============================================================================
 
 create extension if not exists "pgcrypto";
