@@ -961,6 +961,153 @@ export function clearRoomLocalSession(roomId: string, roomCode?: string): void {
  * 3) Remove o registro do jogador em players (DELETE imediato)
  * 4) Limpa chaves efêmeras daquela sala no storage local
  */
+function isMissingRpcError(error: { code?: string; message?: string } | null | undefined): boolean {
+  if (!error) return false;
+  if (error.code === 'PGRST202' || error.code === '42883') return true;
+  return /could not find the function|function .* does not exist/i.test(error.message ?? '');
+}
+
+export interface RoomCodeLookupResult {
+  room: Room;
+  playersCount: number;
+  takenBirds: string[];
+  isMember: boolean;
+}
+
+/**
+ * Consulta segura de sala por código exato (usa RPC `lookup_room_by_code` sob RLS restritivo
+ * com fallback automático para consulta direta antes da migração SQL).
+ */
+export async function lookupRoomByCode(
+  code: string,
+  fallbackPlayerToken?: string
+): Promise<RoomCodeLookupResult | null> {
+  const supabase = getSupabaseClient();
+  const normalized = code.trim().toUpperCase();
+
+  if (typeof supabase.rpc === 'function') {
+    const { data, error } = await supabase.rpc('lookup_room_by_code', {
+      p_code: normalized,
+    });
+
+    if (!error) {
+      const row = Array.isArray(data) ? data[0] : data;
+      if (!row || !row.id) return null;
+      const roomPreview: Room = {
+        id: row.id,
+        code: row.code,
+        host_token: '',
+        status: row.status,
+        mode: row.mode,
+        max_players: row.max_players,
+        birds_pool: row.birds_pool,
+        total_rounds: row.total_rounds,
+        current_round: row.current_round,
+        timer_seconds: row.timer_seconds,
+        special_rounds_enabled: row.special_rounds_enabled,
+        used_question_ids: [],
+        created_at: row.created_at,
+      };
+      return {
+        room: roomPreview,
+        playersCount: typeof row.players_count === 'number' ? row.players_count : 0,
+        takenBirds: Array.isArray(row.taken_birds) ? row.taken_birds : [],
+        isMember: Boolean(row.is_member),
+      };
+    }
+
+    if (!isMissingRpcError(error)) {
+      throw error;
+    }
+  }
+
+  // Fallback pré-migração
+  const { data: roomData, error: roomErr } = await supabase
+    .from('rooms')
+    .select('*')
+    .eq('code', normalized)
+    .maybeSingle();
+
+  if (roomErr) throw roomErr;
+  if (!roomData) return null;
+
+  const targetRoom = roomData as Room;
+  const { data: playersData, error: playersErr } = await supabase
+    .from('players')
+    .select('id, player_token, avatar_bird')
+    .eq('room_id', targetRoom.id);
+
+  if (playersErr) throw playersErr;
+  const list = (playersData ?? []) as { id: string; player_token: string; avatar_bird: string }[];
+  return {
+    room: targetRoom,
+    playersCount: list.length,
+    takenBirds: list.map((p) => p.avatar_bird),
+    isMember: Boolean(
+      fallbackPlayerToken &&
+        (targetRoom.host_token === fallbackPlayerToken ||
+          list.some((p) => p.player_token === fallbackPlayerToken))
+    ),
+  };
+}
+
+export type JoinRoomRpcResult =
+  | { ok: true; player: Player; alreadyIn: boolean }
+  | { ok: false; rpcUnavailable?: boolean; code?: string; birdOwner?: string; error: string };
+
+/**
+ * Entrada atômica em sala via RPC `join_room_by_code` (valida lotação, ave e pontuação tardia no servidor).
+ */
+export async function joinRoomByCodeRpc(params: {
+  code: string;
+  name: string;
+  avatarBird: string;
+  color: string;
+}): Promise<JoinRoomRpcResult> {
+  const supabase = getSupabaseClient();
+  if (typeof supabase.rpc !== 'function') {
+    return { ok: false, rpcUnavailable: true, error: 'RPC indisponível' };
+  }
+
+  const { data, error } = await supabase.rpc('join_room_by_code', {
+    p_code: params.code.trim().toUpperCase(),
+    p_name: params.name,
+    p_avatar_bird: params.avatarBird,
+    p_color: params.color,
+  });
+
+  if (error) {
+    if (isMissingRpcError(error)) {
+      return { ok: false, rpcUnavailable: true, error: error.message };
+    }
+    return { ok: false, error: error.message };
+  }
+
+  const res = data as {
+    ok?: boolean;
+    already_in?: boolean;
+    player?: Player;
+    code?: string;
+    bird_owner?: string;
+    error?: string;
+  } | null;
+
+  if (!res || !res.ok || !res.player) {
+    return {
+      ok: false,
+      code: res?.code,
+      birdOwner: res?.bird_owner,
+      error: res?.error ?? 'Não foi possível entrar na sala.',
+    };
+  }
+
+  return {
+    ok: true,
+    player: res.player,
+    alreadyIn: Boolean(res.already_in),
+  };
+}
+
 export async function leaveRoom(
   room: Room,
   players: Player[],
@@ -969,6 +1116,18 @@ export async function leaveRoom(
   const supabase = getSupabaseClient();
 
   try {
+    if (typeof supabase.rpc === 'function') {
+      const { error: rpcErr } = await supabase.rpc('leave_room_safe', {
+        p_room_id: room.id,
+      });
+      if (!rpcErr) {
+        return;
+      }
+      if (!isMissingRpcError(rpcErr)) {
+        throw new Error(`Erro ao sair da sala: ${rpcErr.message}`);
+      }
+    }
+
     const { data: latestData } = await supabase
       .from('players')
       .select('*')
@@ -1020,6 +1179,23 @@ export async function claimHost(
 ): Promise<{ ok: boolean; error?: string }> {
   try {
     const supabase = getSupabaseClient();
+
+    if (typeof supabase.rpc === 'function') {
+      const { data, error: rpcErr } = await supabase.rpc('claim_room_host', {
+        p_room_id: roomId,
+      });
+      if (!rpcErr) {
+        const res = data as { ok?: boolean; error?: string } | null;
+        if (res && res.ok === false) {
+          return { ok: false, error: res.error ?? 'Não foi possível assumir a liderança.' };
+        }
+        return { ok: true };
+      }
+      if (!isMissingRpcError(rpcErr)) {
+        return { ok: false, error: `Erro ao assumir liderança: ${rpcErr.message}` };
+      }
+    }
+
     const { error } = await supabase
       .from('rooms')
       .update({ host_token: newHostToken })

@@ -4,6 +4,8 @@ import type { Answer, Player, Room, Round } from '../../src/types/game';
 const mockState = {
   responses: new Map<string, unknown>(),
   errorTables: new Set<string>(),
+  rpcHandlers: new Map<string, (args?: Record<string, unknown>) => unknown>(),
+  enableRpc: false,
 };
 
 function createChain(table: string) {
@@ -55,9 +57,19 @@ function resolveResult(table: string, action: string, isSingle: boolean) {
 }
 
 vi.mock('../../src/lib/supabase', () => ({
-  getSupabaseClient: () => ({
-    from: (table: string) => createChain(table),
-  }),
+  getSupabaseClient: () => {
+    const client: Record<string, unknown> = {
+      from: (table: string) => createChain(table),
+    };
+    if (mockState.enableRpc) {
+      client.rpc = vi.fn(async (fnName: string, args?: Record<string, unknown>) => {
+        const handler = mockState.rpcHandlers.get(fnName);
+        if (handler) return handler(args);
+        return { data: null, error: { code: 'PGRST202', message: `Could not find the function ${fnName}` } };
+      });
+    }
+    return client;
+  },
   supabase: {
     from: (table: string) => createChain(table),
   },
@@ -73,7 +85,9 @@ import {
   confirmGroupingAndScore,
   fetchMatchHistory,
   finishGame,
+  joinRoomByCodeRpc,
   leaveRoom,
+  lookupRoomByCode,
   mergeAnswerGroups,
   pickNextRoundModifier,
   reapplyAutoGrouping,
@@ -144,6 +158,8 @@ const round1: Round = {
 beforeEach(() => {
   mockState.responses.clear();
   mockState.errorTables.clear();
+  mockState.rpcHandlers.clear();
+  mockState.enableRpc = false;
   localStorage.clear();
   sessionStorage.clear();
 });
@@ -377,5 +393,107 @@ describe('gameActions.ts — lógica de serviço e fluxos Supabase', () => {
     mockState.errorTables.add('players:select');
     await expect(applyPerchTumbleTransfer(ana, beto)).rejects.toThrow(/placar dos poleiros/i);
     mockState.errorTables.clear();
+  });
+
+  it('RPCs de segurança (lookupRoomByCode, joinRoomByCodeRpc, claimHost e leaveRoom) com fallback pré-migração', async () => {
+    mockState.enableRpc = true;
+
+    // 1) lookup_room_by_code via RPC (sem vazar host_token)
+    mockState.rpcHandlers.set('lookup_room_by_code', () => ({
+      data: [
+        {
+          id: baseRoom.id,
+          code: baseRoom.code,
+          status: 'LOBBY',
+          mode: 'POOL',
+          max_players: 12,
+          birds_pool: 50,
+          total_rounds: 10,
+          current_round: 0,
+          timer_seconds: 45,
+          special_rounds_enabled: true,
+          created_at: baseRoom.created_at,
+          players_count: 2,
+          taken_birds: ['tucano', 'coruja'],
+          is_member: false,
+        },
+      ],
+      error: null,
+    }));
+
+    const found = await lookupRoomByCode('k7x2');
+    expect(found).not.toBeNull();
+    expect(found?.room.host_token).toBe('');
+    expect(found?.playersCount).toBe(2);
+    expect(found?.takenBirds).toEqual(['tucano', 'coruja']);
+    expect(found?.isMember).toBe(false);
+
+    // 2) join_room_by_code sucesso + erro de ave ocupada
+    mockState.rpcHandlers.set('join_room_by_code', () => ({
+      data: { ok: true, already_in: false, player: beto },
+      error: null,
+    }));
+    const joined = await joinRoomByCodeRpc({
+      code: 'k7x2',
+      name: 'Beto',
+      avatarBird: 'coruja',
+      color: '#2E8B57',
+    });
+    expect(joined).toEqual({ ok: true, player: beto, alreadyIn: false });
+
+    mockState.rpcHandlers.set('join_room_by_code', () => ({
+      data: { ok: false, code: 'BIRD_TAKEN', bird_owner: 'Ana', error: 'Ana acabou de pegar esse pássaro.' },
+      error: null,
+    }));
+    const birdTaken = await joinRoomByCodeRpc({
+      code: 'k7x2',
+      name: 'Beto',
+      avatarBird: 'tucano',
+      color: '#2E8B57',
+    });
+    expect(birdTaken).toEqual({
+      ok: false,
+      code: 'BIRD_TAKEN',
+      birdOwner: 'Ana',
+      error: 'Ana acabou de pegar esse pássaro.',
+    });
+
+    // 3) claim_room_host sucesso e recusa para não-membro
+    mockState.rpcHandlers.set('claim_room_host', () => ({ data: { ok: true }, error: null }));
+    expect(await claimHost(baseRoom.id, beto.player_token)).toEqual({ ok: true });
+
+    mockState.rpcHandlers.set('claim_room_host', () => ({
+      data: { ok: false, error: 'Apenas jogadores da sala podem assumir a liderança.' },
+      error: null,
+    }));
+    expect(await claimHost(baseRoom.id, 'intruso')).toEqual({
+      ok: false,
+      error: 'Apenas jogadores da sala podem assumir a liderança.',
+    });
+
+    // 4) leave_room_safe via RPC
+    const leaveSpy = vi.fn(() => ({ data: null, error: null }));
+    mockState.rpcHandlers.set('leave_room_safe', leaveSpy);
+    await leaveRoom(baseRoom, [ana, beto], ana);
+    expect(leaveSpy).toHaveBeenCalledWith({ p_room_id: baseRoom.id });
+
+    // 5) Fallback automático quando RPC ainda não existe (PGRST202 pré-migração)
+    mockState.rpcHandlers.clear();
+    mockState.responses.set('rooms:select', baseRoom);
+    mockState.responses.set('players:select', [ana, beto]);
+    const fallbackLookup = await lookupRoomByCode('K7X2', ana.player_token);
+    expect(fallbackLookup?.isMember).toBe(true);
+    expect(fallbackLookup?.playersCount).toBe(2);
+
+    const fallbackJoin = await joinRoomByCodeRpc({
+      code: 'K7X2',
+      name: 'Beto',
+      avatarBird: 'coruja',
+      color: '#2E8B57',
+    });
+    expect(fallbackJoin.ok).toBe(false);
+    if (!fallbackJoin.ok) {
+      expect(fallbackJoin.rpcUnavailable).toBe(true);
+    }
   });
 });

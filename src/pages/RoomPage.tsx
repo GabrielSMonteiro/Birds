@@ -37,6 +37,7 @@ import {
   claimHost,
   fetchMatchHistory,
   getPendingImpostorPairForRound,
+  joinRoomByCodeRpc,
   leaveRoom,
   submitAnswer,
 } from '../services/gameActions';
@@ -65,7 +66,7 @@ import {
 } from '../utils/playerMood';
 import { computeLiveTelepathyPairs } from '../utils/liveRivalry';
 import { playPop } from '../utils/sound';
-import { supabase } from '../lib/supabase';
+import { ensureAnonymousAuth, supabase } from '../lib/supabase';
 import {
   getOrCreatePlayerToken,
   getSavedBird,
@@ -83,7 +84,23 @@ export const RoomPage: React.FC<RoomPageProps> = ({ onActiveModifierChange }) =>
   const { code = '' } = useParams<{ code: string }>();
   const navigate = useNavigate();
 
-  const playerToken = useMemo(() => getOrCreatePlayerToken(), []);
+  const [playerToken, setPlayerToken] = useState<string>(() => getOrCreatePlayerToken());
+  const [authReady, setAuthReady] = useState<boolean>(false);
+
+  // Garante sessão anônima autenticada (JWT `auth.uid()`) antes de consultar/assinar sob RLS restritivo
+  useEffect(() => {
+    let active = true;
+    void ensureAnonymousAuth().then((uid) => {
+      if (!active) return;
+      if (uid) {
+        setPlayerToken(uid);
+      }
+      setAuthReady(true);
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   // Estado do formulário de entrada rápida (para quem chega por link compartilhado)
   const [nickname, setNickname] = useState<string>(() => getSavedNickname());
@@ -102,16 +119,20 @@ export const RoomPage: React.FC<RoomPageProps> = ({ onActiveModifierChange }) =>
   const {
     room,
     players,
+    previewTakenBirds,
+    previewPlayersCount,
     onlineTokens,
     loading,
     notFound,
     error,
+    refetch: refetchRoom,
     setRoomOptimistic,
     setPlayersOptimistic,
   } = useRoomRealtime({
     roomCode: code,
     playerToken,
     trackPresence: isMemberFlag,
+    enabled: authReady,
   });
 
   const {
@@ -925,12 +946,15 @@ export const RoomPage: React.FC<RoomPageProps> = ({ onActiveModifierChange }) =>
     }
   }, [currentPlayer, loading, room]);
 
-  // Mapa de pássaros já escolhidos na sala
+  // Mapa de pássaros já escolhidos na sala (inclui previewTakenBirds sob RLS restritivo antes de entrar)
   const takenBirdMap = useMemo(() => {
-    const map = new Map<BirdId, Player>();
+    const map = new Map<BirdId, Player | null>();
+    previewTakenBirds.forEach((b) => map.set(b as BirdId, null));
     players.forEach((p) => map.set(p.avatar_bird, p));
     return map;
-  }, [players]);
+  }, [players, previewTakenBirds]);
+
+  const effectivePlayersCount = Math.max(players.length, previewPlayersCount);
 
   // Se o pássaro selecionado no modal rápido já foi pego, sugere automaticamente o próximo livre
   useEffect(() => {
@@ -960,6 +984,45 @@ export const RoomPage: React.FC<RoomPageProps> = ({ onActiveModifierChange }) =>
 
     setIsSubmittingJoin(true);
     try {
+      const birdDef = BIRD_LIST.find((b) => b.id === selectedBird) ?? BIRD_LIST[0];
+
+      // 1) Tenta entrada atômica via RPC SECURITY DEFINER (funciona sob RLS restritivo e valida pontuação no servidor)
+      const rpcJoin = await joinRoomByCodeRpc({
+        code: room.code,
+        name: trimmedName,
+        avatarBird: selectedBird,
+        color: birdDef.bgColor,
+      });
+
+      if (rpcJoin.ok) {
+        savePlayerNickname(trimmedName);
+        savePlayerBird(selectedBird);
+        setPlayersOptimistic((prev) =>
+          prev.some((p) => p.id === rpcJoin.player.id) ? prev : [...prev, rpcJoin.player]
+        );
+        await refetchRoom();
+        return;
+      }
+
+      if (!rpcJoin.rpcUnavailable) {
+        if (rpcJoin.code === 'BIRD_TAKEN') {
+          await refetchRoom();
+          const freeBird = BIRD_LIST.find((b) => b.id !== selectedBird && !takenBirdMap.has(b.id));
+          if (freeBird) {
+            setSelectedBird(freeBird.id);
+            setJoinError(
+              `${rpcJoin.birdOwner ?? 'Outro jogador'} acabou de pegar esse pássaro. Selecionamos ${freeBird.name}, é só confirmar!`
+            );
+          } else {
+            setJoinError(rpcJoin.error);
+          }
+          return;
+        }
+        setJoinError(rpcJoin.error);
+        return;
+      }
+
+      // 2) Fallback pré-migração: fluxo direto quando a RPC ainda não foi instalada no Supabase
       // Consulta estado fresco do banco para tratar condições de corrida
       const { data: freshRoom, error: roomErr } = await supabase
         .from('rooms')
@@ -1017,8 +1080,6 @@ export const RoomPage: React.FC<RoomPageProps> = ({ onActiveModifierChange }) =>
         }
         return;
       }
-
-      const birdDef = BIRD_LIST.find((b) => b.id === selectedBird) ?? BIRD_LIST[0];
 
       // Pontuação inicial justa para entrada com partida em andamento
       const isFreshRoundOneAnswering =
@@ -1462,7 +1523,7 @@ export const RoomPage: React.FC<RoomPageProps> = ({ onActiveModifierChange }) =>
     );
   }
 
-  if (players.length >= room.max_players) {
+  if (effectivePlayersCount >= room.max_players) {
     return (
       <div className="min-h-[100dvh] flex items-center justify-center px-4">
         <TactileCard className="p-6 max-w-sm w-full text-center space-y-4">
@@ -1471,7 +1532,7 @@ export const RoomPage: React.FC<RoomPageProps> = ({ onActiveModifierChange }) =>
           </div>
           <div className="space-y-1">
             <h2 className="font-display font-extrabold text-2xl text-ink">
-              Sala lotada ({players.length}/{room.max_players})
+              Sala lotada ({effectivePlayersCount}/{room.max_players})
             </h2>
             <p className="text-sm font-sans text-ink-muted">
               Todos os 12 galhos da sala <strong>{room.code}</strong> já estão ocupados.
@@ -1509,7 +1570,7 @@ export const RoomPage: React.FC<RoomPageProps> = ({ onActiveModifierChange }) =>
           <div className="flex items-center gap-1.5">
             <span className="inline-flex items-center gap-1.5 px-3 py-1 bg-surface border-2 border-ink rounded-full shadow-hard-xs text-xs font-display font-bold text-ink">
               <Users size={13} />
-              {players.length} / {room.max_players} no bando
+              {effectivePlayersCount} / {room.max_players} no bando
             </span>
             <ThemeToggle />
             <HowToPlayButton />
@@ -1581,7 +1642,7 @@ export const RoomPage: React.FC<RoomPageProps> = ({ onActiveModifierChange }) =>
               <div className="grid grid-cols-4 gap-2">
                 {BIRD_LIST.map((bird) => {
                   const owner = takenBirdMap.get(bird.id);
-                  const isTaken = Boolean(owner);
+                  const isTaken = takenBirdMap.has(bird.id);
                   const isSelected = !isTaken && selectedBird === bird.id;
 
                   return (
@@ -1606,9 +1667,9 @@ export const RoomPage: React.FC<RoomPageProps> = ({ onActiveModifierChange }) =>
                       <span className="text-[11px] leading-tight font-display font-semibold text-ink whitespace-nowrap">
                         {bird.name}
                       </span>
-                      {owner && (
+                      {isTaken && (
                         <span className="px-1.5 py-0.5 bg-ink text-surface rounded text-[8px] font-sans font-bold truncate max-w-full">
-                          {owner.name}
+                          {owner?.name ?? 'Em uso'}
                         </span>
                       )}
                     </button>

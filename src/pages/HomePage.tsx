@@ -17,7 +17,13 @@ import { HowToPlayButton } from '../components/ui/HowToPlayModal';
 import { ThemeToggle } from '../components/ui/ThemeToggle';
 import { FlightDiaryButton } from '../components/ui/FlightDiaryModal';
 import { BIRD_LIST, type BirdId } from '../components/birds/BirdAvatar';
-import { supabase, isSupabaseConfigured, supabaseConfigError } from '../lib/supabase';
+import {
+  ensureAnonymousAuth,
+  supabase,
+  isSupabaseConfigured,
+  supabaseConfigError,
+} from '../lib/supabase';
+import { lookupRoomByCode } from '../services/gameActions';
 import { BIRD_CALL_LABELS, playBirdCall, playPop } from '../utils/sound';
 import {
   decodeDeckFromParam,
@@ -150,7 +156,8 @@ export const HomePage: React.FC = () => {
 
     setIsCreating(true);
     try {
-      const playerToken = getOrCreatePlayerToken();
+      const authUid = await ensureAnonymousAuth();
+      const playerToken = authUid ?? getOrCreatePlayerToken();
       const trimmedName = nickname.trim();
       savePlayerNickname(trimmedName);
       savePlayerBird(selectedBird);
@@ -254,44 +261,25 @@ export const HomePage: React.FC = () => {
 
     setIsJoining(true);
     try {
-      const playerToken = getOrCreatePlayerToken();
+      const authUid = await ensureAnonymousAuth();
+      const playerToken = authUid ?? getOrCreatePlayerToken();
 
-      const { data: roomData, error: roomErr } = await supabase
-        .from('rooms')
-        .select('*')
-        .eq('code', code)
-        .maybeSingle();
+      const lookup = await lookupRoomByCode(code, playerToken);
 
-      if (roomErr) {
-        throw roomErr;
-      }
-
-      if (!roomData) {
+      if (!lookup) {
         setErrorMsg('Sala não encontrada. Confira o código e tente novamente.');
         return;
       }
 
-      const targetRoom = roomData as Room;
+      const { room: targetRoom, playersCount, isMember } = lookup;
 
-      const { data: playersData, error: playersErr } = await supabase
-        .from('players')
-        .select('id, player_token')
-        .eq('room_id', targetRoom.id);
-
-      if (playersErr) {
-        throw playersErr;
-      }
-
-      const existingPlayers = playersData ?? [];
-      const isAlreadyMember = existingPlayers.some((p) => p.player_token === playerToken);
-
-      if (!isAlreadyMember) {
+      if (!isMember) {
         if (targetRoom.status === 'FINISHED') {
           setErrorMsg('Essa partida já terminou.');
           return;
         }
-        if (existingPlayers.length >= targetRoom.max_players) {
-          setErrorMsg(`Essa sala já está lotada (${existingPlayers.length}/${targetRoom.max_players}).`);
+        if (playersCount >= targetRoom.max_players) {
+          setErrorMsg(`Essa sala já está lotada (${playersCount}/${targetRoom.max_players}).`);
           return;
         }
       }

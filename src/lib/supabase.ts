@@ -44,3 +44,59 @@ export function getSupabaseClient(): SupabaseClient {
   }
   return supabase;
 }
+
+const PLAYER_TOKEN_STORAGE_KEY = 'segue_o_bando_token';
+let pendingAuthPromise: Promise<string | null> | null = null;
+
+/**
+ * Garante uma sessão anônima autenticada no Supabase Auth (`auth.uid()`).
+ * - Se Anonymous Sign-Ins estiver ativo no projeto Supabase, retorna o UUID do JWT
+ *   e sincroniza com `localStorage` para manter reconexão F5 idêntica.
+ * - Se Anonymous Sign-Ins ainda não estiver habilitado no painel do Supabase,
+ *   retorna `null` silenciosamente para manter compatibilidade sem derrubar o jogo.
+ */
+export async function ensureAnonymousAuth(): Promise<string | null> {
+  if (!supabase || !supabase.auth) return null;
+
+  if (pendingAuthPromise) {
+    return pendingAuthPromise;
+  }
+
+  pendingAuthPromise = (async () => {
+    try {
+      const { data: sessionData } = await supabase.auth.getSession();
+      const existingUid = sessionData?.session?.user?.id ?? null;
+      if (existingUid) {
+        try {
+          localStorage.setItem(PLAYER_TOKEN_STORAGE_KEY, existingUid);
+        } catch {
+          // ignore storage errors
+        }
+        return existingUid;
+      }
+
+      if (typeof supabase.auth.signInAnonymously !== 'function') {
+        return null;
+      }
+
+      const { data, error } = await supabase.auth.signInAnonymously();
+      if (error || !data?.user?.id) {
+        return null;
+      }
+
+      const uid = data.user.id;
+      try {
+        localStorage.setItem(PLAYER_TOKEN_STORAGE_KEY, uid);
+      } catch {
+        // ignore storage errors
+      }
+      return uid;
+    } catch {
+      return null;
+    } finally {
+      pendingAuthPromise = null;
+    }
+  })();
+
+  return pendingAuthPromise;
+}

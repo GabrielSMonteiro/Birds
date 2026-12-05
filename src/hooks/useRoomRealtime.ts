@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { supabase, isSupabaseConfigured, supabaseConfigError } from '../lib/supabase';
+import { lookupRoomByCode } from '../services/gameActions';
 import type { Player, Room } from '../types/game';
 
 interface UseRoomRealtimeParams {
@@ -7,11 +8,15 @@ interface UseRoomRealtimeParams {
   playerToken: string;
   /** Só anuncia presença quando o jogador já entrou na sala */
   trackPresence?: boolean;
+  /** Aguarda sessão anônima estar pronta antes de consultar sob RLS restritivo */
+  enabled?: boolean;
 }
 
 interface UseRoomRealtimeReturn {
   room: Room | null;
   players: Player[];
+  previewTakenBirds: string[];
+  previewPlayersCount: number;
   onlineTokens: Set<string>;
   loading: boolean;
   notFound: boolean;
@@ -31,9 +36,12 @@ export function useRoomRealtime({
   roomCode,
   playerToken,
   trackPresence = false,
+  enabled = true,
 }: UseRoomRealtimeParams): UseRoomRealtimeReturn {
   const [room, setRoom] = useState<Room | null>(null);
   const [players, setPlayers] = useState<Player[]>([]);
+  const [previewTakenBirds, setPreviewTakenBirds] = useState<string[]>([]);
+  const [previewPlayersCount, setPreviewPlayersCount] = useState<number>(0);
   const [onlineTokens, setOnlineTokens] = useState<Set<string>>(new Set());
   const [loading, setLoading] = useState(true);
   const [notFound, setNotFound] = useState(false);
@@ -60,6 +68,8 @@ export function useRoomRealtime({
   }, []);
 
   const fetchRoomAndPlayers = useCallback(async () => {
+    if (!enabled) return;
+
     if (!isSupabaseConfigured || !supabase) {
       setError(supabaseConfigError ?? 'Supabase não configurado.');
       setLoading(false);
@@ -87,9 +97,33 @@ export function useRoomRealtime({
     }
 
     if (!roomData) {
+      // Sob RLS restritivo, convidado novo ainda não vê `rooms` direto — usa RPC segura por código
+      if (typeof supabase.rpc === 'function') {
+        try {
+          const preview = await lookupRoomByCode(normalizedCode, playerToken);
+          if (preview) {
+            roomIdRef.current = preview.room.id;
+            setRoom(preview.room);
+            setPlayers([]);
+            setPreviewTakenBirds(preview.takenBirds);
+            setPreviewPlayersCount(preview.playersCount);
+            setNotFound(false);
+            setLoading(false);
+            return;
+          }
+        } catch (lookupErr) {
+          const msg = lookupErr instanceof Error ? lookupErr.message : 'Erro ao consultar sala.';
+          setError(`Não foi possível carregar a sala: ${msg}`);
+          setLoading(false);
+          return;
+        }
+      }
+
       roomIdRef.current = null;
       setRoom(null);
       setPlayers([]);
+      setPreviewTakenBirds([]);
+      setPreviewPlayersCount(0);
       setNotFound(true);
       setLoading(false);
       return;
@@ -98,18 +132,21 @@ export function useRoomRealtime({
     const typedRoom = roomData as Room;
     roomIdRef.current = typedRoom.id;
     setRoom(typedRoom);
+    setPreviewTakenBirds([]);
+    setPreviewPlayersCount(0);
     setNotFound(false);
 
     await fetchPlayers(typedRoom.id);
     setLoading(false);
-  }, [normalizedCode, fetchPlayers]);
+  }, [enabled, normalizedCode, playerToken, fetchPlayers]);
 
   // Carga inicial
   useEffect(() => {
+    if (!enabled) return;
     setLoading(true);
     setNotFound(false);
     fetchRoomAndPlayers();
-  }, [fetchRoomAndPlayers]);
+  }, [enabled, fetchRoomAndPlayers]);
 
   // Assinatura Postgres Changes (rooms + players)
   const roomId = room?.id ?? null;
@@ -240,6 +277,8 @@ export function useRoomRealtime({
   return {
     room,
     players,
+    previewTakenBirds,
+    previewPlayersCount,
     onlineTokens,
     loading,
     notFound,
