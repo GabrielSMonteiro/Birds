@@ -59,6 +59,7 @@ interface AnsweringViewProps {
   isDisguisedRound?: boolean;
   onAnswerSaved: (saved: Answer) => void;
   onAllInUsed?: () => void;
+  onQuestionSwapped?: () => void;
   onLeaveRoom: () => Promise<void>;
   onRoundOptimisticUpdate?: (round: Round) => void;
   onRoomOptimisticUpdate: (patch: Partial<Room>) => void;
@@ -93,6 +94,7 @@ export const AnsweringView: React.FC<AnsweringViewProps> = ({
   isDisguisedRound = false,
   onAnswerSaved,
   onAllInUsed,
+  onQuestionSwapped,
   onLeaveRoom,
   onRoundOptimisticUpdate,
   onRoomOptimisticUpdate,
@@ -352,6 +354,7 @@ export const AnsweringView: React.FC<AnsweringViewProps> = ({
       );
       playCardFlip();
       setHasSwappedThisRound(true);
+      onQuestionSwapped?.();
       onRoundOptimisticUpdate?.(swappedRound);
       onRoomOptimisticUpdate({ used_question_ids: updatedRoom.used_question_ids });
     } catch (err) {

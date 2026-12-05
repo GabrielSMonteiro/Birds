@@ -437,6 +437,10 @@ export const RoomPage: React.FC<RoomPageProps> = ({ onActiveModifierChange }) =>
   const seagullResolvingRef = useRef<boolean>(false);
   const seagullTimeoutRef = useRef<number | null>(null);
   const prevImpostorIdRef = useRef<string | null>(null);
+  const prevRoomStatusRef = useRef<Room['status'] | null>(null);
+  const matchRound1IdRef = useRef<string | null>(null);
+  const roomStatusRef = useRef<Room['status'] | null>(room?.status ?? null);
+  roomStatusRef.current = room?.status ?? null;
 
   // Mapa unificado de efeitos visuais de meme por jogador (molho de tomate, flor e acessórios da vergonha)
   const playerMemeVisuals = useMemo<Record<string, PlayerMemeVisual>>(() => {
@@ -461,9 +465,22 @@ export const RoomPage: React.FC<RoomPageProps> = ({ onActiveModifierChange }) =>
     return buildDisguisedAliasMap(players, currentRound.round_number);
   }, [isDisguisedRound, currentRound, players]);
 
-  // Zera cooldown dos poleiros e estado caótico da partida ao voltar para o Lobby
+  // Zera cooldown dos poleiros e estado caótico ao voltar ao Lobby OU iniciar Revanche Direta (FINISHED -> ANSWERING / nova Rodada 1)
   useEffect(() => {
-    if (room?.status === 'LOBBY') {
+    const status = room?.status ?? null;
+    const isRoundOne = Boolean(currentRound && currentRound.round_number === 1);
+    const isDirectRematch =
+      prevRoomStatusRef.current === 'FINISHED' && status === 'ANSWERING';
+    const isNewMatchRoundOne =
+      status === 'ANSWERING' &&
+      isRoundOne &&
+      Boolean(
+        currentRound?.id &&
+          matchRound1IdRef.current !== null &&
+          matchRound1IdRef.current !== currentRound.id
+      );
+
+    if (status === 'LOBBY' || isDirectRematch || isNewMatchRoundOne) {
       resetPerchCooldown();
       resetMatchChaosState();
       tumbledThisRoundRef.current = [];
@@ -476,8 +493,13 @@ export const RoomPage: React.FC<RoomPageProps> = ({ onActiveModifierChange }) =>
         window.clearTimeout(seagullTimeoutRef.current);
         seagullTimeoutRef.current = null;
       }
+      matchRound1IdRef.current = status === 'LOBBY' ? null : (isRoundOne ? currentRound!.id : null);
+    } else if (isRoundOne && currentRound?.id && matchRound1IdRef.current === null) {
+      matchRound1IdRef.current = currentRound.id;
     }
-  }, [room?.status, resetPerchCooldown, resetMatchChaosState]);
+
+    prevRoomStatusRef.current = status;
+  }, [room?.status, currentRound?.id, currentRound?.round_number, resetPerchCooldown, resetMatchChaosState]);
 
   // Adia o Susto do Último Lugar caso a rodada sorteada seja Vento Forte (12s) — justo com o relógio curto!
   useEffect(() => {
@@ -492,12 +514,26 @@ export const RoomPage: React.FC<RoomPageProps> = ({ onActiveModifierChange }) =>
     }
   }, [room, currentPlayer, currentRound, activeLeaderPrank, deferLeaderPrank]);
 
-  // Limpa flag de voo completo quando sai de BIRDS_FLYING
+  // Limpa flag de voo completo e cancela timer pendente da Gaivota Ladrã ao sair de BIRDS_FLYING
   useEffect(() => {
     if (room?.status !== 'BIRDS_FLYING') {
       setFlyingFlightComplete(false);
+      if (seagullTimeoutRef.current !== null) {
+        window.clearTimeout(seagullTimeoutRef.current);
+        seagullTimeoutRef.current = null;
+        seagullResolvingRef.current = true;
+      }
     }
   }, [room?.status]);
+
+  useEffect(() => {
+    return () => {
+      if (seagullTimeoutRef.current !== null) {
+        window.clearTimeout(seagullTimeoutRef.current);
+        seagullTimeoutRef.current = null;
+      }
+    };
+  }, []);
 
   // Ao entrar numa nova rodada (ANSWERING), Host inicializa Ave Impostora ou Bando Disfarçado
   useEffect(() => {
@@ -659,7 +695,7 @@ export const RoomPage: React.FC<RoomPageProps> = ({ onActiveModifierChange }) =>
         }
         seagullTimeoutRef.current = window.setTimeout(() => {
           seagullTimeoutRef.current = null;
-          if (seagullResolvingRef.current) return;
+          if (seagullResolvingRef.current || roomStatusRef.current !== 'BIRDS_FLYING') return;
           seagullResolvingRef.current = true;
           applySeagullPenalty(leader)
             .then(({ newBirdsCount }) =>
@@ -1331,6 +1367,11 @@ export const RoomPage: React.FC<RoomPageProps> = ({ onActiveModifierChange }) =>
               );
             }}
             onLeaveRoom={handleLeaveRoom}
+            onQuestionSwapped={() => {
+              if (activeImpostorRound) {
+                void broadcastImpostorRound(null);
+              }
+            }}
             onRoundOptimisticUpdate={setCurrentRoundOptimistic}
             onRoomOptimisticUpdate={handleRoomOptimisticUpdate}
           />

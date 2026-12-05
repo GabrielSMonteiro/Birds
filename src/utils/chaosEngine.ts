@@ -1,4 +1,5 @@
 import type { BirdId } from '../components/birds/BirdAvatar';
+import { isLateJoinAnswer, isValidAnswer } from './grouping';
 import type { Answer, Player, RoundModifier } from '../types/game';
 
 /** Acessórios cômicos da vergonha que duram 1 rodada no avatar */
@@ -271,6 +272,7 @@ export function computeNextRoundShameAccessories(
   const result: Record<string, ShameAccessory> = {};
   const answeredMap = new Map(answers.map((a) => [a.player_id, a]));
   const tumbledSet = new Set(tumbledPlayerIds);
+  const hasAnyAnswers = answers.length > 0;
 
   for (const player of players) {
     // Prioridade: 1) Caiu do poleiro -> dizzy_stars, 2) Errou Aposto Tudo -> clown_nose, 3) Timeout -> sleep_cap
@@ -280,9 +282,13 @@ export function computeNextRoundShameAccessories(
     }
 
     const ans = answeredMap.get(player.id);
-    if (!ans || !ans.raw_text || ans.raw_text.trim() === '' || ans.raw_text === '___TIMEOUT___') {
-      // Só aplica touca de dormir se houve respostas na rodada (evita aplicar em jogadores que entraram no meio)
-      if (ans) {
+    if (isLateJoinAnswer(ans)) {
+      continue;
+    }
+
+    if (!isValidAnswer(ans)) {
+      // Aplica touca de dormir para timeouts explícitos ou jogadores ausentes quando houve atividade na rodada
+      if (ans !== undefined || hasAnyAnswers) {
         result[player.id] = 'sleep_cap';
       }
       continue;

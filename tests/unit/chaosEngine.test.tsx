@@ -72,7 +72,7 @@ describe('chaosEngine — Caos, memes, Gaivota, Coro, Disfarce e Ave Impostora',
     expect(canUseLastPlacePrank(players, 'p1', false).eligible).toBe(false);
 
     const answers: Answer[] = [
-      { id: 'a1', round_id: 'rd1', player_id: 'p1', raw_text: '', group_id: '___TIMEOUT___', birds_received: 2, submitted_at: '' },
+      { id: 'a1', round_id: 'rd1', player_id: 'p1', raw_text: '', group_id: '__TIMEOUT__', birds_received: 2, submitted_at: '' },
       { id: 'a2', round_id: 'rd1', player_id: 'p2', raw_text: 'Café', group_id: 'g2', birds_received: 3, is_all_in: true, submitted_at: '' },
       { id: 'a3', round_id: 'rd1', player_id: 'p3', raw_text: 'Praia', group_id: 'g1', birds_received: 0, submitted_at: '' },
     ];
@@ -82,6 +82,23 @@ describe('chaosEngine — Caos, memes, Gaivota, Coro, Disfarce e Ave Impostora',
       p2: 'clown_nose',
       p3: 'dizzy_stars',
     });
+
+    // Regressão F4: jogador sem linha ainda no estado local recebe sleep_cap quando houve atividade; entrada tardia (__LATE_JOIN__) nunca recebe
+    const latePlayers = [...players, mkPlayer('p4', 'Duda', 1)];
+    const shameWithMissingAndLate = computeNextRoundShameAccessories(
+      [
+        answers[1],
+        answers[2],
+        { id: 'a4', round_id: 'rd1', player_id: 'p4', raw_text: '__LATE_JOIN__', group_id: '__LATE_JOIN__', birds_received: 0, submitted_at: '' },
+      ],
+      latePlayers,
+      []
+    );
+    expect(shameWithMissingAndLate).toEqual({
+      p1: 'sleep_cap',
+      p2: 'clown_nose',
+    });
+    expect(computeNextRoundShameAccessories([], players, [])).toEqual({});
   });
 
   it('cobre Bando Disfarçado e Ave Impostora sem repetir pares até zerar o baralho', () => {

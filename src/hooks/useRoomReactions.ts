@@ -1635,10 +1635,13 @@ export function useRoomReactions({
     setActiveLeaderPrank(null);
     setSeagullEvent(null);
     setSeagullOutcome(null);
+    seagullClickIdsRef.current.clear();
+    seagullResolvedIdsRef.current.clear();
     setShameAccessories({});
     setMatchPearl(null);
     setDisguisedRoundNumber(null);
     setActiveImpostorRound(null);
+    setPodiumStamps([]);
     tomatoHitsRef.current = {};
     tomatoSplatteredRef.current = {};
     setTomatoSplatteredIds({});

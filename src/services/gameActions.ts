@@ -809,9 +809,9 @@ export async function confirmGroupingAndScore(
 export const finalizeRoundScoring = confirmGroupingAndScore;
 
 /**
- * Aplica o efeito balanceado de queda do poleiro:
- * - Se o jogador imediatamente abaixo tiver >= 1 pássaro, transfere 1 pássaro dele para quem caiu.
- * - Se ambos estiverem zerados (ex.: empate em 0 no topo), adiciona +1 pássaro em quem caiu para quebrar o empate.
+ * Aplica a queda do poleiro:
+ * - Quem caiu desce de verdade uma posição, ficando com 1 pássaro a mais
+ *   do que o jogador imediatamente abaixo (`below.birds_count + 1`).
  */
 export async function applyPerchTumbleTransfer(
   fallenPlayer: Pick<Player, 'id' | 'birds_count'>,

@@ -234,19 +234,23 @@ export const BirdsFlyingView: React.FC<BirdsFlyingViewProps> = ({
     return Array.from(byId.values());
   }, [freshAnswers, propAnswers]);
 
+  const [flightComplete, setFlightComplete] = useState<boolean>(false);
+
   const effectivePlayers = useMemo(() => {
     if (!freshPlayers) return players;
     const byId = new Map<string, Player>();
     freshPlayers.forEach((p) => byId.set(p.id, p));
     players.forEach((p) => {
-      if (!byId.has(p.id)) {
+      // Após o voo concluir, incorpora atualizações em tempo real (ex.: Gaivota Ladrã ou queda no Poleiro)
+      // para manter placares exibidos e a detecção de empate (Morte Súbita vs Pódio Final) exatos
+      if (flightComplete || !byId.has(p.id)) {
         byId.set(p.id, p);
       }
     });
     return Array.from(byId.values()).sort(
       (a, b) => new Date(a.joined_at).getTime() - new Date(b.joined_at).getTime()
     );
-  }, [freshPlayers, players]);
+  }, [freshPlayers, players, flightComplete]);
 
   const answerByPlayerId = useMemo(() => {
     const map = new Map<string, Answer>();
@@ -312,7 +316,6 @@ export const BirdsFlyingView: React.FC<BirdsFlyingViewProps> = ({
   const [scorePops, setScorePops] = useState<
     { key: string; rect: DOMRect; delta: 1 | -1 }[]
   >([]);
-  const [flightComplete, setFlightComplete] = useState<boolean>(false);
 
   const [isNextLoading, setIsNextLoading] = useState(false);
   const [isFinishLoading, setIsFinishLoading] = useState(false);
