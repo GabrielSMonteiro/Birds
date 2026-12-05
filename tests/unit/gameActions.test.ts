@@ -73,6 +73,9 @@ vi.mock('../../src/lib/supabase', () => ({
   supabase: {
     from: (table: string) => createChain(table),
   },
+  getCachedAccessToken: () => 'jwt-mock-token',
+  supabaseUrl: 'https://demo.supabase.co',
+  supabaseAnonKey: 'anon-mock-key',
   isSupabaseConfigured: true,
   supabaseConfigError: null,
 }));
@@ -87,10 +90,12 @@ import {
   finishGame,
   joinRoomByCodeRpc,
   leaveRoom,
+  leaveRoomOnUnload,
   lookupRoomByCode,
   mergeAnswerGroups,
   pickNextRoundModifier,
   reapplyAutoGrouping,
+  removeOfflinePlayer,
   returnToLobby,
   splitAnswerFromGroup,
   startGame,
@@ -495,5 +500,28 @@ describe('gameActions.ts — lógica de serviço e fluxos Supabase', () => {
     if (!fallbackJoin.ok) {
       expect(fallbackJoin.rpcUnavailable).toBe(true);
     }
+
+    // 6) leaveRoomOnUnload envia POST keepalive para leave_room_safe com JWT e removeOfflinePlayer apaga linha
+    const fetchSpy = vi.fn(async () => ({ ok: true }));
+    vi.stubGlobal('fetch', fetchSpy);
+    expect(leaveRoomOnUnload(baseRoom.id, baseRoom.code)).toBe(true);
+    expect(fetchSpy).toHaveBeenCalledWith(
+      'https://demo.supabase.co/rest/v1/rpc/leave_room_safe',
+      expect.objectContaining({
+        method: 'POST',
+        keepalive: true,
+        headers: expect.objectContaining({
+          apikey: 'anon-mock-key',
+          Authorization: 'Bearer jwt-mock-token',
+        }),
+        body: JSON.stringify({ p_room_id: baseRoom.id }),
+      })
+    );
+    vi.unstubAllGlobals();
+
+    expect(await removeOfflinePlayer(beto.id)).toBe(true);
+    mockState.errorTables.add('players:delete');
+    expect(await removeOfflinePlayer(beto.id)).toBe(false);
+    mockState.errorTables.clear();
   });
 });

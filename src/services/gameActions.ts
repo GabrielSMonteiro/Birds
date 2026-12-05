@@ -1,4 +1,10 @@
-import { getSupabaseClient } from '../lib/supabase';
+import {
+  getCachedAccessToken,
+  getSupabaseClient,
+  isSupabaseConfigured,
+  supabaseAnonKey,
+  supabaseUrl,
+} from '../lib/supabase';
 import { isBotPlayer } from '../utils/bots';
 import {
   customIdToNumericId,
@@ -1167,6 +1173,49 @@ export async function leaveRoom(
     }
   } finally {
     clearRoomLocalSession(room.id, room.code);
+  }
+}
+
+/**
+ * Saída síncrona de melhor esforço para `pagehide` (fechar aba / fechar o navegador).
+ * Usa `fetch(..., { keepalive: true })` chamando a RPC `leave_room_safe` com o JWT
+ * autenticado do jogador — sobrevive ao fechamento da aba/Chrome no Desktop e Mobile.
+ */
+export function leaveRoomOnUnload(roomId: string, roomCode?: string): boolean {
+  clearRoomLocalSession(roomId, roomCode);
+  if (!isSupabaseConfigured || !supabaseUrl || !supabaseAnonKey || typeof fetch !== 'function') {
+    return false;
+  }
+
+  const accessToken = getCachedAccessToken();
+  try {
+    void fetch(`${supabaseUrl}/rest/v1/rpc/leave_room_safe`, {
+      method: 'POST',
+      keepalive: true,
+      headers: {
+        apikey: supabaseAnonKey,
+        Authorization: `Bearer ${accessToken ?? supabaseAnonKey}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ p_room_id: roomId }),
+    }).catch(() => undefined);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Remove um jogador que ficou offline no Presence (fallback para quedas bruscas/crash
+ * onde `pagehide` não chegou a disparar). Executado exclusivamente pelo Host da sala.
+ */
+export async function removeOfflinePlayer(playerId: string): Promise<boolean> {
+  try {
+    const supabase = getSupabaseClient();
+    const { error } = await supabase.from('players').delete().eq('id', playerId);
+    return !error;
+  } catch {
+    return false;
   }
 }
 

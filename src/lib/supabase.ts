@@ -47,6 +47,38 @@ export function getSupabaseClient(): SupabaseClient {
 
 const PLAYER_TOKEN_STORAGE_KEY = 'segue_o_bando_token';
 let pendingAuthPromise: Promise<string | null> | null = null;
+let cachedAccessToken: string | null = null;
+
+if (supabase?.auth && typeof supabase.auth.onAuthStateChange === 'function') {
+  supabase.auth.onAuthStateChange((_event, session) => {
+    cachedAccessToken = session?.access_token ?? null;
+  });
+}
+
+/**
+ * Retorna de forma síncrona o JWT atual da sessão Supabase Auth (necessário para
+ * requisições `fetch(..., { keepalive: true })` dentro do evento `pagehide`).
+ */
+export function getCachedAccessToken(): string | null {
+  if (cachedAccessToken) return cachedAccessToken;
+  if (typeof window === 'undefined') return null;
+  try {
+    for (let i = 0; i < window.localStorage.length; i++) {
+      const key = window.localStorage.key(i);
+      if (!key || !key.startsWith('sb-') || !key.endsWith('-auth-token')) continue;
+      const parsed = JSON.parse(window.localStorage.getItem(key) ?? '{}') as {
+        access_token?: string;
+      };
+      if (parsed.access_token) {
+        cachedAccessToken = parsed.access_token;
+        return parsed.access_token;
+      }
+    }
+  } catch {
+    // ignore storage errors
+  }
+  return null;
+}
 
 /**
  * Garante uma sessão anônima autenticada no Supabase Auth (`auth.uid()`).
@@ -66,6 +98,9 @@ export async function ensureAnonymousAuth(): Promise<string | null> {
     try {
       const { data: sessionData } = await supabase.auth.getSession();
       const existingUid = sessionData?.session?.user?.id ?? null;
+      if (sessionData?.session?.access_token) {
+        cachedAccessToken = sessionData.session.access_token;
+      }
       if (existingUid) {
         try {
           localStorage.setItem(PLAYER_TOKEN_STORAGE_KEY, existingUid);
@@ -82,6 +117,9 @@ export async function ensureAnonymousAuth(): Promise<string | null> {
       const { data, error } = await supabase.auth.signInAnonymously();
       if (error || !data?.user?.id) {
         return null;
+      }
+      if (data.session?.access_token) {
+        cachedAccessToken = data.session.access_token;
       }
 
       const uid = data.user.id;

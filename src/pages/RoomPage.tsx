@@ -39,6 +39,8 @@ import {
   getPendingImpostorPairForRound,
   joinRoomByCodeRpc,
   leaveRoom,
+  leaveRoomOnUnload,
+  removeOfflinePlayer,
   submitAnswer,
 } from '../services/gameActions';
 import {
@@ -844,7 +846,7 @@ export const RoomPage: React.FC<RoomPageProps> = ({ onActiveModifierChange }) =>
     broadcastPerchHold,
   ]);
 
-  // Recuperação de Host offline (> 15s ausente no Presence)
+  // Recuperação de Host offline (> 10s ausente no Presence)
   const [hostOfflineLong, setHostOfflineLong] = useState(false);
   const [isClaimingHost, setIsClaimingHost] = useState(false);
   const [claimHostError, setClaimHostError] = useState<string | null>(null);
@@ -867,12 +869,124 @@ export const RoomPage: React.FC<RoomPageProps> = ({ onActiveModifierChange }) =>
 
     const timerId = window.setTimeout(() => {
       setHostOfflineLong(true);
-    }, 15000);
+    }, 10000);
 
     return () => {
       window.clearTimeout(timerId);
     };
   }, [shouldWatchHostOffline, room?.host_token]);
+
+  // Camada 1: Saída automática imediata ao fechar a aba ou fechar o navegador (`pagehide` + `keepalive`)
+  const unloadLeaveSentRef = useRef(false);
+  useEffect(() => {
+    unloadLeaveSentRef.current = false;
+  }, [room?.id, currentPlayer?.id]);
+
+  useEffect(() => {
+    if (!room || !currentPlayer) return;
+    const activeRoomId = room.id;
+    const activeRoomCode = room.code;
+
+    const handlePageHide = (event: PageTransitionEvent) => {
+      if (event.persisted) return;
+      if (isLeavingVoluntarilyRef.current || unloadLeaveSentRef.current) return;
+      unloadLeaveSentRef.current = true;
+      void sendPlayerLeft();
+      leaveRoomOnUnload(activeRoomId, activeRoomCode);
+    };
+
+    window.addEventListener('pagehide', handlePageHide);
+    return () => {
+      window.removeEventListener('pagehide', handlePageHide);
+    };
+  }, [room?.id, room?.code, currentPlayer?.id, sendPlayerLeft]);
+
+  // Camada 2: Remoção automática por Presence (fallback para quedas bruscas/crash/mobile swipe-away)
+  const offlineEvictTimersRef = useRef<Map<string, number>>(new Map());
+  const seenOnlineTokensRef = useRef<Set<string>>(new Set());
+  const onlineTokensRef = useRef<Set<string>>(onlineTokens);
+  onlineTokensRef.current = onlineTokens;
+
+  useEffect(() => {
+    onlineTokens.forEach((tok) => seenOnlineTokensRef.current.add(tok));
+  }, [onlineTokens]);
+
+  useEffect(() => {
+    const timers = offlineEvictTimersRef.current;
+    const isCurrentHost = Boolean(
+      room && currentPlayer && room.host_token === currentPlayer.player_token
+    );
+    const isHostPresenceConnected = Boolean(
+      currentPlayer && onlineTokens.has(currentPlayer.player_token)
+    );
+
+    if (!isCurrentHost || !isHostPresenceConnected || !room || !currentPlayer) {
+      timers.forEach((tid) => window.clearTimeout(tid));
+      timers.clear();
+      return;
+    }
+
+    const activePlayerIds = new Set(players.map((p) => p.id));
+    timers.forEach((tid, pid) => {
+      if (!activePlayerIds.has(pid)) {
+        window.clearTimeout(tid);
+        timers.delete(pid);
+      }
+    });
+
+    const baseGraceMs = room.status === 'LOBBY' ? 6000 : 15000;
+
+    for (const p of players) {
+      if (p.id === currentPlayer.id || isBotPlayer(p)) continue;
+
+      if (onlineTokens.has(p.player_token)) {
+        const existingTimer = timers.get(p.id);
+        if (existingTimer !== undefined) {
+          window.clearTimeout(existingTimer);
+          timers.delete(p.id);
+        }
+        continue;
+      }
+
+      if (!timers.has(p.id)) {
+        const wasSeenOnline = seenOnlineTokensRef.current.has(p.player_token);
+        const delayMs = wasSeenOnline ? baseGraceMs : Math.max(baseGraceMs, 10000);
+        const targetId = p.id;
+        const targetToken = p.player_token;
+        const targetName = p.name;
+
+        const tid = window.setTimeout(() => {
+          timers.delete(targetId);
+          if (onlineTokensRef.current.has(targetToken)) return;
+          void removeOfflinePlayer(targetId).then((removed) => {
+            if (!removed) return;
+            setPlayersOptimistic((prev) => prev.filter((item) => item.id !== targetId));
+            showPlayerLeftToast(targetId, targetName);
+          });
+        }, delayMs);
+
+        timers.set(targetId, tid);
+      }
+    }
+  }, [
+    room?.id,
+    room?.status,
+    room?.host_token,
+    currentPlayer?.id,
+    currentPlayer?.player_token,
+    players,
+    onlineTokens,
+    setPlayersOptimistic,
+    showPlayerLeftToast,
+  ]);
+
+  useEffect(() => {
+    const timers = offlineEvictTimersRef.current;
+    return () => {
+      timers.forEach((tid) => window.clearTimeout(tid));
+      timers.clear();
+    };
+  }, []);
 
   const handleLeaveRoom = async () => {
     if (!room || !currentPlayer) {
