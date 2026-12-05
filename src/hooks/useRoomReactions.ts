@@ -39,6 +39,26 @@ import {
   pushSecretHatQuestion,
   type SecretHatQuestion,
 } from '../utils/secretHat';
+import {
+  sanitizeBirdCallPayload,
+  sanitizeBranchReactionPayload,
+  sanitizeId,
+  sanitizeImpostorRound,
+  sanitizeLeaderPrank,
+  sanitizeMatchPearl,
+  sanitizePerchHold,
+  sanitizePerchShake,
+  sanitizePerchTumble,
+  sanitizePlayerLeftPayload,
+  sanitizePodiumStampPayload,
+  sanitizeProtestBranchPayload,
+  sanitizeReactionPayload,
+  sanitizeSeagullEvent,
+  sanitizeSeagullOutcome,
+  sanitizeSecretHatQuestion,
+  sanitizeShameAccessories,
+  sanitizeThrowItemPayload,
+} from '../utils/broadcastSanitizer';
 
 export type ReactionKey = 'que' | 'obvio' | 'traidor' | 'genio' | 'nobando';
 export type ThrowableItem = 'tomato' | 'paper' | 'flower';
@@ -812,59 +832,45 @@ export function useRoomReactions({
 
     channel
       .on('broadcast', { event: 'reaction' }, ({ payload }) => {
-        if (!payload || !payload.id || !payload.reactionKey) return;
-        pushFloating(payload as BroadcastReactionPayload);
+        const clean = sanitizeReactionPayload(payload);
+        if (!clean) return;
+        pushFloating(clean);
       })
       .on('broadcast', { event: 'bird_call' }, ({ payload }) => {
-        if (!payload || !payload.id || !payload.playerId || !payload.birdId) return;
-        triggerBirdCall(payload as BirdCallPayload);
+        const clean = sanitizeBirdCallPayload(payload);
+        if (!clean) return;
+        triggerBirdCall(clean);
       })
       .on('broadcast', { event: 'throw_item' }, ({ payload }) => {
-        if (
-          !payload ||
-          !payload.id ||
-          !payload.fromPlayerId ||
-          !payload.toPlayerId ||
-          !payload.item
-        ) {
-          return;
-        }
-        triggerThrowItem(payload as ThrowItemPayload);
+        const clean = sanitizeThrowItemPayload(payload);
+        if (!clean) return;
+        triggerThrowItem(clean);
       })
       .on('broadcast', { event: 'protest_branch' }, ({ payload }) => {
-        if (!payload || !payload.id || !payload.groupId || !payload.playerId) return;
-        triggerProtestBranch(payload as ProtestBranchPayload);
+        const clean = sanitizeProtestBranchPayload(payload);
+        if (!clean) return;
+        triggerProtestBranch(clean);
       })
       .on('broadcast', { event: 'branch_reaction' }, ({ payload }) => {
-        if (!payload || !payload.id || !payload.groupId || !payload.kind) return;
-        triggerBranchReaction(payload as BranchReactionPayload);
+        const clean = sanitizeBranchReactionPayload(payload);
+        if (!clean) return;
+        triggerBranchReaction(clean);
       })
       .on('broadcast', { event: 'podium_stamp' }, ({ payload }) => {
-        if (
-          !payload ||
-          !payload.id ||
-          !payload.stampId ||
-          typeof payload.xPercent !== 'number' ||
-          typeof payload.yPercent !== 'number'
-        ) {
-          return;
-        }
-        if (
-          payload.stampId === 'text' &&
-          (typeof payload.text !== 'string' || payload.text.trim().length === 0)
-        ) {
-          return;
-        }
-        triggerPodiumStamp(payload as PodiumStampPayload);
+        const clean = sanitizePodiumStampPayload(payload, MAX_PODIUM_STAMP_TEXT_LENGTH);
+        if (!clean) return;
+        triggerPodiumStamp(clean);
       })
       .on('broadcast', { event: 'player_left' }, ({ payload }) => {
-        if (!payload || !payload.playerId || !payload.playerName) return;
-        onPlayerLeftRef.current?.(payload as PlayerLeftPayload);
+        const clean = sanitizePlayerLeftPayload(payload);
+        if (!clean) return;
+        onPlayerLeftRef.current?.(clean);
       })
       .on('broadcast', { event: 'submit_secret_question' }, ({ payload }) => {
         if (!isHost || !roomCode) return;
-        if (!payload || !payload.id || !payload.text || !payload.authorId) return;
-        const { queue } = pushSecretHatQuestion(roomCode, payload as SecretHatQuestion);
+        const clean = sanitizeSecretHatQuestion(payload);
+        if (!clean) return;
+        const { queue } = pushSecretHatQuestion(roomCode, clean);
         broadcastSecretSync(queue);
       })
       .on('broadcast', { event: 'request_secret_sync' }, () => {
@@ -906,8 +912,8 @@ export function useRoomReactions({
         }
       })
       .on('broadcast', { event: 'seagull_spawn' }, ({ payload }) => {
-        if (!payload || !payload.id || !payload.leaderId) return;
-        const ev = payload as SeagullEventState;
+        const ev = sanitizeSeagullEvent(payload);
+        if (!ev) return;
         if (seenIdsRef.current.has(ev.id)) return;
         seenIdsRef.current.add(ev.id);
         seagullClickIdsRef.current.clear();
@@ -920,14 +926,15 @@ export function useRoomReactions({
         timersRef.current.push(safetyTimer);
       })
       .on('broadcast', { event: 'seagull_click' }, ({ payload }) => {
-        if (!payload || !payload.seagullId) return;
+        const seagullId = sanitizeId(payload?.seagullId);
+        if (!seagullId) return;
         if (!isHostRef.current) return;
-        if (seagullResolvedIdsRef.current.has(payload.seagullId)) return;
-        const clickId = typeof payload.clickId === 'string' ? payload.clickId : createEventId();
+        if (seagullResolvedIdsRef.current.has(seagullId)) return;
+        const clickId = sanitizeId(payload?.clickId) ?? createEventId();
         if (seagullClickIdsRef.current.has(clickId)) return;
         seagullClickIdsRef.current.add(clickId);
         setSeagullEvent((curr) => {
-          if (!curr || curr.id !== payload.seagullId) return curr;
+          if (!curr || curr.id !== seagullId) return curr;
           const nextClicks = curr.clicks + 1;
           void channel.send({
             type: 'broadcast',
@@ -938,17 +945,21 @@ export function useRoomReactions({
         });
       })
       .on('broadcast', { event: 'seagull_progress' }, ({ payload }) => {
-        if (!payload || !payload.seagullId || typeof payload.clicks !== 'number') return;
-        if (seagullResolvedIdsRef.current.has(payload.seagullId)) return;
+        const seagullId = sanitizeId(payload?.seagullId);
+        if (!seagullId || typeof payload?.clicks !== 'number' || !Number.isFinite(payload.clicks)) {
+          return;
+        }
+        if (seagullResolvedIdsRef.current.has(seagullId)) return;
+        const safeClicks = Math.max(0, Math.min(50, Math.round(payload.clicks)));
         setSeagullEvent((curr) =>
-          curr && curr.id === payload.seagullId
-            ? { ...curr, clicks: Math.max(curr.clicks, payload.clicks) }
+          curr && curr.id === seagullId
+            ? { ...curr, clicks: Math.max(curr.clicks, safeClicks) }
             : curr
         );
       })
       .on('broadcast', { event: 'seagull_outcome' }, ({ payload }) => {
-        if (!payload || !payload.id) return;
-        const out = payload as SeagullOutcomePayload;
+        const out = sanitizeSeagullOutcome(payload);
+        if (!out) return;
         if (seenIdsRef.current.has(out.id)) return;
         seenIdsRef.current.add(out.id);
         if (out.seagullId) {
@@ -967,21 +978,30 @@ export function useRoomReactions({
         timersRef.current.push(tId);
       })
       .on('broadcast', { event: 'prank_flip_leader' }, ({ payload }) => {
-        if (!payload || !payload.id || !payload.targetPlayerId) return;
-        setActiveLeaderPrank(payload as LeaderPrankPayload);
+        const clean = sanitizeLeaderPrank(payload);
+        if (!clean) return;
+        setActiveLeaderPrank(clean);
       })
       .on('broadcast', { event: 'sync_shame_accessories' }, ({ payload }) => {
-        if (!payload || typeof payload.accessories !== 'object') return;
-        setShameAccessories(payload.accessories as Record<string, ShameAccessory>);
+        const clean = sanitizeShameAccessories(payload?.accessories);
+        if (!clean) return;
+        setShameAccessories(clean);
       })
       .on('broadcast', { event: 'sync_match_pearl' }, ({ payload }) => {
         if (!payload) return;
-        setMatchPearl((payload.pearl ?? null) as MatchPearl | null);
+        if (payload.pearl === null) {
+          setMatchPearl(null);
+          return;
+        }
+        const clean = sanitizeMatchPearl(payload.pearl);
+        if (clean) setMatchPearl(clean);
       })
       .on('broadcast', { event: 'sync_disguised_round' }, ({ payload }) => {
         if (!payload) return;
         setDisguisedRoundNumber(
-          typeof payload.roundNumber === 'number' ? payload.roundNumber : null
+          typeof payload.roundNumber === 'number' && Number.isFinite(payload.roundNumber)
+            ? Math.max(1, Math.min(999, Math.round(payload.roundNumber)))
+            : null
         );
       })
       .on('broadcast', { event: 'sync_impostor_settings' }, ({ payload }) => {
@@ -989,42 +1009,53 @@ export function useRoomReactions({
         setImpostorModeEnabled(payload.enabled);
       })
       .on('broadcast', { event: 'sync_impostor_round' }, ({ payload }) => {
-        if (!payload) {
+        if (!payload || payload.clear) {
           setActiveImpostorRound(null);
           return;
         }
-        if (payload.clear) {
-          setActiveImpostorRound(null);
-          return;
-        }
-        if (typeof payload.roundNumber === 'number' && payload.impostorPlayerId) {
-          setActiveImpostorRound(payload as ImpostorRoundPayload);
+        const clean = sanitizeImpostorRound(payload);
+        if (clean) {
+          setActiveImpostorRound(clean);
         }
       })
       .on('broadcast', { event: 'perch_shake' }, ({ payload }) => {
-        if (!payload || !payload.id || !payload.targetPlayerId || !payload.shakerPlayerId) return;
-        triggerPerchShake(payload as PerchShakePayload);
+        const clean = sanitizePerchShake(payload);
+        if (!clean) return;
+        triggerPerchShake(clean);
       })
       .on('broadcast', { event: 'perch_tumble' }, ({ payload }) => {
-        if (!payload || !payload.id || !payload.fallenPlayerId || !payload.belowPlayerId) return;
-        triggerPerchTumble(payload as PerchTumblePayload);
+        const clean = sanitizePerchTumble(payload);
+        if (!clean) return;
+        triggerPerchTumble(clean);
       })
       .on('broadcast', { event: 'perch_hold' }, ({ payload }) => {
-        if (!payload || !payload.id || !payload.targetPlayerId) return;
-        triggerPerchHold(payload as PerchHoldPayload);
+        const clean = sanitizePerchHold(payload);
+        if (!clean) return;
+        triggerPerchHold(clean);
       })
       .on('broadcast', { event: 'sync_perch_settings' }, ({ payload }) => {
         if (!payload || typeof payload.enabled !== 'boolean') return;
         setPerchShakeEnabled(payload.enabled);
-        if (typeof payload.lastTumbleRound === 'number' || payload.lastTumbleRound === null) {
-          setLastPerchTumbleRound(payload.lastTumbleRound);
+        if (payload.lastTumbleRound === null) {
+          setLastPerchTumbleRound(null);
+        } else if (
+          typeof payload.lastTumbleRound === 'number' &&
+          Number.isFinite(payload.lastTumbleRound)
+        ) {
+          setLastPerchTumbleRound(Math.max(1, Math.min(999, Math.round(payload.lastTumbleRound))));
         }
       })
       .on('broadcast', { event: 'sync_secret_pool' }, ({ payload }) => {
-        if (!payload || typeof payload.count !== 'number') return;
+        if (!payload || typeof payload.count !== 'number' || !Number.isFinite(payload.count)) return;
+        const safeIds = Array.isArray(payload.submittedByIds)
+          ? payload.submittedByIds
+            .slice(0, 60)
+            .map((v: unknown) => sanitizeId(v))
+            .filter((v: string | null): v is string => v !== null)
+          : [];
         setSecretPool({
-          count: payload.count,
-          submittedByIds: Array.isArray(payload.submittedByIds) ? payload.submittedByIds : [],
+          count: Math.max(0, Math.min(60, Math.round(payload.count))),
+          submittedByIds: safeIds,
         });
       })
       .subscribe((status) => {
@@ -1303,9 +1334,9 @@ export function useRoomReactions({
       const cleanText =
         stampId === 'text'
           ? (rawText ?? '')
-              .replace(/\s+/g, ' ')
-              .trim()
-              .slice(0, MAX_PODIUM_STAMP_TEXT_LENGTH)
+            .replace(/\s+/g, ' ')
+            .trim()
+            .slice(0, MAX_PODIUM_STAMP_TEXT_LENGTH)
           : undefined;
 
       if (stampId === 'text' && !cleanText) return;

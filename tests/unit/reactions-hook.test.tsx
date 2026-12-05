@@ -124,12 +124,16 @@ describe('useRoomReactions — 100% de eventos Broadcast, throttles, dedup, cart
     });
     expect(result.current.floatingReactions).toHaveLength(0);
 
-    // 2. bird_call: inválido, conhecido, repetido para mesmo player (cancela prevTimer), desconhecido, duplicado e expiração
+    // 2. bird_call: inválido, conhecido, duplicado, birdId fora da allowlist (bloqueado), troca válida (cancela prevTimer) e expiração
     act(() => {
       ch.emit('bird_call', { id: 'bad' });
       ch.emit('bird_call', { id: 'bc1', playerId: 'p2', birdId: 'tucano' });
       ch.emit('bird_call', { id: 'bc1', playerId: 'p2', birdId: 'tucano' });
-      ch.emit('bird_call', { id: 'bc2', playerId: 'p2', birdId: 'ave-desconhecida' });
+      ch.emit('bird_call', { id: 'bc-evil', playerId: 'p2', birdId: '../../etc/passwd' });
+    });
+    expect(result.current.activeBirdCalls[0].label).toBe('Tróc-tróc!');
+    act(() => {
+      ch.emit('bird_call', { id: 'bc2', playerId: 'p2', birdId: 'pardal' });
     });
     expect(result.current.activeBirdCalls[0].label).toBe('Piu-piu!');
     act(() => {

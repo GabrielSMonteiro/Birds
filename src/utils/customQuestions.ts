@@ -254,10 +254,16 @@ export function exportCustomQuestionsJson(list?: CustomQuestion[]): string {
   return JSON.stringify(items, null, 2);
 }
 
+export const MAX_IMPORT_JSON_BYTES = 512 * 1024;
+export const MAX_IMPORT_JSON_ITEMS = 500;
+
 export function parseImportedCustomQuestions(
   rawJson: string,
   existing: CustomQuestion[]
 ): { list: CustomQuestion[]; importedCount: number } {
+  if (rawJson.length > MAX_IMPORT_JSON_BYTES) {
+    throw new Error('O arquivo JSON excede o limite de 500 KB.');
+  }
   const parsed = JSON.parse(rawJson);
   if (!Array.isArray(parsed)) {
     throw new Error('O arquivo JSON precisa conter uma lista de perguntas.');
@@ -266,7 +272,7 @@ export function parseImportedCustomQuestions(
   const seen = new Set(existing.map((q) => normalizeForDedup(q.text)));
   const additions: CustomQuestion[] = [];
 
-  for (const raw of parsed) {
+  for (const raw of parsed.slice(0, MAX_IMPORT_JSON_ITEMS)) {
     const rawText =
       typeof raw === 'string'
         ? raw

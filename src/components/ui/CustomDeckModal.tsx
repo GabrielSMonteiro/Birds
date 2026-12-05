@@ -24,6 +24,7 @@ import {
   getCustomQuestions,
   importCustomQuestionsJson,
   MAX_CUSTOM_QUESTION_LENGTH,
+  MAX_IMPORT_JSON_BYTES,
   removeCustomQuestion,
   subscribeCustomQuestions,
   updateCustomQuestion,
@@ -193,6 +194,10 @@ export const CustomDeckModal: React.FC<CustomDeckModalProps> = ({ isOpen, onClos
     const file = e.target.files?.[0];
     e.target.value = '';
     if (!file) return;
+    if (file.size > MAX_IMPORT_JSON_BYTES) {
+      showFeedback('err', 'Arquivo muito grande. O limite para importação é de 500 KB.');
+      return;
+    }
     try {
       const content = await file.text();
       const res = importCustomQuestionsJson(content);
