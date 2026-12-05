@@ -39,7 +39,6 @@ import {
   getPendingImpostorPairForRound,
   joinRoomByCodeRpc,
   leaveRoom,
-  leaveRoomOnUnload,
   removeOfflinePlayer,
   submitAnswer,
 } from '../services/gameActions';
@@ -846,10 +845,14 @@ export const RoomPage: React.FC<RoomPageProps> = ({ onActiveModifierChange }) =>
     broadcastPerchHold,
   ]);
 
-  // Recuperação de Host offline (> 10s ausente no Presence)
+  const onlineTokensRef = useRef<Set<string>>(onlineTokens);
+  onlineTokensRef.current = onlineTokens;
+
+  // Recuperação de Host offline: transfere liderança automaticamente após janela de reconexão (F5-safe)
   const [hostOfflineLong, setHostOfflineLong] = useState(false);
   const [isClaimingHost, setIsClaimingHost] = useState(false);
   const [claimHostError, setClaimHostError] = useState<string | null>(null);
+  const autoClaimedHostTokenRef = useRef<string | null>(null);
 
   const isHostCurrentlyOnline = Boolean(room && onlineTokens.has(room.host_token));
   const shouldWatchHostOffline = Boolean(
@@ -857,55 +860,64 @@ export const RoomPage: React.FC<RoomPageProps> = ({ onActiveModifierChange }) =>
       currentPlayer &&
       players.length >= 2 &&
       room.host_token !== currentPlayer.player_token &&
+      onlineTokens.has(currentPlayer.player_token) &&
       !isHostCurrentlyOnline
   );
 
   useEffect(() => {
-    if (!shouldWatchHostOffline) {
+    if (!shouldWatchHostOffline || !room || !currentPlayer) {
       setHostOfflineLong(false);
       setClaimHostError(null);
+      autoClaimedHostTokenRef.current = null;
       return;
     }
 
-    const timerId = window.setTimeout(() => {
+    const offlineHostToken = room.host_token;
+    const onlineHumans = players
+      .filter((p) => !isBotPlayer(p) && onlineTokens.has(p.player_token))
+      .sort((a, b) => new Date(a.joined_at).getTime() - new Date(b.joined_at).getTime());
+
+    const isDesignatedNextHost = onlineHumans[0]?.id === currentPlayer.id;
+    const autoClaimDelayMs = room.status === 'LOBBY' ? 5000 : 10000;
+
+    let autoClaimTimer: number | null = null;
+    if (isDesignatedNextHost && autoClaimedHostTokenRef.current !== offlineHostToken) {
+      autoClaimTimer = window.setTimeout(() => {
+        if (onlineTokensRef.current.has(offlineHostToken)) return;
+        autoClaimedHostTokenRef.current = offlineHostToken;
+        void claimHost(room.id, currentPlayer.player_token).then((res) => {
+          if (res.ok) {
+            setHostOfflineLong(false);
+            handleRoomOptimisticUpdate({ host_token: currentPlayer.player_token });
+          } else {
+            autoClaimedHostTokenRef.current = null;
+          }
+        });
+      }, autoClaimDelayMs);
+    }
+
+    const bannerTimerId = window.setTimeout(() => {
       setHostOfflineLong(true);
     }, 10000);
 
     return () => {
-      window.clearTimeout(timerId);
+      if (autoClaimTimer !== null) window.clearTimeout(autoClaimTimer);
+      window.clearTimeout(bannerTimerId);
     };
-  }, [shouldWatchHostOffline, room?.host_token]);
+  }, [
+    shouldWatchHostOffline,
+    room?.id,
+    room?.status,
+    room?.host_token,
+    currentPlayer?.id,
+    currentPlayer?.player_token,
+    players,
+    onlineTokens,
+  ]);
 
-  // Camada 1: Saída automática imediata ao fechar a aba ou fechar o navegador (`pagehide` + `keepalive`)
-  const unloadLeaveSentRef = useRef(false);
-  useEffect(() => {
-    unloadLeaveSentRef.current = false;
-  }, [room?.id, currentPlayer?.id]);
-
-  useEffect(() => {
-    if (!room || !currentPlayer) return;
-    const activeRoomId = room.id;
-    const activeRoomCode = room.code;
-
-    const handlePageHide = (event: PageTransitionEvent) => {
-      if (event.persisted) return;
-      if (isLeavingVoluntarilyRef.current || unloadLeaveSentRef.current) return;
-      unloadLeaveSentRef.current = true;
-      void sendPlayerLeft();
-      leaveRoomOnUnload(activeRoomId, activeRoomCode);
-    };
-
-    window.addEventListener('pagehide', handlePageHide);
-    return () => {
-      window.removeEventListener('pagehide', handlePageHide);
-    };
-  }, [room?.id, room?.code, currentPlayer?.id, sendPlayerLeft]);
-
-  // Camada 2: Remoção automática por Presence (fallback para quedas bruscas/crash/mobile swipe-away)
+  // Remoção automática por Presence (ao fechar aba/navegador/cair internet, preservando reconexão F5!)
   const offlineEvictTimersRef = useRef<Map<string, number>>(new Map());
   const seenOnlineTokensRef = useRef<Set<string>>(new Set());
-  const onlineTokensRef = useRef<Set<string>>(onlineTokens);
-  onlineTokensRef.current = onlineTokens;
 
   useEffect(() => {
     onlineTokens.forEach((tok) => seenOnlineTokensRef.current.add(tok));
@@ -934,7 +946,8 @@ export const RoomPage: React.FC<RoomPageProps> = ({ onActiveModifierChange }) =>
       }
     });
 
-    const baseGraceMs = room.status === 'LOBBY' ? 6000 : 15000;
+    // Janela de tolerância: 4s no Lobby / 10s em partida (sobrevive a F5 sem perder pontos, mas limpa aba fechada rápido)
+    const baseGraceMs = room.status === 'LOBBY' ? 4000 : 10000;
 
     for (const p of players) {
       if (p.id === currentPlayer.id || isBotPlayer(p)) continue;
@@ -950,7 +963,7 @@ export const RoomPage: React.FC<RoomPageProps> = ({ onActiveModifierChange }) =>
 
       if (!timers.has(p.id)) {
         const wasSeenOnline = seenOnlineTokensRef.current.has(p.player_token);
-        const delayMs = wasSeenOnline ? baseGraceMs : Math.max(baseGraceMs, 10000);
+        const delayMs = wasSeenOnline ? baseGraceMs : Math.max(baseGraceMs, 8000);
         const targetId = p.id;
         const targetToken = p.player_token;
         const targetName = p.name;

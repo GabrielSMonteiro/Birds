@@ -70,22 +70,22 @@ test.describe('Tela Inicial — Voe Junto', () => {
 
     // Testa o canto procedural de TODOS os 16 pássaros no retrato grande
     const expectedCalls: Record<string, string> = {
-      Tucano: 'Croc-croc!',
-      Arara: 'Kráá!',
+      Tucano: 'Tróc-tróc!',
+      Arara: 'Crá-crá!',
       'Bem-te-vi': 'Bem-te-vi!',
-      Pombo: 'Pruuu!',
-      Coruja: 'Hu-huu!',
-      Flamingo: 'Honk!',
-      Pinguim: 'Noot!',
-      'Beija-flor': 'Tzip-tzip!',
+      Pombo: 'Pruu-pruu!',
+      Coruja: 'Uhu-uhuu!',
+      Flamingo: 'Gón-gón!',
+      Pinguim: 'Guá-guá!',
+      'Beija-flor': 'Zumm-piu!',
       Calopsita: 'Fiu-fiu!',
       Galo: 'Cocoricó!',
-      Patinho: 'Quack!',
+      Patinho: 'Quá-quá!',
       Pardal: 'Piu-piu!',
       Papagaio: 'Loro!',
-      'Pica-pau': 'Toc-toc-toc!',
-      Pavão: 'Piii-ó!',
-      Corvo: 'Crá-crá!',
+      'Pica-pau': 'Tóc-tóc!',
+      Pavão: 'Pi-óóó!',
+      Corvo: 'Cráá-cráá!',
     };
 
     for (const name of ALL_16_BIRDS) {

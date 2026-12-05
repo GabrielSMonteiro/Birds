@@ -22,16 +22,33 @@ function readSupabaseEnv(): { url: string; anonKey: string } {
 }
 
 async function supabaseRest(
+  hostPage: Page,
   tableQuery: string,
   method: 'GET' | 'PATCH',
   body?: Record<string, unknown>
 ): Promise<unknown> {
   const { url, anonKey } = readSupabaseEnv();
+  const hostAccessToken = await hostPage.evaluate(() => {
+    for (let i = 0; i < window.localStorage.length; i++) {
+      const key = window.localStorage.key(i);
+      if (!key || !key.startsWith('sb-') || !key.endsWith('-auth-token')) continue;
+      try {
+        const parsed = JSON.parse(window.localStorage.getItem(key) ?? '{}') as {
+          access_token?: string;
+        };
+        if (parsed.access_token) return parsed.access_token;
+      } catch {
+        // ignore
+      }
+    }
+    return null;
+  });
+
   const res = await fetch(`${url}/rest/v1/${tableQuery}`, {
     method,
     headers: {
       apikey: anonKey,
-      Authorization: `Bearer ${anonKey}`,
+      Authorization: `Bearer ${hostAccessToken ?? anonKey}`,
       'Content-Type': 'application/json',
       Prefer: method === 'PATCH' ? 'return=minimal' : 'return=representation',
     },
@@ -156,7 +173,7 @@ test.describe('Fluxos Avançados (Offline, Pacotes, JSON, Kick, Bico Calado, Agr
       await expect(hostPage.getByText('2 / 12')).toBeVisible();
 
       // Configura sala para 1 rodada (ROUNDS) para forçar empate 1x1 e acionar Morte Súbita!
-      await supabaseRest(`rooms?code=eq.${encodeURIComponent(roomCode)}`, 'PATCH', {
+      await supabaseRest(hostPage, `rooms?code=eq.${encodeURIComponent(roomCode)}`, 'PATCH', {
         mode: 'ROUNDS',
         total_rounds: 1,
       });
@@ -167,11 +184,13 @@ test.describe('Fluxos Avançados (Offline, Pacotes, JSON, Kick, Bico Calado, Agr
       await expect(guestPage.getByPlaceholder('Escreva sua resposta aqui...')).toBeVisible();
 
       const rooms = (await supabaseRest(
+        hostPage,
         `rooms?code=eq.${encodeURIComponent(roomCode)}&select=id`,
         'GET'
       )) as { id: string }[];
       const roomId = rooms[0].id;
       await supabaseRest(
+        hostPage,
         `rounds?room_id=eq.${encodeURIComponent(roomId)}&round_number=eq.1`,
         'PATCH',
         { modifier: 'forbidden_word', forbidden_word: 'Chocolate' }
