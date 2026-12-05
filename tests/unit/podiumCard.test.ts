@@ -186,6 +186,7 @@ describe('podiumCard.ts — geração de PNG 1080x1350 em Canvas', () => {
     });
     expect(blob).toBeInstanceOf(Blob);
     expect(mockCtxReturn!.drawImage).toHaveBeenCalled();
+    expect(mockCtxReturn!.fillText).toHaveBeenCalledWith('voejunto.app', 540, 1296);
 
     // Também testa Top 3 sem empate e totalRounds = 0 + erro de imagem (loadImageSafe onerror)
     failImageSrc = 'twig.webp';

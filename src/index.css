@@ -31,6 +31,7 @@
     --rebel-coral-soft: #FCE2DE;
     --rebel-coral-soft-rgb: 252 226 222;
     --nest-ochre: #EAB308;
+    --nest-ochre-rgb: 234 179 8;
     --nest-soft-rgb: 254 245 195;
     --sky-blue: #4A8FE7;
     --sky-blue-rgb: 74 143 231;
@@ -81,6 +82,7 @@
     --rebel-coral-soft: #43272A;
     --rebel-coral-soft-rgb: 67 39 42;
     --nest-ochre: #EEBC3E;
+    --nest-ochre-rgb: 238 188 62;
     --nest-soft-rgb: 63 53 34;
     --sky-blue: #7AB4FA;
     --sky-blue-rgb: 122 180 250;
@@ -105,11 +107,23 @@
       linear-gradient(0deg, var(--theme-stripe) 50%, transparent 50%),
       url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='260' height='260'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='260' height='260' filter='url(%23noise)' opacity='0.03'/%3E%3C/svg%3E");
     background-size: 44px 44px, 44px 44px, 260px 260px;
-    background-attachment: fixed;
+    background-attachment: scroll;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
     overflow-x: hidden;
     transition: background-color 220ms ease;
+  }
+
+  /* Evita jank de background-attachment: fixed no Safari iOS mobile */
+  @media (hover: hover) and (pointer: fine) {
+    body {
+      background-attachment: fixed;
+    }
+  }
+
+  :where(button, a, input, textarea, select, [tabindex]):focus-visible {
+    outline: 2px solid var(--nest-ochre);
+    outline-offset: 2px;
   }
 
   ::selection {
@@ -169,7 +183,8 @@
   color: #F3EDE2 !important;
 }
 
-:root[data-theme='night'] .text-amber-600 {
+:root[data-theme='night'] .text-amber-600,
+:root[data-theme='night'] .text-amber-700 {
   color: #FACC15 !important;
 }
 

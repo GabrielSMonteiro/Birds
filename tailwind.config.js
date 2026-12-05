@@ -25,7 +25,7 @@ export default {
           'coral-soft': 'rgb(var(--rebel-coral-soft-rgb) / <alpha-value>)',
         },
         nest: {
-          DEFAULT: '#EAB308',
+          DEFAULT: 'rgb(var(--nest-ochre-rgb) / <alpha-value>)',
           soft:    'rgb(var(--nest-soft-rgb) / <alpha-value>)',
         },
         sky: 'rgb(var(--sky-blue-rgb) / <alpha-value>)',

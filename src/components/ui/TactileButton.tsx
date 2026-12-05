@@ -51,7 +51,9 @@ export const TactileButton: React.FC<TactileButtonProps> = ({
       className={[
         'inline-flex items-center justify-center font-display font-bold',
         'border-[1.5px] border-sepia rounded-btn shadow-hard',
-        'transition-colors duration-100',
+        'transition-[transform,filter,background-color,box-shadow] duration-100',
+        'hover:brightness-[1.04] hover:-translate-y-[0.5px]',
+        'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-nest focus-visible:ring-offset-2 focus-visible:ring-offset-paper',
         'disabled:opacity-50 disabled:pointer-events-none',
         'select-none cursor-pointer touch-manipulation',
         variantClasses[variant],

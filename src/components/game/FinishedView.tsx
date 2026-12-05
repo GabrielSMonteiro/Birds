@@ -651,7 +651,7 @@ export const FinishedView: React.FC<FinishedViewProps> = ({
                       className="absolute -translate-x-1/2 -translate-y-1/2 flex flex-col items-center"
                     >
                       {isText ? (
-                        <span className="px-2.5 py-0.5 rounded-lg bg-[#FEF5C3] border-[1.5px] border-sepia shadow-hard-xs font-hand text-base sm:text-lg font-bold text-ink leading-tight whitespace-nowrap">
+                        <span className="px-2.5 py-0.5 rounded-lg bg-nest-soft border-[1.5px] border-sepia shadow-hard-xs font-hand text-base sm:text-lg font-bold text-ink leading-tight whitespace-nowrap">
                           {stamp.text}
                         </span>
                       ) : (
@@ -1087,7 +1087,7 @@ export const FinishedView: React.FC<FinishedViewProps> = ({
                   className={[
                     'flex items-center gap-2.5 px-3 py-2 rounded-btn transition-all',
                     isChamp
-                      ? 'bg-[#FEF5C3] border-2 border-ink shadow-hard-xs'
+                      ? 'bg-nest-soft border-2 border-ink shadow-hard-xs'
                       : 'bg-surface border border-sepia/45',
                     canThrow
                       ? 'cursor-crosshair ring-2 ring-rebel-coral/80 hover:scale-[1.01]'

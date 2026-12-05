@@ -894,7 +894,7 @@ export const RoomPage: React.FC<RoomPageProps> = ({ onActiveModifierChange }) =>
           initial={{ y: -48, opacity: 0 }}
           animate={{ y: 0, opacity: 1 }}
           exit={{ y: -48, opacity: 0 }}
-          className="sticky top-0 z-[45] w-full bg-[#FEF5C3] border-b-2 border-ink shadow-hard-xs px-3 py-2"
+          className="sticky top-0 z-[45] w-full bg-nest-soft border-b-2 border-ink shadow-hard-xs px-3 py-2"
         >
           <div className="max-w-4xl mx-auto flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2 text-xs sm:text-sm font-display font-bold text-ink">
@@ -1594,7 +1594,7 @@ export const RoomPage: React.FC<RoomPageProps> = ({ onActiveModifierChange }) =>
               Escolha seu apelido e um pássaro livre para pousar na mesa.
             </p>
             {room.status !== 'LOBBY' && (
-              <div className="mt-2 px-3 py-2 bg-[#FEF5C3] border-2 border-ink rounded-btn text-xs font-display font-bold text-ink">
+              <div className="mt-2 px-3 py-2 bg-nest-soft border-2 border-ink rounded-btn text-xs font-display font-bold text-ink">
                 Partida em andamento (Rodada {Math.max(1, room.current_round)}). Você já pode entrar no bando!
               </div>
             )}

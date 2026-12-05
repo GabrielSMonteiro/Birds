@@ -155,7 +155,7 @@ export const BirdCallButton: React.FC<BirdCallButtonProps> = ({
       onClick={onCall}
       title={`Cantar (${label})`}
       className={[
-        'inline-flex items-center gap-1.5 pl-1.5 pr-2.5 py-1 rounded-full border-[1.5px] border-sepia bg-[#FEF5C3] hover:bg-nest/40 text-ink shadow-hard-xs font-display font-extrabold text-[11px] transition-all cursor-pointer touch-manipulation disabled:opacity-55',
+        'inline-flex items-center gap-1.5 pl-1.5 pr-2.5 py-1 rounded-full border-[1.5px] border-sepia bg-nest-soft hover:bg-nest/40 text-ink shadow-hard-xs font-display font-extrabold text-[11px] transition-all cursor-pointer touch-manipulation disabled:opacity-55',
         className,
       ].join(' ')}
     >

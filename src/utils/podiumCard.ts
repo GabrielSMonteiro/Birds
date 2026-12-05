@@ -78,18 +78,18 @@ const PALETTES: Record<ThemePalette, CanvasPalette> = {
     isNight: false,
   },
   night: {
-    bg: '#1C2333',
-    stripe: 'rgba(60, 76, 112, 0.28)',
-    shadow: '#131824',
-    surface: '#252E42',
-    soft: '#2E3A54',
-    border: '#4B5B7C',
-    ink: '#F3EDE2',
-    muted: '#B8C3D9',
-    gold: '#EAB308',
+    bg: '#1A1E29',
+    stripe: 'rgba(66, 70, 92, 0.28)',
+    shadow: '#11141C',
+    surface: '#242834',
+    soft: '#2D3140',
+    border: '#626478',
+    ink: '#F5EFE4',
+    muted: '#C2BCB2',
+    gold: '#EEBC3E',
     goldText: '#262322',
-    green: '#4ABD7C',
-    coral: '#F07462',
+    green: '#50C282',
+    coral: '#F27866',
     isNight: true,
   },
 };
@@ -825,7 +825,7 @@ export async function generatePodiumImageBlob({
   ctx.textBaseline = 'middle';
   ctx.fillStyle = palette.muted;
   ctx.font = '700 22px "Plus Jakarta Sans", system-ui, sans-serif';
-  ctx.fillText('followbirds.vercel.app', WIDTH / 2, 1296);
+  ctx.fillText('voejunto.app', WIDTH / 2, 1296);
   ctx.restore();
 
   return new Promise<Blob>((resolve, reject) => {

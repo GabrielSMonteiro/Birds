@@ -11,7 +11,7 @@ const THEME_META_COLOR: Record<ThemePalette, string> = {
   blue: '#F4F9FD',
   pink: '#FDF4F7',
   green: '#F3FAF5',
-  night: '#1C2333',
+  night: '#1A1E29',
 };
 
 function isValidTheme(val: string | null): val is ThemePalette {

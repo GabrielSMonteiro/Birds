@@ -70,20 +70,6 @@ interface BirdAvatarProps {
   disguised?: boolean;
 }
 
-/** Coroa minimalista em traço sépia para o anfitrião da sala */
-const CrownIcon: React.FC = () => (
-  <svg viewBox="0 0 24 16" fill="none" xmlns="http://www.w3.org/2000/svg" className="w-full h-full">
-    <path
-      d="M 2 14 L 4 4 L 8 10 L 12 2 L 16 10 L 20 4 L 22 14 Z"
-      fill="#EAB308"
-      stroke="#5A4A42"
-      strokeWidth="1.8"
-      strokeLinejoin="round"
-    />
-    <rect x="2" y="13" width="20" height="3" rx="1" fill="#EAB308" stroke="#5A4A42" strokeWidth="1.5" />
-  </svg>
-);
-
 export const BirdAvatar: React.FC<BirdAvatarProps> = ({
   birdId,
   size = 'md',
@@ -152,13 +138,23 @@ export const BirdAvatar: React.FC<BirdAvatarProps> = ({
         </div>
       )}
 
-      {/* Coroa discreta do Host quando não está usando a coroa de líder nem nuvem */}
+      {/* Coroa discreta em aquarela do Host quando não está usando a coroa de líder nem nuvem */}
       {isHost && !isLeader && !isLastPlace && (
         <div
-          className="absolute -top-2.5 left-1/2 -translate-x-1/2 z-10 pointer-events-none"
-          style={{ width: Math.max(18, px * 0.5), height: Math.max(12, px * 0.32) }}
+          title="Anfitrião da sala"
+          className="absolute left-1/2 -translate-x-1/2 z-10 pointer-events-none"
+          style={{
+            top: -Math.round(badgeSize * 0.44),
+            width: Math.max(18, Math.round(badgeSize * 0.84)),
+            height: Math.max(16, Math.round(badgeSize * 0.72)),
+          }}
         >
-          <CrownIcon />
+          <img
+            src="/art/badge-crown.webp"
+            alt=""
+            draggable={false}
+            className="w-full h-full object-contain drop-shadow-[0_1px_2px_rgba(38,35,34,0.24)]"
+          />
         </div>
       )}
 
@@ -199,7 +195,7 @@ export const BirdAvatar: React.FC<BirdAvatarProps> = ({
           'relative w-full h-full rounded-full bg-surface border border-sepia/80 shadow-hard-xs overflow-hidden flex items-center justify-center transition-all',
           hasHotStreak ? 'ring-2 ring-amber-400/80 hot-streak-aura' : '',
           flowerCleansed ? 'ring-2 ring-flow-green shadow-[0_0_12px_rgba(46,139,87,0.45)]' : '',
-          tomatoSplattered ? 'ring-2 ring-red-500/80' : '',
+          tomatoSplattered ? 'ring-2 ring-rebel-coral/85' : '',
           isLastPlace ? 'saturate-[0.65] brightness-[0.96]' : '',
         ].join(' ')}
         style={{

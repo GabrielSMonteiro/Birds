@@ -495,7 +495,7 @@ export const GroupingView: React.FC<GroupingViewProps> = ({
               initial={{ opacity: 0, y: -8 }}
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: -8 }}
-              className="flex items-center justify-center gap-2 p-3 bg-[#FEF5C3] border-2 border-ink rounded-card shadow-hard text-xs sm:text-sm font-display font-extrabold text-ink text-center"
+              className="flex items-center justify-center gap-2 p-3 bg-nest-soft border-2 border-ink rounded-card shadow-hard text-xs sm:text-sm font-display font-extrabold text-ink text-center"
             >
               <Wind size={18} className="text-rebel-coral shrink-0" />
               <span>

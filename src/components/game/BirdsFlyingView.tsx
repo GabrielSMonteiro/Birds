@@ -834,7 +834,7 @@ export const BirdsFlyingView: React.FC<BirdsFlyingViewProps> = ({
                     ))}
                   </div>
                 ) : (
-                  <div className="p-2 bg-[#FEF5C3] border-2 border-ink rounded-btn text-center text-xs font-display font-bold text-ink">
+                  <div className="p-2 bg-nest-soft border-2 border-ink rounded-btn text-center text-xs font-display font-bold text-ink">
                     Rodada sem maioria!
                   </div>
                 )}
@@ -903,7 +903,7 @@ export const BirdsFlyingView: React.FC<BirdsFlyingViewProps> = ({
                           'inline-flex items-center gap-1 px-2 py-0.5 rounded-full border border-ink text-[11px] font-display font-bold transition-transform',
                           delta >= 2
                             ? 'bg-rebel-coral-soft text-ink'
-                            : 'bg-[#FEF5C3] text-ink',
+                            : 'bg-nest-soft text-ink',
                           isOther
                             ? 'cursor-crosshair hover:scale-105 active:scale-95'
                             : 'cursor-default',

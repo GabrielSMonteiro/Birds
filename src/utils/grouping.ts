@@ -257,7 +257,7 @@ export function autoGroupAnswers(answers: Answer[]): Record<string, string> {
 }
 
 /**
- * Calcula a pontuação exata da rodada conforme as regras oficiais do Segue o Bando,
+ * Calcula a pontuação exata da rodada conforme as regras oficiais do Voe Junto,
  * aplicando modificadores de rodada especial (`golden_nest`, `double_flock`) e a ficha `is_all_in`.
  * Jogadores com registro `__LATE_JOIN__` são ignorados (sempre 0).
  */

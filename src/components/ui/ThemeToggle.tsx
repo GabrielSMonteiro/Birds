@@ -54,7 +54,7 @@ export const ThemeToggle: React.FC<ThemeToggleProps> = ({ className = '' }) => {
             className={[
               'relative w-3.5 h-3.5 sm:w-4 sm:h-4 rounded-full border border-sepia transition-transform cursor-pointer touch-manipulation flex items-center justify-center',
               active
-                ? 'scale-115 ring-2 ring-nest/70'
+                ? 'scale-[1.15] ring-2 ring-nest/70'
                 : 'opacity-70 hover:opacity-100 hover:scale-105',
             ].join(' ')}
           >
