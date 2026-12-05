@@ -536,8 +536,23 @@ export const BirdsFlyingView: React.FC<BirdsFlyingViewProps> = ({
   }, [flightComplete, currentRound, wasDisguisedRound, currentImpostorReveal]);
 
   const prankEligibility = useMemo(
-    () => canUseLastPlacePrank(effectivePlayers, currentPlayer.id, prankUsedByMe),
-    [effectivePlayers, currentPlayer.id, prankUsedByMe]
+    () =>
+      canUseLastPlacePrank(effectivePlayers, currentPlayer.id, prankUsedByMe, {
+        mode: room.mode,
+        birdsPool: room.birds_pool,
+        currentRound: currentRound?.round_number ?? room.current_round,
+        totalRounds: room.total_rounds,
+      }),
+    [
+      effectivePlayers,
+      currentPlayer.id,
+      prankUsedByMe,
+      room.mode,
+      room.birds_pool,
+      currentRound?.round_number,
+      room.current_round,
+      room.total_rounds,
+    ]
   );
   const nextRoundNum = (currentRound?.round_number ?? room.current_round) + 1;
   const isPrankArmedForNext = Boolean(

@@ -17,16 +17,16 @@ test.describe('Lobby — Baralho Pessoal (CustomDeckModal), Regras e Troca de P�
       await page.getByRole('button', { name: /Meus Cards \(0\)/i }).click();
       await expect(page.getByText('Nenhum card pessoal ainda')).toBeVisible();
 
-      // Insere {JOGADOR} e adiciona 1 card
+      // Insere @ e adiciona 1 card
       const singleInput = page.getByPlaceholder(/Ex\.: Qual superpoder combinaria/i);
       await singleInput.fill('Qual mania engraçada tem ');
-      await page.getByRole('button', { name: /Inserir \{JOGADOR\}/i }).click();
-      await expect(singleInput).toHaveValue(/\{JOGADOR\}/);
+      await page.getByRole('button', { name: /Inserir @/i }).click();
+      await expect(singleInput).toHaveValue(/@/);
       await page.getByRole('button', { name: /^Adicionar$/i }).click();
       await expect(page.getByText('Card adicionado ao seu baralho!')).toBeVisible();
 
       // Testa duplicata
-      await singleInput.fill('Qual mania engraçada tem {JOGADOR}');
+      await singleInput.fill('Qual mania engraçada tem @');
       await page.getByRole('button', { name: /^Adicionar$/i }).click();
       await expect(page.getByText('Essa pergunta já existe no seu baralho.')).toBeVisible();
 

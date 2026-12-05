@@ -1,11 +1,12 @@
 import type { Player } from '../types/game';
 
-export const PLAYER_PLACEHOLDER = '{JOGADOR}';
-const PLACEHOLDER_REGEX = /\{jogador\}/gi;
+export const PLAYER_PLACEHOLDER = '@';
+// Suporta `@` isolado (ex.: "Qual comida @ ama?") e mantém compatibilidade com `{JOGADOR}`
+const PLACEHOLDER_REGEX = /\{jogador\}|(?<![\w@])@(?![\w@])/gi;
 const LAST_PICKED_PREFIX = 'segue_o_bando_last_placeholder_';
 
 export function hasPlayerPlaceholder(text: string): boolean {
-  return /\{jogador\}/i.test(text);
+  return /\{jogador\}|(?<![\w@])@(?![\w@])/i.test(text);
 }
 
 export function getLastPickedPlaceholderPlayerId(roomId: string): string | null {
@@ -32,7 +33,7 @@ export function saveLastPickedPlaceholderPlayerId(
 }
 
 /**
- * Substitui ocorrências de `{JOGADOR}` (case-insensitive) pelo nome de um jogador
+ * Substitui ocorrências de `@` isolado (ou `{JOGADOR}`) pelo nome de um jogador
  * aleatório da sala, evitando repetir o último jogador sorteado quando há 2+ pessoas.
  */
 export function resolveQuestionPlaceholders(

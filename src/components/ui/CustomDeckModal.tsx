@@ -321,7 +321,7 @@ export const CustomDeckModal: React.FC<CustomDeckModalProps> = ({ isOpen, onClos
                         setSingleText(e.target.value);
                         if (feedback) setFeedback(null);
                       }}
-                      placeholder="Ex.: Qual superpoder combinaria com {JOGADOR}?"
+                      placeholder="Ex.: Qual superpoder combinaria com @?"
                       className="flex-1 min-w-0 h-10 px-3 font-sans text-sm text-ink bg-sand border-[1.5px] border-sepia rounded-btn outline-none placeholder:text-ink-muted/70 focus:ring-2 focus:ring-nest"
                     />
                     <TactileButton
@@ -337,7 +337,7 @@ export const CustomDeckModal: React.FC<CustomDeckModalProps> = ({ isOpen, onClos
                   </div>
                   <div className="flex items-center justify-between gap-2">
                     <span className="text-[11px] font-sans text-ink-muted">
-                      Use <code className="px-1 py-0.5 rounded bg-sand text-ink font-bold">{'{JOGADOR}'}</code> para sortear um nome da sala.
+                      Use <code className="px-1 py-0.5 rounded bg-sand text-ink font-bold">@</code> para sortear um nome da sala.
                     </span>
                     <button
                       type="button"
@@ -345,7 +345,7 @@ export const CustomDeckModal: React.FC<CustomDeckModalProps> = ({ isOpen, onClos
                       className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-sand hover:bg-nest/30 border border-sepia/40 font-display font-bold text-[11px] text-ink transition-colors cursor-pointer shrink-0"
                     >
                       <UserPlus size={11} />
-                      <span>Inserir {'{JOGADOR}'}</span>
+                      <span>Inserir @</span>
                     </button>
                   </div>
                 </form>
@@ -359,7 +359,7 @@ export const CustomDeckModal: React.FC<CustomDeckModalProps> = ({ isOpen, onClos
                     }}
                     rows={4}
                     placeholder={
-                      'Cole uma pergunta por linha:\nQual superpoder combinaria com {JOGADOR}?\nMelhor comida de madrugada?\nQual gíria todo mundo aqui repete?'
+                      'Cole uma pergunta por linha:\nQual superpoder combinaria com @?\nMelhor comida de madrugada?\nQual gíria todo mundo aqui repete?'
                     }
                     className="w-full p-2.5 font-sans text-xs sm:text-sm text-ink bg-sand border-[1.5px] border-sepia rounded-btn outline-none resize-none placeholder:text-ink-muted/70 focus:ring-2 focus:ring-nest"
                   />
@@ -370,7 +370,7 @@ export const CustomDeckModal: React.FC<CustomDeckModalProps> = ({ isOpen, onClos
                       className="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-sand hover:bg-nest/30 border border-sepia/40 font-display font-bold text-[11px] text-ink transition-colors cursor-pointer shrink-0"
                     >
                       <UserPlus size={11} />
-                      <span>Inserir {'{JOGADOR}'}</span>
+                      <span>Inserir @</span>
                     </button>
                     <TactileButton
                       type="submit"

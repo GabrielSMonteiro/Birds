@@ -315,12 +315,23 @@ describe('customQuestions.ts — CRUD, compartilhamento ?deck= e sorteio', () =>
 describe('questionTemplates.ts, secretHat.ts e data/questions.ts', () => {
   it('resolve {JOGADOR} evitando repetir o último jogador sorteado', () => {
     expect(hasPlayerPlaceholder('Quem é {JOGADOR}?')).toBe(true);
+    expect(hasPlayerPlaceholder('Quem é @?')).toBe(true);
+    expect(hasPlayerPlaceholder('@ nunca recusa pizza')).toBe(true);
+    expect(hasPlayerPlaceholder('contato@email.com')).toBe(false);
+    expect(hasPlayerPlaceholder('Me segue @fulano')).toBe(false);
     expect(hasPlayerPlaceholder('Qual sua cor?')).toBe(false);
 
     const players = [
       { id: 'p1', name: 'Ana' },
       { id: 'p2', name: 'Beto' },
     ];
+    const rAt = resolveQuestionPlaceholders('Qual filme @ ama?', players, {
+      lastPickedId: 'p1',
+      rng: () => 0,
+    });
+    expect(rAt.text).toBe('Qual filme Beto ama?');
+    expect(rAt.pickedPlayerId).toBe('p2');
+
     const r1 = resolveQuestionPlaceholders('Qual filme {JOGADOR} ama?', players, {
       lastPickedId: 'p1',
       rng: () => 0,

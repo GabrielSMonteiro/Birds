@@ -683,13 +683,13 @@ export const RoomPage: React.FC<RoomPageProps> = ({ onActiveModifierChange }) =>
     if (currentRound.round_number < 2 || players.length < 2) return;
 
     seagullTriggeredForMatchRef.current = true;
-    const ranked = sortPlayersForPerchRanking(players);
-    const leader = ranked[0];
-    if (!leader) return;
+    const randomVictim = players[Math.floor(Math.random() * players.length)];
+    if (!randomVictim) return;
 
     const clicksNeeded = getSeagullClicksNeeded(players.length);
     const spawnTimer = window.setTimeout(() => {
-      void spawnSeagullEvent(leader.id, leader.name, clicksNeeded).then((ev) => {
+      // Alvo mantido em segredo enquanto a Gaivota voa para a sala inteira querer espantar!
+      void spawnSeagullEvent(randomVictim.id, 'alguém aleatório', clicksNeeded).then((ev) => {
         seagullResolvingRef.current = false;
         if (seagullTimeoutRef.current !== null) {
           window.clearTimeout(seagullTimeoutRef.current);
@@ -698,13 +698,13 @@ export const RoomPage: React.FC<RoomPageProps> = ({ onActiveModifierChange }) =>
           seagullTimeoutRef.current = null;
           if (seagullResolvingRef.current || roomStatusRef.current !== 'BIRDS_FLYING') return;
           seagullResolvingRef.current = true;
-          applySeagullPenalty(leader)
+          applySeagullPenalty(randomVictim)
             .then(({ newBirdsCount }) =>
               broadcastSeagullOutcome({
                 seagullId: ev.id,
                 scaredOff: false,
-                leaderId: leader.id,
-                leaderName: leader.name,
+                leaderId: randomVictim.id,
+                leaderName: randomVictim.name,
                 newLeaderBirds: newBirdsCount,
               })
             )

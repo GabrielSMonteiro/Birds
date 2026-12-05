@@ -439,9 +439,25 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
             className="w-full h-10 px-3 font-sans text-sm text-ink bg-sand border-[1.5px] border-sepia rounded-btn outline-none placeholder:text-ink-muted/70 focus:ring-2 focus:ring-nest"
           />
           <div className="flex items-center justify-between gap-2">
-            <span className="text-[11px] font-sans text-ink-muted tabular-nums">
-              {secretInput.trim().length}/{MAX_SECRET_QUESTION_LENGTH}
-            </span>
+            <div className="flex items-center gap-2 min-w-0">
+              <span className="text-[11px] font-sans text-ink-muted tabular-nums">
+                {secretInput.trim().length}/{MAX_SECRET_QUESTION_LENGTH}
+              </span>
+              <button
+                type="button"
+                onClick={() => {
+                  playPop();
+                  setSecretInput((prev) => {
+                    const sep = prev.length > 0 && !prev.endsWith(' ') ? ' ' : '';
+                    return `${prev}${sep}@`.slice(0, MAX_SECRET_QUESTION_LENGTH);
+                  });
+                }}
+                title="Insere @ para sortear o nome de alguém da sala"
+                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-sand hover:bg-nest/30 border border-sepia/40 font-display font-bold text-[10px] text-ink transition-colors cursor-pointer shrink-0"
+              >
+                <span>Inserir @ (jogador)</span>
+              </button>
+            </div>
             <TactileButton
               type="submit"
               variant="primary"
@@ -627,9 +643,9 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
                     onAvatarClick={
                       isMe
                         ? () => {
-                            setBirdModalError(null);
-                            setShowBirdModal(true);
-                          }
+                          setBirdModalError(null);
+                          setShowBirdModal(true);
+                        }
                         : undefined
                     }
                     onKick={isHost && !isMe ? () => handleKickPlayer(p) : undefined}
@@ -941,9 +957,8 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
                             <span>
                               {customCount === 0
                                 ? 'Crie ao menos 1 card para usar Meus Cards.'
-                                : `Você tem ${customCount} ${
-                                    customCount === 1 ? 'card' : 'cards'
-                                  } (ideal: 5+).`}
+                                : `Você tem ${customCount} ${customCount === 1 ? 'card' : 'cards'
+                                } (ideal: 5+).`}
                             </span>
                             <button
                               type="button"
@@ -1207,8 +1222,8 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
                       {isCustomDeckBlocked
                         ? 'Adicione cards ou troque o baralho'
                         : players.length >= 2
-                        ? 'Começar Partida'
-                        : 'Aguardando mais 1 jogador'}
+                          ? 'Começar Partida'
+                          : 'Aguardando mais 1 jogador'}
                     </>
                   )}
                 </TactileButton>
@@ -1316,8 +1331,8 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
                           isMine
                             ? 'lobby-pill-selected'
                             : takenBy
-                            ? 'bg-sand/50 border-ink/20 opacity-45 cursor-not-allowed'
-                            : 'bg-surface border-ink/30 hover:border-ink hover:bg-sand/40 cursor-pointer active:translate-y-[2px]',
+                              ? 'bg-sand/50 border-ink/20 opacity-45 cursor-not-allowed'
+                              : 'bg-surface border-ink/30 hover:border-ink hover:bg-sand/40 cursor-pointer active:translate-y-[2px]',
                         ].join(' ')}
                       >
                         <BirdAvatar birdId={bird.id} size="sm" />

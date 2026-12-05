@@ -37,6 +37,8 @@ export const CHOIR_WINDOW_MS = 1800;
 export const CHOIR_COOLDOWN_MS = 8000;
 export const SEAGULL_DURATION_MS = 5200;
 export const PRANK_FLIP_DURATION_MS = 4000;
+export const PRANK_FINAL_STRETCH_MAX_POOL = 10;
+export const PRANK_FINAL_STRETCH_MAX_ROUNDS_LEFT = 2;
 
 const IMPOSTOR_PREF_KEY = 'segue_o_bando_impostor_pref';
 const IMPOSTOR_ROOM_KEY_PREFIX = 'segue_o_bando_impostor_';
@@ -226,17 +228,36 @@ export function getSeagullClicksNeeded(playerCount: number): number {
   return Math.max(2, Math.ceil(playerCount * 0.6));
 }
 
+export interface PrankFinalStretchContext {
+  mode: 'POOL' | 'ROUNDS';
+  birdsPool: number;
+  currentRound: number;
+  totalRounds: number;
+}
+
 /**
  * Verifica se o jogador atual é elegível para usar o Susto do Último Lugar
- * ("Virar a Carta do Líder" — 1x por partida).
+ * ("Virar a Carta do Líder" — 1x por partida, apenas na reta final:
+ * faltando no máximo 10 pássaros no Ninho no modo POOL, ou últimas 2 rodadas no modo ROUNDS).
  */
 export function canUseLastPlacePrank(
   players: Player[],
   currentPlayerId: string,
-  alreadyUsed: boolean
+  alreadyUsed: boolean,
+  finalStretch?: PrankFinalStretchContext
 ): { eligible: boolean; leader: Player | null } {
   if (alreadyUsed || players.length < 3) {
     return { eligible: false, leader: null };
+  }
+  if (finalStretch) {
+    const isFinalStretch =
+      finalStretch.mode === 'POOL'
+        ? finalStretch.birdsPool <= PRANK_FINAL_STRETCH_MAX_POOL
+        : finalStretch.totalRounds - finalStretch.currentRound <=
+          PRANK_FINAL_STRETCH_MAX_ROUNDS_LEFT;
+    if (!isFinalStretch) {
+      return { eligible: false, leader: null };
+    }
   }
   const me = players.find((p) => p.id === currentPlayerId);
   if (!me) return { eligible: false, leader: null };

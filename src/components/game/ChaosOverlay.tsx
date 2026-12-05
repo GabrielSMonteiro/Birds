@@ -84,7 +84,7 @@ export const ChaosOverlay: React.FC<ChaosOverlayProps> = ({
                 </span>
               </div>
               <span className="text-[10px] font-sans font-semibold text-ink-muted leading-none">
-                Mirando em {seagullEvent.leaderName} (+1 pássaro)
+                Vai largar +1 pássaro em alguém aleatório!
               </span>
             </motion.button>
           </motion.div>

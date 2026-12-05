@@ -68,6 +68,38 @@ describe('chaosEngine — Caos, memes, Gaivota, Coro, Disfarce e Ave Impostora',
 
     const players = [mkPlayer('p1', 'Ana', 0), mkPlayer('p2', 'Beto', 1), mkPlayer('p3', 'Caio', 3)];
     expect(canUseLastPlacePrank(players, 'p3', false)).toEqual({ eligible: true, leader: players[0] });
+    expect(
+      canUseLastPlacePrank(players, 'p3', false, {
+        mode: 'POOL',
+        birdsPool: 11,
+        currentRound: 2,
+        totalRounds: 10,
+      }).eligible
+    ).toBe(false);
+    expect(
+      canUseLastPlacePrank(players, 'p3', false, {
+        mode: 'POOL',
+        birdsPool: 10,
+        currentRound: 4,
+        totalRounds: 10,
+      })
+    ).toEqual({ eligible: true, leader: players[0] });
+    expect(
+      canUseLastPlacePrank(players, 'p3', false, {
+        mode: 'ROUNDS',
+        birdsPool: 50,
+        currentRound: 5,
+        totalRounds: 10,
+      }).eligible
+    ).toBe(false);
+    expect(
+      canUseLastPlacePrank(players, 'p3', false, {
+        mode: 'ROUNDS',
+        birdsPool: 50,
+        currentRound: 8,
+        totalRounds: 10,
+      }).eligible
+    ).toBe(true);
     expect(canUseLastPlacePrank(players, 'p3', true).eligible).toBe(false);
     expect(canUseLastPlacePrank(players, 'p1', false).eligible).toBe(false);
 
