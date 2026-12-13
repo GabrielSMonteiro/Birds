@@ -1,5 +1,9 @@
 import React from 'react';
-import { AnimatedBirdSprite } from './AnimatedBirdSprite';
+import {
+  AnimatedBirdSprite,
+  type BirdFlapStyle,
+  type BirdSpriteVariant,
+} from './AnimatedBirdSprite';
 import { useThemePalette } from '../../hooks/useThemePalette';
 import type { RoundModifier } from '../../types/game';
 
@@ -98,7 +102,7 @@ const GREEN_FOREST_MOTIFS: SkyMotifSpec[] = [
 
 interface AmbientBirdConfig {
   id: string;
-  variant: 'gold' | 'blue';
+  variant: BirdSpriteVariant;
   top: string;
   size: number;
   opacity: number;
@@ -106,139 +110,204 @@ interface AmbientBirdConfig {
   crossDurationSec: number;
   /** Delay negativo (s) para distribuir as aves pelo céu logo ao carregar */
   crossDelaySec: number;
-  /** Ciclo sincronizado (ms) de 3 batidas de asa + planada em arco */
-  cycleMs: number;
-  /** Defasagem (ms) do ciclo de batida/arco para nunca baterem asas juntas */
+  /** Trajetória pela tela (horizontal ou diagonal suave) */
+  trackStyle: 'level' | 'diag';
+  /** Estilo do balanço vertical/inclinação */
+  motionStyle: 'soar' | 'bound' | 'flutter';
+  /** Estilo da cadência de batida dos 4 quadros do sprite */
+  flapStyle: BirdFlapStyle;
+  /** Ciclo (ms) da trajetória vertical */
+  motionCycleMs: number;
+  /** Ciclo (ms) da batida de asa */
+  flapCycleMs: number;
+  /** Defasagem (ms) para nunca sincronizarem igual */
   cycleDelayMs: number;
   direction: 'ltr' | 'rtl';
 }
 
 const AMBIENT_BIRDS: AmbientBirdConfig[] = [
-  // Ave distante (menor, mais lenta e translúcida)
+  // Coruja silenciosa planando alto (destaque especial no céu calmo / noturno)
   {
-    id: 'bird-far-1',
-    variant: 'blue',
-    top: '11%',
-    size: 36,
-    opacity: 0.4,
-    crossDurationSec: 46,
+    id: 'bird-coruja-high',
+    variant: 'coruja',
+    top: '12%',
+    size: 64,
+    opacity: 0.56,
+    crossDurationSec: 42,
     crossDelaySec: -14,
-    cycleMs: 3300,
+    trackStyle: 'diag',
+    motionStyle: 'soar',
+    flapStyle: 'glide',
+    motionCycleMs: 4200,
+    flapCycleMs: 4200,
     cycleDelayMs: -900,
     direction: 'rtl',
   },
-  // Ave mais próxima (maior, um pouco mais ágil)
+  // Arara-vermelha majestosa cruzando em diagonal ascendente
   {
-    id: 'bird-near-1',
-    variant: 'gold',
-    top: '20%',
-    size: 54,
-    opacity: 0.6,
-    crossDurationSec: 25,
-    crossDelaySec: -5,
-    cycleMs: 2700,
-    cycleDelayMs: -350,
+    id: 'bird-arara-main',
+    variant: 'arara',
+    top: '26%',
+    size: 76,
+    opacity: 0.68,
+    crossDurationSec: 28,
+    crossDelaySec: -6,
+    trackStyle: 'diag',
+    motionStyle: 'soar',
+    flapStyle: 'soar',
+    motionCycleMs: 3400,
+    flapCycleMs: 3400,
+    cycleDelayMs: -450,
     direction: 'ltr',
   },
-  // Ave distante intermediária
+  // Beija-flor ágil pairando e dando arrancadas suaves no meio do céu
   {
-    id: 'bird-far-2',
-    variant: 'gold',
-    top: '48%',
-    size: 40,
-    opacity: 0.46,
-    crossDurationSec: 38,
-    crossDelaySec: -27,
-    cycleMs: 3150,
-    cycleDelayMs: -1850,
-    direction: 'ltr',
-  },
-  // Ave mais próxima inferior
-  {
-    id: 'bird-near-2',
-    variant: 'blue',
-    top: '72%',
-    size: 60,
+    id: 'bird-beija-flor-mid',
+    variant: 'beija-flor',
+    top: '44%',
+    size: 48,
     opacity: 0.64,
-    crossDurationSec: 23,
-    crossDelaySec: -11,
-    cycleMs: 2650,
+    crossDurationSec: 22,
+    crossDelaySec: -15,
+    trackStyle: 'level',
+    motionStyle: 'flutter',
+    flapStyle: 'flutter',
+    motionCycleMs: 3600,
+    flapCycleMs: 240,
     cycleDelayMs: -1200,
+    direction: 'ltr',
+  },
+  // Tucano-toco em voo ondulado clássico (batidas rápidas + mergulho planado)
+  {
+    id: 'bird-tucano-near',
+    variant: 'tucano',
+    top: '68%',
+    size: 70,
+    opacity: 0.66,
+    crossDurationSec: 25,
+    crossDelaySec: -10,
+    trackStyle: 'level',
+    motionStyle: 'bound',
+    flapStyle: 'ambient',
+    motionCycleMs: 2850,
+    flapCycleMs: 2850,
+    cycleDelayMs: -1400,
     direction: 'rtl',
   },
-  // Ave média-próxima na base
+  // Arara distante ao fundo criando profundidade (parallax)
   {
-    id: 'bird-near-3',
+    id: 'bird-arara-far',
+    variant: 'arara',
+    top: '56%',
+    size: 46,
+    opacity: 0.42,
+    crossDurationSec: 46,
+    crossDelaySec: -31,
+    trackStyle: 'level',
+    motionStyle: 'soar',
+    flapStyle: 'soar',
+    motionCycleMs: 3900,
+    flapCycleMs: 3900,
+    cycleDelayMs: -2100,
+    direction: 'rtl',
+  },
+  // Passarinho dourado na parte inferior completando o bando
+  {
+    id: 'bird-gold-low',
     variant: 'gold',
-    top: '87%',
-    size: 50,
+    top: '85%',
+    size: 48,
     opacity: 0.56,
-    crossDurationSec: 29,
+    crossDurationSec: 31,
     crossDelaySec: -20,
-    cycleMs: 2950,
-    cycleDelayMs: -2200,
+    trackStyle: 'level',
+    motionStyle: 'bound',
+    flapStyle: 'ambient',
+    motionCycleMs: 2700,
+    flapCycleMs: 2700,
+    cycleDelayMs: -1750,
     direction: 'ltr',
   },
 ];
 
 const EXTRA_DOUBLE_FLOCK_BIRDS: AmbientBirdConfig[] = [
   {
-    id: 'bird-double-1',
-    variant: 'gold',
-    top: '15%',
-    size: 46,
-    opacity: 0.56,
+    id: 'bird-double-tucano',
+    variant: 'tucano',
+    top: '16%',
+    size: 58,
+    opacity: 0.58,
     crossDurationSec: 27,
     crossDelaySec: -8,
-    cycleMs: 2800,
+    trackStyle: 'diag',
+    motionStyle: 'bound',
+    flapStyle: 'ambient',
+    motionCycleMs: 2800,
+    flapCycleMs: 2800,
     cycleDelayMs: -600,
     direction: 'ltr',
   },
   {
-    id: 'bird-double-2',
-    variant: 'blue',
-    top: '31%',
-    size: 52,
-    opacity: 0.58,
-    crossDurationSec: 24,
-    crossDelaySec: -16,
-    cycleMs: 2600,
+    id: 'bird-double-beija',
+    variant: 'beija-flor',
+    top: '33%',
+    size: 44,
+    opacity: 0.6,
+    crossDurationSec: 20,
+    crossDelaySec: -12,
+    trackStyle: 'level',
+    motionStyle: 'flutter',
+    flapStyle: 'flutter',
+    motionCycleMs: 3200,
+    flapCycleMs: 220,
     cycleDelayMs: -1450,
     direction: 'rtl',
   },
   {
-    id: 'bird-double-3',
-    variant: 'gold',
+    id: 'bird-double-coruja',
+    variant: 'coruja',
     top: '58%',
-    size: 44,
+    size: 56,
     opacity: 0.52,
-    crossDurationSec: 32,
+    crossDurationSec: 35,
     crossDelaySec: -4,
-    cycleMs: 3000,
+    trackStyle: 'level',
+    motionStyle: 'soar',
+    flapStyle: 'glide',
+    motionCycleMs: 4000,
+    flapCycleMs: 4000,
     cycleDelayMs: -1100,
-    direction: 'rtl',
+    direction: 'ltr',
   },
   {
-    id: 'bird-double-4',
+    id: 'bird-double-blue',
     variant: 'blue',
     top: '64%',
-    size: 38,
-    opacity: 0.45,
-    crossDurationSec: 36,
+    size: 42,
+    opacity: 0.48,
+    crossDurationSec: 34,
     crossDelaySec: -22,
-    cycleMs: 3200,
+    trackStyle: 'level',
+    motionStyle: 'bound',
+    flapStyle: 'ambient',
+    motionCycleMs: 3000,
+    flapCycleMs: 3000,
     cycleDelayMs: -2000,
     direction: 'ltr',
   },
   {
-    id: 'bird-double-5',
-    variant: 'gold',
-    top: '80%',
-    size: 56,
-    opacity: 0.6,
-    crossDurationSec: 22,
+    id: 'bird-double-arara',
+    variant: 'arara',
+    top: '79%',
+    size: 66,
+    opacity: 0.62,
+    crossDurationSec: 23,
     crossDelaySec: -13,
-    cycleMs: 2700,
+    trackStyle: 'diag',
+    motionStyle: 'soar',
+    flapStyle: 'soar',
+    motionCycleMs: 3100,
+    flapCycleMs: 3100,
     cycleDelayMs: -800,
     direction: 'rtl',
   },
@@ -449,7 +518,7 @@ export const AmbientBirdsLayer: React.FC<AmbientBirdsLayerProps> = ({
           )
         )}
 
-      {/* Aves voando continuamente ao fundo */}
+      {/* Aves voando continuamente ao fundo com espécies brasileiras e movimentos orgânicos */}
       {birdsToRender.map((bird) => {
         const crossDurationSec = isFastWind
           ? Number((bird.crossDurationSec / 2.2).toFixed(2))
@@ -457,12 +526,34 @@ export const AmbientBirdsLayer: React.FC<AmbientBirdsLayerProps> = ({
         const crossDelaySec = isFastWind
           ? Number((bird.crossDelaySec / 2.2).toFixed(2))
           : bird.crossDelaySec;
-        const cycleMs = isFastWind ? Math.round(bird.cycleMs / 1.45) : bird.cycleMs;
-        const variant = isGoldenNest ? 'gold' : bird.variant;
-        const boundClass = isFastWind
+        const motionCycleMs = isFastWind
+          ? Math.round(bird.motionCycleMs / 1.45)
+          : bird.motionCycleMs;
+        const flapCycleMs = isFastWind
+          ? Math.round(bird.flapCycleMs / 1.45)
+          : bird.flapCycleMs;
+
+        const trackClass =
+          bird.trackStyle === 'diag'
+            ? bird.direction === 'ltr'
+              ? 'ambient-bird-track ambient-fly-diag-up-ltr'
+              : 'ambient-bird-track ambient-fly-diag-down-rtl'
+            : bird.direction === 'ltr'
+            ? 'ambient-bird-track ambient-fly-ltr'
+            : 'ambient-bird-track ambient-fly-rtl';
+
+        const motionClass = isFastWind
           ? bird.direction === 'ltr'
             ? 'ambient-bound-ltr-wind'
             : 'ambient-bound-rtl-wind'
+          : bird.motionStyle === 'soar'
+          ? bird.direction === 'ltr'
+            ? 'ambient-soar-ltr'
+            : 'ambient-soar-rtl'
+          : bird.motionStyle === 'flutter'
+          ? bird.direction === 'ltr'
+            ? 'ambient-flutter-ltr'
+            : 'ambient-flutter-rtl'
           : bird.direction === 'ltr'
           ? 'ambient-bound-ltr'
           : 'ambient-bound-rtl';
@@ -472,32 +563,33 @@ export const AmbientBirdsLayer: React.FC<AmbientBirdsLayerProps> = ({
             key={bird.id}
             style={{
               top: bird.top,
-              opacity: isGoldenNest ? Math.min(0.85, bird.opacity + 0.14) : bird.opacity,
+              opacity: isGoldenNest
+                ? Math.min(0.86, bird.opacity + 0.14)
+                : isNight && bird.variant === 'coruja'
+                ? Math.min(0.8, bird.opacity + 0.18)
+                : bird.opacity,
               animationDuration: `${crossDurationSec}s`,
               animationDelay: `${crossDelaySec}s`,
             }}
-            className={
-              bird.direction === 'ltr'
-                ? 'ambient-bird-track ambient-fly-ltr'
-                : 'ambient-bird-track ambient-fly-rtl'
-            }
+            className={trackClass}
           >
             <div
               className={[
-                boundClass,
-                isGoldenNest ? 'drop-shadow-[0_0_8px_rgba(245,197,66,0.75)]' : '',
+                motionClass,
+                isGoldenNest ? 'drop-shadow-[0_0_9px_rgba(245,197,66,0.8)]' : '',
               ].join(' ')}
               style={{
-                animationDuration: `${cycleMs}ms`,
+                animationDuration: `${motionCycleMs}ms`,
                 animationDelay: `${bird.cycleDelayMs}ms`,
               }}
             >
               <AnimatedBirdSprite
-                variant={variant}
+                variant={bird.variant}
                 size={bird.size}
                 direction={bird.direction === 'rtl' ? 'left' : 'right'}
                 mode="ambient"
-                flapDurationMs={cycleMs}
+                flapStyle={bird.flapStyle}
+                flapDurationMs={flapCycleMs}
                 animationDelayMs={bird.cycleDelayMs}
               />
             </div>

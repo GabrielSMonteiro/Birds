@@ -66,7 +66,10 @@ describe('Componentes de UI e Jogo — cobertura completa de ramos e estados', (
         <SpecialRoundAtmosphere modifier="normal" />
       </div>
     );
-    expect(container.querySelectorAll('.ambient-bird-track')).toHaveLength(5);
+    expect(container.querySelectorAll('.ambient-bird-track')).toHaveLength(6);
+    expect(container.querySelectorAll('.bird-sprite-soar').length).toBeGreaterThanOrEqual(1);
+    expect(container.querySelectorAll('.bird-sprite-flutter').length).toBeGreaterThanOrEqual(1);
+    expect(container.querySelectorAll('.bird-sprite-glide').length).toBeGreaterThanOrEqual(1);
     expect(container.querySelector('[data-atmosphere]')).toBeNull();
 
     rerender(
@@ -77,7 +80,7 @@ describe('Componentes de UI e Jogo — cobertura completa de ramos e estados', (
     );
     expect(container.querySelector('[data-atmosphere="fast_wind"]')).toBeInTheDocument();
     expect(container.querySelectorAll('.special-rain-drop').length).toBeGreaterThanOrEqual(24);
-    expect(container.querySelectorAll('.ambient-bound-ltr-wind, .ambient-bound-rtl-wind')).toHaveLength(5);
+    expect(container.querySelectorAll('.ambient-bound-ltr-wind, .ambient-bound-rtl-wind')).toHaveLength(6);
 
     rerender(
       <div>
@@ -95,7 +98,7 @@ describe('Componentes de UI e Jogo — cobertura completa de ramos e estados', (
       </div>
     );
     expect(container.querySelector('[data-atmosphere="double_flock"]')).toBeInTheDocument();
-    expect(container.querySelectorAll('.ambient-bird-track')).toHaveLength(10);
+    expect(container.querySelectorAll('.ambient-bird-track')).toHaveLength(11);
     expect(screen.getByText('2×')).toBeInTheDocument();
   });
 

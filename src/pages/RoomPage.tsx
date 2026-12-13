@@ -306,29 +306,54 @@ export const RoomPage: React.FC<RoomPageProps> = ({ onActiveModifierChange }) =>
 
   const [armedThrowItem, setArmedThrowItem] = useState<ThrowableItem | null>(null);
   const [leftToast, setLeftToast] = useState<{ id: string; text: string } | null>(null);
+  const [soloClosedInfo, setSoloClosedInfo] = useState<{
+    leaverName: string | null;
+    wasHost: boolean;
+  } | null>(null);
   const leftToastTimerRef = useRef<number | null>(null);
   const prevPlayersRef = useRef<Player[]>([]);
+  const prevHostTokenRef = useRef<string | null>(null);
+  const lastLeftPlayerRef = useRef<{ name: string; wasHost: boolean } | null>(null);
   const notifiedLeftIdsRef = useRef<Set<string>>(new Set());
+  const recentlyReplacedHostTokenRef = useRef<string | null>(null);
 
-  const showPlayerLeftToast = useCallback((leftPlayerId: string, leftPlayerName: string) => {
-    if (!leftPlayerName || notifiedLeftIdsRef.current.has(leftPlayerId)) return;
-    notifiedLeftIdsRef.current.add(leftPlayerId);
-    window.setTimeout(() => {
-      notifiedLeftIdsRef.current.delete(leftPlayerId);
-    }, 5000);
+  const showPlayerLeftToast = useCallback(
+    (
+      leftPlayerId: string,
+      leftPlayerName: string,
+      options?: { wasHost?: boolean; becameNewHost?: boolean }
+    ) => {
+      if (!leftPlayerName || notifiedLeftIdsRef.current.has(leftPlayerId)) return;
+      notifiedLeftIdsRef.current.add(leftPlayerId);
+      lastLeftPlayerRef.current = {
+        name: leftPlayerName,
+        wasHost: Boolean(options?.wasHost),
+      };
+      window.setTimeout(() => {
+        notifiedLeftIdsRef.current.delete(leftPlayerId);
+      }, 6000);
 
-    setLeftToast({
-      id: `${leftPlayerId}-${Date.now()}`,
-      text: `${leftPlayerName} saiu da sala`,
-    });
-    if (leftToastTimerRef.current !== null) {
-      window.clearTimeout(leftToastTimerRef.current);
-    }
-    leftToastTimerRef.current = window.setTimeout(() => {
-      setLeftToast(null);
-      leftToastTimerRef.current = null;
-    }, 3200);
-  }, []);
+      const text = options?.wasHost
+        ? options.becameNewHost
+          ? `${leftPlayerName} (líder) saiu da sala · Você agora é o líder!`
+          : `${leftPlayerName} (líder) saiu da sala`
+        : `${leftPlayerName} saiu da sala`;
+
+      playPop();
+      setLeftToast({
+        id: `${leftPlayerId}-${Date.now()}`,
+        text,
+      });
+      if (leftToastTimerRef.current !== null) {
+        window.clearTimeout(leftToastTimerRef.current);
+      }
+      leftToastTimerRef.current = window.setTimeout(() => {
+        setLeftToast(null);
+        leftToastTimerRef.current = null;
+      }, 4500);
+    },
+    []
+  );
 
   useEffect(() => {
     return () => {
@@ -338,25 +363,39 @@ export const RoomPage: React.FC<RoomPageProps> = ({ onActiveModifierChange }) =>
     };
   }, []);
 
-  // Detecta jogadores removidos da lista via Realtime (fallback mesmo sem broadcast)
+  // Detecta jogadores removidos da lista via Realtime/refetch (fallback mesmo sem broadcast)
   useEffect(() => {
     const prev = prevPlayersRef.current;
+    const prevHostTok = prevHostTokenRef.current;
     if (prev.length > 0 && currentPlayer) {
       const currentIds = new Set(players.map((p) => p.id));
       for (const oldPlayer of prev) {
         if (oldPlayer.id !== currentPlayer.id && !currentIds.has(oldPlayer.id)) {
-          showPlayerLeftToast(oldPlayer.id, oldPlayer.name);
+          const wasHost = Boolean(prevHostTok && oldPlayer.player_token === prevHostTok);
+          const becameNewHost = Boolean(
+            wasHost && room && room.host_token === currentPlayer.player_token
+          );
+          showPlayerLeftToast(oldPlayer.id, oldPlayer.name, { wasHost, becameNewHost });
         }
       }
     }
     prevPlayersRef.current = players;
-  }, [players, currentPlayer, showPlayerLeftToast]);
+    if (room?.host_token) {
+      prevHostTokenRef.current = room.host_token;
+    }
+  }, [players, currentPlayer, room?.host_token, showPlayerLeftToast]);
 
   const handleBroadcastPlayerLeft = useCallback(
     (payload: { id: string; playerId: string; playerName: string }) => {
       if (currentPlayer && payload.playerId === currentPlayer.id) return;
+      const departing = prevPlayersRef.current.find((p) => p.id === payload.playerId);
+      const wasHost = Boolean(
+        departing &&
+          prevHostTokenRef.current &&
+          departing.player_token === prevHostTokenRef.current
+      );
       setPlayersOptimistic((prev) => prev.filter((p) => p.id !== payload.playerId));
-      showPlayerLeftToast(payload.playerId, payload.playerName);
+      showPlayerLeftToast(payload.playerId, payload.playerName, { wasHost });
     },
     [currentPlayer, setPlayersOptimistic, showPlayerLeftToast]
   );
@@ -948,6 +987,7 @@ export const RoomPage: React.FC<RoomPageProps> = ({ onActiveModifierChange }) =>
         autoClaimedHostTokenRef.current = offlineHostToken;
         void claimHost(room.id, currentPlayer.player_token).then((res) => {
           if (res.ok) {
+            recentlyReplacedHostTokenRef.current = offlineHostToken;
             setHostOfflineLong(false);
             handleRoomOptimisticUpdate({ host_token: currentPlayer.player_token });
           } else {
@@ -1024,7 +1064,12 @@ export const RoomPage: React.FC<RoomPageProps> = ({ onActiveModifierChange }) =>
 
       if (!timers.has(p.id)) {
         const wasSeenOnline = seenOnlineTokensRef.current.has(p.player_token);
-        const delayMs = wasSeenOnline ? baseGraceMs : Math.max(baseGraceMs, 8000);
+        const isDepartedHost = recentlyReplacedHostTokenRef.current === p.player_token;
+        const delayMs = isDepartedHost
+          ? 1500
+          : wasSeenOnline
+          ? baseGraceMs
+          : Math.max(baseGraceMs, 8000);
         const targetId = p.id;
         const targetToken = p.player_token;
         const targetName = p.name;
@@ -1034,8 +1079,15 @@ export const RoomPage: React.FC<RoomPageProps> = ({ onActiveModifierChange }) =>
           if (onlineTokensRef.current.has(targetToken)) return;
           void removeOfflinePlayer(targetId).then((removed) => {
             if (!removed) return;
+            if (recentlyReplacedHostTokenRef.current === targetToken) {
+              recentlyReplacedHostTokenRef.current = null;
+            }
             setPlayersOptimistic((prev) => prev.filter((item) => item.id !== targetId));
-            showPlayerLeftToast(targetId, targetName);
+            void sendPlayerLeft({ playerId: targetId, playerName: targetName });
+            showPlayerLeftToast(targetId, targetName, {
+              wasHost: isDepartedHost,
+              becameNewHost: isDepartedHost,
+            });
           });
         }, delayMs);
 
@@ -1051,8 +1103,31 @@ export const RoomPage: React.FC<RoomPageProps> = ({ onActiveModifierChange }) =>
     players,
     onlineTokens,
     setPlayersOptimistic,
+    sendPlayerLeft,
     showPlayerLeftToast,
   ]);
+
+  // Encerra a sala automaticamente se uma partida em andamento ficar com apenas 1 jogador
+  useEffect(() => {
+    if (loading || !room || !currentPlayer || soloClosedInfo || isLeavingVoluntarilyRef.current) {
+      return;
+    }
+    const isActiveMatch =
+      room.status === 'ANSWERING' ||
+      room.status === 'GROUPING' ||
+      room.status === 'BIRDS_FLYING';
+    if (!isActiveMatch || players.length > 1) return;
+
+    const lastLeft = lastLeftPlayerRef.current;
+    isLeavingVoluntarilyRef.current = true;
+    setSoloClosedInfo({
+      leaverName: lastLeft?.name ?? null,
+      wasHost: Boolean(lastLeft?.wasHost),
+    });
+    void leaveRoom(room, players, currentPlayer).catch(() => {
+      // ignora erro de limpeza se a sala já foi removida no servidor
+    });
+  }, [loading, room, currentPlayer, players, soloClosedInfo]);
 
   useEffect(() => {
     const timers = offlineEvictTimersRef.current;
@@ -1070,6 +1145,8 @@ export const RoomPage: React.FC<RoomPageProps> = ({ onActiveModifierChange }) =>
     isLeavingVoluntarilyRef.current = true;
     try {
       await sendPlayerLeft();
+      // Pequena janela para o broadcast sair pelo WebSocket antes de desmontar o canal
+      await new Promise((resolve) => window.setTimeout(resolve, 120));
       await leaveRoom(room, players, currentPlayer);
     } finally {
       navigate('/', { replace: true });
@@ -1102,11 +1179,11 @@ export const RoomPage: React.FC<RoomPageProps> = ({ onActiveModifierChange }) =>
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: -14, scale: 0.94 }}
             transition={{ type: 'spring', stiffness: 360, damping: 26 }}
-            className="fixed top-14 left-1/2 -translate-x-1/2 z-[65] pointer-events-none"
+            className="fixed top-14 left-1/2 -translate-x-1/2 z-[80] pointer-events-none px-3 max-w-[92vw]"
           >
-            <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-surface border-2 border-ink shadow-hard text-xs font-display font-bold text-ink whitespace-nowrap">
-              <LogOut size={13} className="text-rebel-coral shrink-0" />
-              <span>{leftToast.text}</span>
+            <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-surface border-2 border-rebel-coral shadow-hard text-xs sm:text-sm font-display font-extrabold text-ink">
+              <LogOut size={14} className="text-rebel-coral shrink-0" />
+              <span className="truncate">{leftToast.text}</span>
             </div>
           </motion.div>
         )}
@@ -1410,6 +1487,43 @@ export const RoomPage: React.FC<RoomPageProps> = ({ onActiveModifierChange }) =>
           <p className="font-display font-bold text-base text-ink">
             Encontrando o bando {code.toUpperCase()}...
           </p>
+        </TactileCard>
+      </div>
+    );
+  }
+
+  // --- 1.5. Partida encerrada porque só restou 1 jogador na sala ---
+  if (soloClosedInfo) {
+    return (
+      <div className="min-h-[100dvh] flex items-center justify-center px-4">
+        <TactileCard className="p-6 max-w-sm w-full text-center space-y-4">
+          <div className="mx-auto">
+            <BirdAvatar birdId="coruja" size="lg" />
+          </div>
+          <div className="space-y-1.5">
+            <h2 className="font-display font-extrabold text-2xl text-ink">
+              Sala encerrada
+            </h2>
+            <p className="text-sm font-sans text-ink-muted leading-relaxed">
+              {soloClosedInfo.leaverName ? (
+                <>
+                  <strong className="text-ink">
+                    {soloClosedInfo.leaverName}
+                    {soloClosedInfo.wasHost ? ' (líder)' : ''}
+                  </strong>{' '}
+                  saiu da sala e só restou você na partida. Como não dá para continuar sozinho, o bando foi encerrado.
+                </>
+              ) : (
+                <>
+                  Só restou você na partida. Como não dá para continuar sozinho, a sala foi encerrada automaticamente.
+                </>
+              )}
+            </p>
+          </div>
+          <TactileButton variant="primary" fullWidth onClick={() => navigate('/', { replace: true })}>
+            <ArrowLeft size={16} />
+            Voltar para a Home
+          </TactileButton>
         </TactileCard>
       </div>
     );

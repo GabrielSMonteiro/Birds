@@ -161,7 +161,17 @@ export function useRoomRealtime({
         'postgres_changes',
         { event: 'UPDATE', schema: 'public', table: 'rooms', filter: `id=eq.${roomId}` },
         (payload) => {
-          setRoom(payload.new as Room);
+          const nextRoom = payload.new as Room;
+          const prevHost = (payload.old as Partial<Room> | null)?.host_token;
+          setRoom((curr) => {
+            const hostChanged =
+              (prevHost && prevHost !== nextRoom.host_token) ||
+              (curr && curr.host_token !== nextRoom.host_token);
+            if (hostChanged) {
+              void fetchPlayers(roomId);
+            }
+            return nextRoom;
+          });
         }
       )
       .on(
@@ -235,6 +245,7 @@ export function useRoomRealtime({
   useEffect(() => {
     if (!supabase || !activeCode) return;
     const client = supabase;
+    let leaveSyncTimer: number | null = null;
 
     const presenceChannel = client.channel(`room:${activeCode}`, {
       config: {
@@ -256,10 +267,22 @@ export function useRoomRealtime({
       setOnlineTokens(tokens);
     };
 
+    const handlePresenceLeave = () => {
+      syncOnline();
+      // Revalida lista de jogadores no banco caso o evento DELETE tenha sido filtrado por RLS
+      if (roomId) {
+        if (leaveSyncTimer !== null) window.clearTimeout(leaveSyncTimer);
+        leaveSyncTimer = window.setTimeout(() => {
+          leaveSyncTimer = null;
+          void fetchPlayers(roomId);
+        }, 1200);
+      }
+    };
+
     presenceChannel
       .on('presence', { event: 'sync' }, syncOnline)
       .on('presence', { event: 'join' }, syncOnline)
-      .on('presence', { event: 'leave' }, syncOnline)
+      .on('presence', { event: 'leave' }, handlePresenceLeave)
       .subscribe(async (status) => {
         if (status === 'SUBSCRIBED' && trackPresence) {
           await presenceChannel.track({
@@ -270,9 +293,10 @@ export function useRoomRealtime({
       });
 
     return () => {
+      if (leaveSyncTimer !== null) window.clearTimeout(leaveSyncTimer);
       client.removeChannel(presenceChannel);
     };
-  }, [activeCode, playerToken, trackPresence]);
+  }, [activeCode, roomId, playerToken, trackPresence, fetchPlayers]);
 
   return {
     room,

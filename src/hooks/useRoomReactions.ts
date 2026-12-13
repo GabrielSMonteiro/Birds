@@ -1764,23 +1764,28 @@ export function useRoomReactions({
     broadcastImpostorRound,
   ]);
 
-  const sendPlayerLeft = useCallback(async () => {
-    if (!playerId || !channelRef.current) return;
-    const payload: PlayerLeftPayload = {
-      id: createEventId(),
-      playerId,
-      playerName,
-    };
-    try {
-      await channelRef.current.send({
-        type: 'broadcast',
-        event: 'player_left',
-        payload,
-      });
-    } catch {
-      // ignora erro de broadcast para nunca bloquear a saída
-    }
-  }, [playerId, playerName]);
+  const sendPlayerLeft = useCallback(
+    async (override?: { playerId: string; playerName: string }) => {
+      const targetId = override?.playerId ?? playerId;
+      const targetName = override?.playerName ?? playerName;
+      if (!targetId || !channelRef.current) return;
+      const payload: PlayerLeftPayload = {
+        id: createEventId(),
+        playerId: targetId,
+        playerName: targetName,
+      };
+      try {
+        await channelRef.current.send({
+          type: 'broadcast',
+          event: 'player_left',
+          payload,
+        });
+      } catch {
+        // ignora erro de broadcast para nunca bloquear a saída
+      }
+    },
+    [playerId, playerName]
+  );
 
   return {
     floatingReactions,
