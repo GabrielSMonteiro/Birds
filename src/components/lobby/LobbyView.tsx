@@ -1124,7 +1124,7 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
                               role="switch"
                               aria-checked={impostorModeEnabled}
                               aria-label="Alternar Ave Impostora"
-                              title="1 jogador secreto recebe uma pergunta parecida, mas diferente (3+ jogadores)"
+                              title="1 jogador secreto recebe uma pergunta diferente e a sala vota nos Galhos para descobri-la (3+ jogadores)"
                               onClick={() => {
                                 playPop();
                                 onToggleImpostorMode(!impostorModeEnabled);
@@ -1141,7 +1141,7 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
                                     Impostora
                                   </span>
                                   <span className="block lobby-pill-sub font-sans text-[9px] leading-tight truncate">
-                                    Pergunta secreta
+                                    Votação nos galhos
                                   </span>
                                 </div>
                               </div>

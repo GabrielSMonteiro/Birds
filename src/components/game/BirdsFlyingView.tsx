@@ -55,7 +55,11 @@ import type {
   ReactionKey,
   ThrowableItem,
 } from '../../hooks/useRoomReactions';
-import { canUseLastPlacePrank, type PlayerMemeVisual } from '../../utils/chaosEngine';
+import {
+  canUseLastPlacePrank,
+  type ImpostorVerdictSummary,
+  type PlayerMemeVisual,
+} from '../../utils/chaosEngine';
 import type { PerchKind } from '../../utils/perchRanking';
 import type { PlayerStatusBadge } from '../../utils/playerMood';
 import type { LiveTelepathyPair } from '../../utils/liveRivalry';
@@ -88,6 +92,7 @@ interface BirdsFlyingViewProps {
   playerMemeVisuals?: Record<string, PlayerMemeVisual>;
   wasDisguisedRound?: boolean;
   activeImpostorRound?: ImpostorRoundPayload | null;
+  impostorVerdict?: ImpostorVerdictSummary | null;
   prankUsedByMe?: boolean;
   activeLeaderPrank?: LeaderPrankPayload | null;
   onSendLeaderPrank?: (targetPlayerId: string, forRoundNumber: number) => void;
@@ -150,6 +155,7 @@ export const BirdsFlyingView: React.FC<BirdsFlyingViewProps> = ({
   playerMemeVisuals = {},
   wasDisguisedRound = false,
   activeImpostorRound = null,
+  impostorVerdict = null,
   prankUsedByMe = false,
   activeLeaderPrank = null,
   onSendLeaderPrank,
@@ -520,12 +526,20 @@ export const BirdsFlyingView: React.FC<BirdsFlyingViewProps> = ({
   }, [flightComplete, finalPlayerBirds, room.birds_pool, onFlightCompleteChange]);
 
   const revealPlayedRoundRef = useRef<number | null>(null);
+  const currentImpostorVerdict =
+    impostorVerdict &&
+    currentRound &&
+    impostorVerdict.roundNumber === currentRound.round_number
+      ? impostorVerdict
+      : null;
+
   const currentImpostorReveal =
-    activeImpostorRound &&
+    currentImpostorVerdict ??
+    (activeImpostorRound &&
     currentRound &&
     activeImpostorRound.roundNumber === currentRound.round_number
       ? activeImpostorRound
-      : null;
+      : null);
 
   useEffect(() => {
     if (!flightComplete || !currentRound) return;
@@ -991,14 +1005,83 @@ export const BirdsFlyingView: React.FC<BirdsFlyingViewProps> = ({
               )}
 
               {currentImpostorReveal && (
-                <div className="px-3 py-2 rounded-btn bg-rebel-coral-soft border-2 border-rebel-coral text-center space-y-0.5">
-                  <div className="inline-flex items-center justify-center gap-1.5 font-display font-extrabold text-xs text-rebel-coral">
-                    <EyeOff size={14} strokeWidth={2.6} />
-                    <span>A Ave Impostora era {currentImpostorReveal.impostorName}!</span>
+                <div
+                  className={[
+                    'px-3.5 py-2.5 rounded-btn border-2 text-center space-y-1.5',
+                    currentImpostorVerdict?.escaped
+                      ? 'bg-flow-green-soft border-flow-green'
+                      : 'bg-rebel-coral-soft border-rebel-coral',
+                  ].join(' ')}
+                >
+                  <div className="flex items-center justify-center gap-2">
+                    <img
+                      src="/art/spy-bird.webp"
+                      alt=""
+                      aria-hidden="true"
+                      draggable={false}
+                      className="w-7 h-7 object-contain shrink-0"
+                    />
+                    <span
+                      className={[
+                        'font-display font-extrabold text-xs sm:text-sm leading-tight',
+                        currentImpostorVerdict?.escaped ? 'text-flow-green' : 'text-rebel-coral',
+                      ].join(' ')}
+                    >
+                      {currentImpostorVerdict?.caught
+                        ? `Ave Impostora DESMASCARADA: ${currentImpostorReveal.impostorName}!`
+                        : currentImpostorVerdict?.escaped
+                        ? `A Ave Impostora ESCAPOU: era ${currentImpostorReveal.impostorName}!`
+                        : `A Ave Impostora era ${currentImpostorReveal.impostorName}!`}
+                    </span>
                   </div>
+
+                  {currentImpostorVerdict && (
+                    <div className="flex flex-wrap items-center justify-center gap-1.5 text-[11px] font-display font-bold">
+                      {currentImpostorVerdict.caught && (
+                        <span className="px-2 py-0.5 rounded-full bg-rebel-coral text-white">
+                          +1 pássaro extra pela captura (
+                          {currentImpostorVerdict.votesBySuspectId[
+                            currentImpostorVerdict.impostorPlayerId
+                          ] ?? 0}
+                          /{currentImpostorVerdict.totalVotes} votos)
+                        </span>
+                      )}
+                      {currentImpostorVerdict.escaped && (
+                        <>
+                          <span className="px-2 py-0.5 rounded-full bg-flow-green text-white">
+                            -1 pássaro e escapou de isolado!
+                          </span>
+                          <span className="px-2 py-0.5 rounded-full bg-surface/90 border border-ink/25 text-ink">
+                            {currentImpostorVerdict.topSuspectNames.length > 1
+                              ? `Empate: ${currentImpostorVerdict.topSuspectNames.join(' e ')}`
+                              : `Culparam ${currentImpostorVerdict.topSuspectNames[0] ?? 'outro'}`}
+                          </span>
+                        </>
+                      )}
+                      {currentImpostorVerdict.totalVotes === 0 && (
+                        <span className="px-2 py-0.5 rounded-full bg-surface/90 border border-ink/25 text-ink-muted">
+                          Ninguém votou nesta rodada (sem bônus/penalidade extra)
+                        </span>
+                      )}
+                    </div>
+                  )}
+
                   <p className="font-sans text-[11px] font-semibold text-ink leading-snug">
                     Pergunta secreta dela: “{currentImpostorReveal.impostorQuestionText}”
                   </p>
+
+                  {currentImpostorVerdict && currentImpostorVerdict.accusations.length > 0 && (
+                    <div className="pt-1 border-t border-ink/10 flex flex-wrap items-center justify-center gap-1">
+                      {currentImpostorVerdict.accusations.slice(0, 3).map((acc, i) => (
+                        <span
+                          key={`${acc.voterName}-${i}`}
+                          className="px-2 py-0.5 rounded-full bg-surface/85 border border-ink/20 text-[10px] font-sans font-semibold text-ink"
+                        >
+                          <strong>{acc.voterName} → {acc.suspectName}:</strong> “{acc.text}”
+                        </span>
+                      ))}
+                    </div>
+                  )}
                 </div>
               )}
             </TactileCard>

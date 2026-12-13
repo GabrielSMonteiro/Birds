@@ -27,6 +27,7 @@ import {
   getRoomImpostorModeEnabled,
   type ImpostorQuestionPair,
 } from '../utils/chaosEngine';
+import type { ImpostorOutcomeForScoring } from '../utils/chaosEngine';
 import {
   autoGroupAnswers,
   calculateRoundScores,
@@ -673,7 +674,8 @@ export async function confirmGroupingAndScore(
   room: Room,
   round: Round,
   players: Player[],
-  answers: Answer[]
+  answers: Answer[],
+  impostorOutcome?: ImpostorOutcomeForScoring | null
 ): Promise<{
   scoreSummary: RoundScoreSummary;
   nextBirdsPool: number;
@@ -695,7 +697,7 @@ export async function confirmGroupingAndScore(
   const roundModifier: RoundModifier = round.modifier ?? 'normal';
 
   if (!freshRoom || freshRoom.status !== 'GROUPING') {
-    const fallback = calculateRoundScores(players, answers, roundModifier);
+    const fallback = calculateRoundScores(players, answers, roundModifier, impostorOutcome);
     return {
       scoreSummary: fallback,
       nextBirdsPool: freshRoom?.birds_pool ?? room.birds_pool,
@@ -714,7 +716,12 @@ export async function confirmGroupingAndScore(
   }
 
   const latestAnswers = (latestAnswersData ?? answers) as Answer[];
-  const scoreSummary = calculateRoundScores(players, latestAnswers, roundModifier);
+  const scoreSummary = calculateRoundScores(
+    players,
+    latestAnswers,
+    roundModifier,
+    impostorOutcome
+  );
 
   // 1) Persiste respostas de timeout (+2 ou +4 no Bando Dobrado) para histórico completo pós-F5
   const timeoutPayloads = players

@@ -10,10 +10,16 @@ import {
   getSeagullClicksNeeded,
   IMPOSTOR_QUESTION_PAIRS,
   pickImpostorPlayer,
+  resolveImpostorVerdict,
   setRoomImpostorModeEnabled,
   shouldTriggerChoir,
   shouldTriggerDisguisedRound,
 } from '../../src/utils/chaosEngine';
+import { calculateRoundScores } from '../../src/utils/grouping';
+import {
+  sanitizeImpostorVerdict,
+  sanitizeImpostorVote,
+} from '../../src/utils/broadcastSanitizer';
 import { BirdAvatar } from '../../src/components/birds/BirdAvatar';
 import { ChaosOverlay } from '../../src/components/game/ChaosOverlay';
 import { SpecialPhasePopup } from '../../src/components/game/SpecialPhasePopup';
@@ -222,5 +228,97 @@ describe('chaosEngine — Caos, memes, Gaivota, Coro, Disfarce e Ave Impostora',
       <SpecialPhasePopup phase={{ key: 'r3:disguised', kind: 'disguised' }} onClose={onClose} />
     );
     expect(screen.getByText(/Bando Disfarçado!/i)).toBeInTheDocument();
+  });
+
+  it('resolveImpostorVerdict e calculateRoundScores aplicam captura (+1), escape (-1 sem isolado), empate e sanitização', () => {
+    const players = [
+      mkPlayer('p1', 'Ana', 3),
+      mkPlayer('p2', 'Bia', 3),
+      mkPlayer('p3', 'Caio', 3),
+      mkPlayer('p4', 'Dani', 3),
+    ];
+    const roundMeta = {
+      roundNumber: 2,
+      impostorPlayerId: 'p3',
+      impostorName: 'Caio',
+      impostorQuestionText: 'Algo que você evita comer.',
+      majorityQuestionText: 'Algo que você come no café da manhã.',
+    };
+    const answers: Answer[] = [
+      { id: 'a1', round_id: 'r2', player_id: 'p1', raw_text: 'Pão', group_id: 'g1', birds_received: 0, submitted_at: '2026-01-01T00:00:01Z' },
+      { id: 'a2', round_id: 'r2', player_id: 'p2', raw_text: 'Pão', group_id: 'g1', birds_received: 0, submitted_at: '2026-01-01T00:00:02Z' },
+      { id: 'a4', round_id: 'r2', player_id: 'p4', raw_text: 'Pão', group_id: 'g1', birds_received: 0, submitted_at: '2026-01-01T00:00:03Z' },
+      // Impostor isolado (SOLITARY)
+      { id: 'a3', round_id: 'r2', player_id: 'p3', raw_text: 'Jiló', group_id: 'g2', birds_received: 0, submitted_at: '2026-01-01T00:00:04Z' },
+    ];
+
+    // Caso 1: Impostor descoberto (mais votado isolado) -> +2 solitário +1 captura = +3
+    const caughtVerdict = resolveImpostorVerdict(
+      roundMeta,
+      {
+        p1: { roundNumber: 2, voterId: 'p1', voterName: 'Ana', suspectId: 'p3', accusation: 'Quem come jiló no café?!' },
+        p2: { roundNumber: 2, voterId: 'p2', voterName: 'Bia', suspectId: 'p3' },
+        p3: { roundNumber: 2, voterId: 'p3', voterName: 'Caio', suspectId: 'p1', accusation: 'Confia, é a Ana' },
+        p4: { roundNumber: 2, voterId: 'p4', voterName: 'Dani', suspectId: 'p4' }, // auto-voto ignorado
+      },
+      players
+    );
+    expect(caughtVerdict.caught).toBe(true);
+    expect(caughtVerdict.escaped).toBe(false);
+    expect(caughtVerdict.totalVotes).toBe(3);
+    expect(caughtVerdict.accusations).toHaveLength(2);
+
+    const caughtScores = calculateRoundScores(players, answers, 'normal', {
+      impostorPlayerId: 'p3',
+      caught: true,
+      votesCast: caughtVerdict.totalVotes,
+    });
+    expect(caughtScores.scoresByPlayerId.p3.birdsReceived).toBe(3);
+    expect(caughtScores.scoresByPlayerId.p3.nextBirdsCount).toBe(6);
+
+    // Caso 2: Empate no topo -> Impostor escapa! Sem penalidade de isolado (+2->0) e ganha -1 pássaro
+    const tiedVerdict = resolveImpostorVerdict(
+      roundMeta,
+      {
+        p1: { roundNumber: 2, voterId: 'p1', voterName: 'Ana', suspectId: 'p3' },
+        p2: { roundNumber: 2, voterId: 'p2', voterName: 'Bia', suspectId: 'p1' },
+      },
+      players
+    );
+    expect(tiedVerdict.caught).toBe(false);
+    expect(tiedVerdict.escaped).toBe(true);
+
+    const escapedScores = calculateRoundScores(players, answers, 'normal', {
+      impostorPlayerId: 'p3',
+      caught: false,
+      votesCast: tiedVerdict.totalVotes,
+    });
+    expect(escapedScores.scoresByPlayerId.p3.birdsReceived).toBe(-1);
+    expect(escapedScores.scoresByPlayerId.p3.nextBirdsCount).toBe(2);
+
+    // Caso 3: Sem nenhum voto -> pontuação normal dos galhos (+2 solitário)
+    const noVoteVerdict = resolveImpostorVerdict(roundMeta, {}, players);
+    expect(noVoteVerdict.caught).toBe(false);
+    expect(noVoteVerdict.escaped).toBe(false);
+    const noVoteScores = calculateRoundScores(players, answers, 'normal', {
+      impostorPlayerId: 'p3',
+      caught: false,
+      votesCast: 0,
+    });
+    expect(noVoteScores.scoresByPlayerId.p3.birdsReceived).toBe(2);
+
+    // Sanitizers de rede
+    expect(sanitizeImpostorVote({ roundNumber: 2, voterId: 'p1', suspectId: 'p1' })).toBeNull();
+    const cleanVote = sanitizeImpostorVote({
+      roundNumber: 2,
+      voterId: 'p1',
+      voterName: 'Ana',
+      suspectId: 'p3',
+      accusation: '  Suspeito demais! \u0007 ',
+    });
+    expect(cleanVote?.accusation).toBe('Suspeito demais!');
+    const cleanVerdict = sanitizeImpostorVerdict(caughtVerdict);
+    expect(cleanVerdict?.caught).toBe(true);
+    expect(cleanVerdict?.accusations[0]?.text).toBe('Quem come jiló no café?!');
   });
 });

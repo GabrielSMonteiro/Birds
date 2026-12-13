@@ -423,6 +423,10 @@ export const RoomPage: React.FC<RoomPageProps> = ({ onActiveModifierChange }) =>
     setImpostorModeSetting,
     activeImpostorRound,
     broadcastImpostorRound,
+    impostorVotes,
+    sendImpostorVote,
+    impostorVerdict,
+    broadcastImpostorVerdict,
     resetMatchChaosState,
   } = useRoomReactions({
     roomCode: room?.code ?? null,
@@ -1587,6 +1591,12 @@ export const RoomPage: React.FC<RoomPageProps> = ({ onActiveModifierChange }) =>
             }}
             isDisguisedRound={isDisguisedRound}
             disguisedAliases={disguisedAliases}
+            activeImpostorRound={activeImpostorRound}
+            impostorVotes={impostorVotes}
+            onSendImpostorVote={(roundNum, suspectId, accusation) => {
+              void sendImpostorVote(roundNum, suspectId, accusation);
+            }}
+            onBroadcastImpostorVerdict={broadcastImpostorVerdict}
             playerMemeVisuals={playerMemeVisuals}
             onLeaveRoom={handleLeaveRoom}
             onAnswersOptimisticUpdate={setAnswersOptimistic}
@@ -1640,6 +1650,7 @@ export const RoomPage: React.FC<RoomPageProps> = ({ onActiveModifierChange }) =>
             playerMemeVisuals={playerMemeVisuals}
             wasDisguisedRound={isDisguisedRound}
             activeImpostorRound={activeImpostorRound}
+            impostorVerdict={impostorVerdict}
             prankUsedByMe={prankUsedByMe}
             activeLeaderPrank={activeLeaderPrank}
             onSendLeaderPrank={(targetId, forRoundNumber) => {

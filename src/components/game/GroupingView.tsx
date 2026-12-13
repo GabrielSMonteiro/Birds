@@ -16,6 +16,8 @@ import {
   HelpCircle,
   Lightbulb,
   EyeOff,
+  Send,
+  Vote,
 } from 'lucide-react';
 import { TactileButton } from '../ui/TactileButton';
 import { TactileCard } from '../ui/TactileCard';
@@ -46,6 +48,7 @@ import {
 import type {
   BranchReactionKind,
   FloatingBranchSticker,
+  ImpostorRoundPayload,
   PerchActivityState,
   PerchHoldPayload,
   PerchTumblePayload,
@@ -54,7 +57,13 @@ import type {
   ThrowableItem,
 } from '../../hooks/useRoomReactions';
 import type { PerchKind } from '../../utils/perchRanking';
-import type { PlayerMemeVisual } from '../../utils/chaosEngine';
+import {
+  MAX_IMPOSTOR_ACCUSATION_LENGTH,
+  resolveImpostorVerdict,
+  type ImpostorVerdictSummary,
+  type ImpostorVoteEntry,
+  type PlayerMemeVisual,
+} from '../../utils/chaosEngine';
 import type { PlayerStatusBadge } from '../../utils/playerMood';
 import type { Answer, Player, Room, Round } from '../../types/game';
 
@@ -90,6 +99,10 @@ interface GroupingViewProps {
   onShakePerch?: (targetPlayerId: string, perchKind: PerchKind) => void;
   isDisguisedRound?: boolean;
   disguisedAliases?: Record<string, string>;
+  activeImpostorRound?: ImpostorRoundPayload | null;
+  impostorVotes?: Record<string, ImpostorVoteEntry>;
+  onSendImpostorVote?: (roundNumber: number, suspectId: string, accusation?: string) => void;
+  onBroadcastImpostorVerdict?: (verdict: ImpostorVerdictSummary) => Promise<void> | void;
   playerMemeVisuals?: Record<string, PlayerMemeVisual>;
   onLeaveRoom: () => Promise<void>;
   onAnswersOptimisticUpdate: React.Dispatch<React.SetStateAction<Answer[]>>;
@@ -158,6 +171,10 @@ export const GroupingView: React.FC<GroupingViewProps> = ({
   onShakePerch,
   isDisguisedRound = false,
   disguisedAliases,
+  activeImpostorRound = null,
+  impostorVotes = {},
+  onSendImpostorVote,
+  onBroadcastImpostorVerdict,
   playerMemeVisuals = {},
   onLeaveRoom,
   onAnswersOptimisticUpdate,
@@ -169,6 +186,7 @@ export const GroupingView: React.FC<GroupingViewProps> = ({
   const [isMutatingGroup, setIsMutatingGroup] = useState(false);
   const [isConfirming, setIsConfirming] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [accusationDraft, setAccusationDraft] = useState('');
 
   const playerMap = useMemo(() => {
     const map = new Map<string, Player>();
@@ -229,6 +247,90 @@ export const GroupingView: React.FC<GroupingViewProps> = ({
       (p) => scorePreview.scoresByPlayerId[p.id]?.category === 'LATE_JOIN'
     );
   }, [players, scorePreview]);
+
+  const isImpostorRoundActive = Boolean(
+    activeImpostorRound &&
+      currentRound &&
+      activeImpostorRound.roundNumber === currentRound.round_number
+  );
+
+  const activeRoundPlayers = useMemo(() => {
+    const lateIds = new Set(lateJoinPlayers.map((p) => p.id));
+    return players.filter((p) => !lateIds.has(p.id));
+  }, [players, lateJoinPlayers]);
+
+  const roundImpostorVotes = useMemo(() => {
+    if (!isImpostorRoundActive || !currentRound) return {} as Record<string, ImpostorVoteEntry>;
+    const validIds = new Set(activeRoundPlayers.map((p) => p.id));
+    const filtered: Record<string, ImpostorVoteEntry> = {};
+    Object.values(impostorVotes).forEach((v) => {
+      if (
+        v.roundNumber === currentRound.round_number &&
+        v.voterId !== v.suspectId &&
+        validIds.has(v.voterId) &&
+        validIds.has(v.suspectId)
+      ) {
+        filtered[v.voterId] = v;
+      }
+    });
+    return filtered;
+  }, [isImpostorRoundActive, currentRound, activeRoundPlayers, impostorVotes]);
+
+  const myImpostorVote = roundImpostorVotes[currentPlayer.id] ?? null;
+
+  const votesCountBySuspectId = useMemo(() => {
+    const counts: Record<string, number> = {};
+    Object.values(roundImpostorVotes).forEach((v) => {
+      counts[v.suspectId] = (counts[v.suspectId] ?? 0) + 1;
+    });
+    return counts;
+  }, [roundImpostorVotes]);
+
+  const liveAccusations = useMemo(() => {
+    return Object.values(roundImpostorVotes)
+      .filter((v) => Boolean(v.accusation && v.accusation.trim().length > 0))
+      .map((v) => ({
+        voterId: v.voterId,
+        voterName: playerMap.get(v.voterId)?.name ?? v.voterName,
+        suspectName: playerMap.get(v.suspectId)?.name ?? 'Suspeito',
+        text: v.accusation!.trim(),
+      }));
+  }, [roundImpostorVotes, playerMap]);
+
+  const isMeImpostor = Boolean(
+    isImpostorRoundActive && activeImpostorRound?.impostorPlayerId === currentPlayer.id
+  );
+  const canIVoteImpostor = activeRoundPlayers.some((p) => p.id === currentPlayer.id);
+  const impostorTotalVotes = Object.keys(roundImpostorVotes).length;
+  const impostorSuspectCandidates = useMemo(
+    () => activeRoundPlayers.filter((p) => p.id !== currentPlayer.id),
+    [activeRoundPlayers, currentPlayer.id]
+  );
+
+  useEffect(() => {
+    setAccusationDraft('');
+  }, [currentRound?.id]);
+
+  const handleSelectImpostorSuspect = (suspectId: string) => {
+    if (!isImpostorRoundActive || !currentRound || !onSendImpostorVote || !canIVoteImpostor) return;
+    playPop();
+    onSendImpostorVote(currentRound.round_number, suspectId, accusationDraft);
+  };
+
+  const handleSubmitAccusation = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (
+      !isImpostorRoundActive ||
+      !currentRound ||
+      !onSendImpostorVote ||
+      !myImpostorVote ||
+      !canIVoteImpostor
+    ) {
+      return;
+    }
+    playPop();
+    onSendImpostorVote(currentRound.round_number, myImpostorVote.suspectId, accusationDraft);
+  };
 
   // Limpa seleção se o grupo selecionado deixou de existir após fusão/reagrupamento
   useEffect(() => {
@@ -356,11 +458,34 @@ export const GroupingView: React.FC<GroupingViewProps> = ({
     setErrorMsg(null);
 
     try {
+      let impostorOutcome: {
+        impostorPlayerId: string;
+        caught: boolean;
+        votesCast: number;
+      } | null = null;
+
+      if (isImpostorRoundActive && activeImpostorRound) {
+        const verdict = resolveImpostorVerdict(
+          activeImpostorRound,
+          roundImpostorVotes,
+          activeRoundPlayers
+        );
+        impostorOutcome = {
+          impostorPlayerId: verdict.impostorPlayerId,
+          caught: verdict.caught,
+          votesCast: verdict.totalVotes,
+        };
+        if (onBroadcastImpostorVerdict) {
+          await onBroadcastImpostorVerdict(verdict);
+        }
+      }
+
       const { nextBirdsPool, applied } = await confirmGroupingAndScore(
         room,
         currentRound,
         players,
-        answers
+        answers,
+        impostorOutcome
       );
       if (applied) {
         onRoomOptimisticUpdate({
@@ -476,6 +601,15 @@ export const GroupingView: React.FC<GroupingViewProps> = ({
           <h1 className="font-display font-extrabold text-xl sm:text-2xl text-ink leading-snug tracking-tight text-center">
             {currentRound?.question_text ?? 'Mesa de Julgamento'}
           </h1>
+
+          {isImpostorRoundActive && (
+            <div className="flex items-center justify-center">
+              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-rebel-coral-soft border border-rebel-coral/60 text-[11px] font-display font-extrabold text-rebel-coral">
+                <Vote size={12} strokeWidth={2.6} />
+                <span>Ave Impostora em campo · Olhe as respostas e vote no suspeito abaixo</span>
+              </span>
+            </div>
+          )}
 
           <div className="px-3 py-2 bg-sand/80 border border-sepia/30 rounded-btn text-xs font-sans font-semibold text-ink-muted text-center">
             {isHost ? (
@@ -1000,6 +1134,150 @@ export const GroupingView: React.FC<GroupingViewProps> = ({
           </TactileCard>
         )}
 
+        {/* Painel de Votação Rápida da Ave Impostora (com acusação curta opcional) */}
+        {isImpostorRoundActive && activeImpostorRound && (
+          <TactileCard
+            className="p-4 space-y-3 border-rebel-coral bg-surface"
+            size="md"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2 min-w-0">
+                <img
+                  src="/art/spy-bird.webp"
+                  alt=""
+                  aria-hidden="true"
+                  draggable={false}
+                  className="w-9 h-9 object-contain shrink-0"
+                />
+                <div className="min-w-0">
+                  <h2 className="font-display font-extrabold text-base text-ink leading-tight">
+                    Quem é a Ave Impostora?
+                  </h2>
+                  <p className="font-sans text-[11px] font-semibold text-ink-muted leading-snug">
+                    Mais votada = <strong className="text-rebel-coral">+1 pássaro extra</strong> · Se escapar ={' '}
+                    <strong className="text-flow-green">-1 pássaro e escapa de isolado</strong>
+                  </p>
+                </div>
+              </div>
+              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-sand border border-ink text-[11px] font-display font-extrabold text-ink tabular-nums shrink-0">
+                <Vote size={11} className="text-rebel-coral" />
+                <span>
+                  {impostorTotalVotes}/{activeRoundPlayers.length} votaram
+                </span>
+              </span>
+            </div>
+
+            {isMeImpostor && (
+              <div className="px-3 py-2 rounded-btn bg-nest-soft border border-amber-500/70 text-xs font-sans font-semibold text-ink">
+                <strong className="font-display font-extrabold text-rebel-coral">Psiu, só você vê isso:</strong>{' '}
+                a pergunta acima não era a sua! Vote em outro jogador para disfarçar e escapar sem ser a mais votada.
+              </div>
+            )}
+
+            {canIVoteImpostor ? (
+              <>
+                <div className="flex flex-wrap gap-2">
+                  {impostorSuspectCandidates.map((suspect) => {
+                    const isMyPick = myImpostorVote?.suspectId === suspect.id;
+                    const voteCount = votesCountBySuspectId[suspect.id] ?? 0;
+                    const displaySuspectName = isDisguisedRound
+                      ? disguisedAliases?.[suspect.id] ?? 'Ave Suspeita'
+                      : suspect.name;
+
+                    return (
+                      <motion.button
+                        key={suspect.id}
+                        type="button"
+                        whileTap={{ scale: 0.96 }}
+                        onClick={() => handleSelectImpostorSuspect(suspect.id)}
+                        aria-pressed={isMyPick}
+                        className={[
+                          'inline-flex items-center gap-1.5 pl-1.5 pr-2.5 py-1 rounded-full border-2 font-display font-bold text-xs transition-all cursor-pointer touch-manipulation',
+                          isMyPick
+                            ? 'bg-rebel-coral text-white border-ink shadow-hard-xs'
+                            : 'bg-sand hover:bg-nest/25 text-ink border-sepia/50',
+                        ].join(' ')}
+                      >
+                        <BirdAvatar
+                          birdId={suspect.avatar_bird}
+                          size="xs"
+                          disguised={isDisguisedRound}
+                        />
+                        <span className="max-w-[110px] truncate">{displaySuspectName}</span>
+                        {voteCount > 0 && (
+                          <span
+                            className={[
+                              'inline-flex items-center justify-center min-w-[18px] h-[18px] px-1 rounded-full text-[10px] font-extrabold tabular-nums border',
+                              isMyPick
+                                ? 'bg-surface text-rebel-coral border-ink/40'
+                                : 'bg-rebel-coral text-white border-ink/50',
+                            ].join(' ')}
+                          >
+                            {voteCount}
+                          </span>
+                        )}
+                      </motion.button>
+                    );
+                  })}
+                </div>
+
+                {/* Campo de acusação curta opcional */}
+                <form
+                  onSubmit={handleSubmitAccusation}
+                  className="flex items-center gap-2"
+                >
+                  <input
+                    type="text"
+                    value={accusationDraft}
+                    onChange={(e) =>
+                      setAccusationDraft(e.target.value.slice(0, MAX_IMPOSTOR_ACCUSATION_LENGTH))
+                    }
+                    maxLength={MAX_IMPOSTOR_ACCUSATION_LENGTH}
+                    disabled={!myImpostorVote}
+                    placeholder={
+                      myImpostorVote
+                        ? `Acusação curta contra ${
+                            playerMap.get(myImpostorVote.suspectId)?.name ?? 'suspeito'
+                          } (opcional)...`
+                        : 'Toque em um suspeito acima para votar e acusar...'
+                    }
+                    className="flex-1 min-w-0 h-9 px-3 rounded-btn bg-paper border-2 border-sepia/50 focus:border-ink focus:outline-none text-xs font-sans font-semibold text-ink placeholder:text-ink-muted/70 disabled:opacity-60"
+                  />
+                  <button
+                    type="submit"
+                    disabled={!myImpostorVote || accusationDraft.trim().length === 0}
+                    className="inline-flex items-center gap-1 h-9 px-3 rounded-btn bg-ink text-white font-display font-bold text-xs border-2 border-ink shadow-hard-xs active:translate-y-[1px] active:shadow-none transition-all cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed shrink-0"
+                  >
+                    <Send size={12} />
+                    <span>Acusar</span>
+                  </button>
+                </form>
+              </>
+            ) : (
+              <p className="text-xs font-sans font-semibold text-ink-muted">
+                Você entrou durante a rodada — aguarde a revelação da Ave Impostora!
+              </p>
+            )}
+
+            {/* Feed compacto das acusações curtas enviadas */}
+            {liveAccusations.length > 0 && (
+              <div className="pt-1 border-t border-sepia/25 flex flex-wrap gap-1.5">
+                {liveAccusations.map((acc) => (
+                  <span
+                    key={acc.voterId}
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-btn bg-sand/90 border border-sepia/40 text-[11px] font-sans font-semibold text-ink leading-snug"
+                  >
+                    <strong className="font-display font-extrabold text-rebel-coral">
+                      {acc.voterName} → {acc.suspectName}:
+                    </strong>{' '}
+                    “{acc.text}”
+                  </span>
+                ))}
+              </div>
+            )}
+          </TactileCard>
+        )}
+
         {/* Seção discreta de Timeout (se houver) */}
         {timeoutPlayers.length > 0 && (
           <div className="bg-sand/80 border-2 border-dashed border-ink/40 rounded-card p-3.5 space-y-2.5">
@@ -1147,7 +1425,18 @@ export const GroupingView: React.FC<GroupingViewProps> = ({
 
       {/* Rodapé fixo sólido/fosco */}
       <footer className="sticky bottom-0 w-full z-30 bg-surface/95 backdrop-blur-sm border-t-2 border-ink shadow-[0_-4px_14px_-6px_rgba(58,47,42,0.14)] px-3 sm:px-4 py-3">
-        <div className="max-w-4xl mx-auto">
+        <div className="max-w-4xl mx-auto space-y-1.5">
+          {isImpostorRoundActive && isHost && (
+            <p className="text-center text-[11px] font-display font-bold text-ink-muted">
+              Votação da Ave Impostora:{' '}
+              <span className="text-ink tabular-nums">
+                {impostorTotalVotes}/{activeRoundPlayers.length} votos
+              </span>
+              {impostorTotalVotes < activeRoundPlayers.length
+                ? ' (você já pode confirmar quando quiser)'
+                : ' · Todos votaram!'}
+            </p>
+          )}
           {isHost ? (
             <TactileButton
               variant="danger"

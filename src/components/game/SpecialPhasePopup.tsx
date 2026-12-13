@@ -43,17 +43,17 @@ function getPhaseMeta(kind: SpecialPhaseKind, forbiddenWord?: string | null): Ph
         badge: 'Modo Ave Impostora',
         title: 'Há uma Ave Impostora na mesa!',
         summary:
-          'Um jogador secreto recebeu uma pergunta parecida, mas diferente da maioria — e nem ele sabe que é o impostor!',
+          'Um jogador secreto recebeu uma pergunta parecida, mas diferente da maioria — e nem ele sabe ainda!',
         bullets: [
-          'Respondam normalmente tentando acertar a maioria.',
-          'Na Mesa de Julgamento, fiquem de olho nas respostas fora da curva!',
-          'Na Revoada revelamos quem era a Ave Impostora e qual pergunta ela viu.',
+          'Respondam normalmente agora; nos Galhos, votem em quem parece ser a Impostora (com acusação curta opcional).',
+          'Se a Impostora for a mais votada: ela leva +1 pássaro extra!',
+          'Se escapar (sem ser a mais votada): devolve 1 pássaro (-1) e escapa da penalidade de isolado!',
         ],
         artSrc: '/art/spy-bird.webp',
         accentBg: 'bg-rebel-coral-soft',
         accentBorder: 'border-rebel-coral',
         icon: <VenetianMask size={14} strokeWidth={2.6} />,
-        autoCloseMs: 7000,
+        autoCloseMs: 7500,
       };
     case 'disguised':
       return {

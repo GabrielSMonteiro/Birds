@@ -151,7 +151,7 @@ export const HowToPlayModal: React.FC<HowToPlayModalProps> = ({ isOpen, onClose 
                 </div>
                 <ul className="text-xs font-sans text-ink-muted leading-relaxed space-y-1 pl-1">
                   <li>
-                    <strong className="text-ink">Ave Impostora:</strong> 1 jogador secreto recebe uma pergunta diferente da maioria (e só descobre na Revoada).
+                    <strong className="text-ink">Ave Impostora:</strong> 1 jogador secreto recebe uma pergunta diferente e a sala vota nos Galhos (com acusação curta) para descobri-la. Descoberta = +1 extra; se escapar = -1 pássaro e sem penalidade de isolado!
                   </li>
                   <li>
                     <strong className="text-ink">Bando Disfarçado:</strong> no Julgamento todos viram a mesma Ave Espiã — ninguém sabe quem escreveu o quê!

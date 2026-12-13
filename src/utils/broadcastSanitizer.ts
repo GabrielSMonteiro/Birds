@@ -1,5 +1,11 @@
 import { BIRD_LIST, type BirdId } from '../components/birds/BirdAvatar';
-import type { MatchPearl, ShameAccessory } from './chaosEngine';
+import {
+  MAX_IMPOSTOR_ACCUSATION_LENGTH,
+  type ImpostorVerdictSummary,
+  type ImpostorVoteEntry,
+  type MatchPearl,
+  type ShameAccessory,
+} from './chaosEngine';
 import type { PerchKind } from './perchRanking';
 import type {
   BirdCallPayload,
@@ -281,6 +287,91 @@ export function sanitizeImpostorRound(raw: unknown): ImpostorRoundPayload | null
     impostorName: sanitizeBroadcastText(raw.impostorName, 24) || 'Jogador',
     impostorQuestionText,
     majorityQuestionText: sanitizeBroadcastText(raw.majorityQuestionText, 220),
+  };
+}
+
+export function sanitizeImpostorVote(raw: unknown): ImpostorVoteEntry | null {
+  if (!isRecord(raw)) return null;
+  const voterId = sanitizeId(raw.voterId);
+  const suspectId = sanitizeId(raw.suspectId);
+  if (!voterId || !suspectId || voterId === suspectId || typeof raw.roundNumber !== 'number') {
+    return null;
+  }
+  const accusation = sanitizeBroadcastText(raw.accusation, MAX_IMPOSTOR_ACCUSATION_LENGTH);
+  return {
+    roundNumber: clampInt(raw.roundNumber, 1, 999, 1),
+    voterId,
+    voterName: sanitizeBroadcastText(raw.voterName, 24) || 'Jogador',
+    suspectId,
+    ...(accusation ? { accusation } : {}),
+  };
+}
+
+export function sanitizeImpostorVerdict(raw: unknown): ImpostorVerdictSummary | null {
+  if (!isRecord(raw)) return null;
+  const impostorPlayerId = sanitizeId(raw.impostorPlayerId);
+  const impostorQuestionText = sanitizeBroadcastText(raw.impostorQuestionText, 220);
+  if (!impostorPlayerId || !impostorQuestionText || typeof raw.roundNumber !== 'number') {
+    return null;
+  }
+
+  const votesBySuspectId: Record<string, number> = {};
+  if (isRecord(raw.votesBySuspectId)) {
+    let entries = 0;
+    for (const [k, v] of Object.entries(raw.votesBySuspectId)) {
+      if (entries >= 30) break;
+      const cleanId = sanitizeId(k);
+      if (!cleanId || FORBIDDEN_RECORD_KEYS.has(cleanId)) continue;
+      if (typeof v === 'number' && Number.isFinite(v) && v >= 0) {
+        votesBySuspectId[cleanId] = clampInt(v, 0, 99, 0);
+        entries += 1;
+      }
+    }
+  }
+
+  const topSuspectIds = Array.isArray(raw.topSuspectIds)
+    ? raw.topSuspectIds
+        .slice(0, 20)
+        .map((id) => sanitizeId(id))
+        .filter((id): id is string => id !== null)
+    : [];
+
+  const topSuspectNames = Array.isArray(raw.topSuspectNames)
+    ? raw.topSuspectNames
+        .slice(0, 20)
+        .map((n) => sanitizeBroadcastText(n, 24))
+        .filter((n) => n.length > 0)
+    : [];
+
+  const accusations = Array.isArray(raw.accusations)
+    ? raw.accusations
+        .slice(0, 8)
+        .map((item) => {
+          if (!isRecord(item)) return null;
+          const text = sanitizeBroadcastText(item.text, MAX_IMPOSTOR_ACCUSATION_LENGTH);
+          if (!text) return null;
+          return {
+            voterName: sanitizeBroadcastText(item.voterName, 24) || 'Jogador',
+            suspectName: sanitizeBroadcastText(item.suspectName, 24) || 'Suspeito',
+            text,
+          };
+        })
+        .filter((item): item is NonNullable<typeof item> => item !== null)
+    : [];
+
+  return {
+    roundNumber: clampInt(raw.roundNumber, 1, 999, 1),
+    impostorPlayerId,
+    impostorName: sanitizeBroadcastText(raw.impostorName, 24) || 'Jogador',
+    impostorQuestionText,
+    majorityQuestionText: sanitizeBroadcastText(raw.majorityQuestionText, 220),
+    caught: Boolean(raw.caught),
+    escaped: Boolean(raw.escaped),
+    totalVotes: clampInt(raw.totalVotes, 0, 99, 0),
+    votesBySuspectId,
+    topSuspectIds,
+    topSuspectNames,
+    accusations,
   };
 }
 

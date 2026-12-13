@@ -1,4 +1,5 @@
 import type { Answer, Player, RoundModifier } from '../types/game';
+import type { ImpostorOutcomeForScoring } from './chaosEngine';
 
 export const TIMEOUT_GROUP_ID = '__TIMEOUT__';
 export const LATE_JOIN_GROUP_ID = '__LATE_JOIN__';
@@ -264,7 +265,8 @@ export function autoGroupAnswers(answers: Answer[]): Record<string, string> {
 export function calculateRoundScores(
   players: Player[],
   answers: Answer[],
-  modifier: RoundModifier = 'normal'
+  modifier: RoundModifier = 'normal',
+  impostorOutcome?: ImpostorOutcomeForScoring | null
 ): RoundScoreSummary {
   const scoresByPlayerId: Record<string, PlayerRoundScore> = {};
   const playerById = new Map<string, Player>();
@@ -293,7 +295,15 @@ export function calculateRoundScores(
       };
     }
 
-    let rawDelta = basePenalty;
+    const isImpostorWithVerdict = Boolean(
+      impostorOutcome &&
+        impostorOutcome.impostorPlayerId === playerId &&
+        impostorOutcome.votesCast > 0
+    );
+    const impostorEscaped = isImpostorWithVerdict && !impostorOutcome!.caught;
+
+    // Se a Ave Impostora escapou sem ser a mais votada, escapa da penalidade de isolado (+2 -> 0)
+    let rawDelta = impostorEscaped && category === 'SOLITARY' ? 0 : basePenalty;
 
     // 1. Bando Dobrado: multiplica penalidades por 2 (+2 minoria/caos, +4 único/timeout)
     if (modifier === 'double_flock' && rawDelta > 0) {
@@ -301,13 +311,18 @@ export function calculateRoundScores(
     }
 
     // 2. Ninho Dourado: quem fica na maioria devolve 1 pássaro
-    if (modifier === 'golden_nest' && basePenalty === 0) {
+    if (modifier === 'golden_nest' && category === 'MAJORITY') {
       rawDelta -= 1;
     }
 
     // 3. Ficha "Aposto Tudo!": acertou maioria (-2), errou maioria (+2 extras)
     if (isAllIn) {
-      rawDelta += basePenalty === 0 ? -2 : 2;
+      rawDelta += category === 'MAJORITY' ? -2 : 2;
+    }
+
+    // 4. Veredito da Ave Impostora: descoberta (+1 extra); escapou (-1 pássaro)
+    if (isImpostorWithVerdict) {
+      rawDelta += impostorOutcome!.caught ? 1 : -1;
     }
 
     // Clamp em 0 para ninguém ficar com pássaros negativos

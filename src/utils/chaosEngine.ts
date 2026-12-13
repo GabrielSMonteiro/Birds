@@ -465,3 +465,124 @@ export function setRoomImpostorModeEnabled(roomCode: string, enabled: boolean): 
     // ignore
   }
 }
+
+export const MAX_IMPOSTOR_ACCUSATION_LENGTH = 70;
+
+export interface ImpostorVoteEntry {
+  roundNumber: number;
+  voterId: string;
+  voterName: string;
+  suspectId: string;
+  accusation?: string;
+}
+
+export interface ImpostorOutcomeForScoring {
+  impostorPlayerId: string;
+  caught: boolean;
+  votesCast: number;
+}
+
+export interface ImpostorAccusationItem {
+  voterName: string;
+  suspectName: string;
+  text: string;
+}
+
+export interface ImpostorVerdictSummary {
+  roundNumber: number;
+  impostorPlayerId: string;
+  impostorName: string;
+  impostorQuestionText: string;
+  majorityQuestionText: string;
+  caught: boolean;
+  escaped: boolean;
+  totalVotes: number;
+  votesBySuspectId: Record<string, number>;
+  topSuspectIds: string[];
+  topSuspectNames: string[];
+  accusations: ImpostorAccusationItem[];
+}
+
+/**
+ * Resolve o veredito da votação da Ave Impostora:
+ * - Ignora votos inválidos (auto-voto, rodada diferente ou jogadores fora da sala).
+ * - A Impostora só é pega (`caught = true`) se for a ÚNICA mais votada da sala.
+ * - Se houver empate no topo ou outro jogador for mais votado (com >= 1 voto), ela escapa (`escaped = true`).
+ * - Se ninguém votou (`totalVotes = 0`), não aplica bônus nem penalidade extra.
+ */
+export function resolveImpostorVerdict(
+  impostorRound: {
+    roundNumber: number;
+    impostorPlayerId: string;
+    impostorName: string;
+    impostorQuestionText: string;
+    majorityQuestionText: string;
+  },
+  votesByVoterId: Record<string, ImpostorVoteEntry>,
+  players: Pick<Player, 'id' | 'name'>[]
+): ImpostorVerdictSummary {
+  const playerMap = new Map<string, Pick<Player, 'id' | 'name'>>();
+  players.forEach((p) => playerMap.set(p.id, p));
+
+  const votesBySuspectId: Record<string, number> = {};
+  const accusations: ImpostorAccusationItem[] = [];
+  let totalVotes = 0;
+
+  Object.values(votesByVoterId).forEach((vote) => {
+    if (!vote || vote.roundNumber !== impostorRound.roundNumber) return;
+    if (vote.voterId === vote.suspectId) return;
+    if (!playerMap.has(vote.voterId) || !playerMap.has(vote.suspectId)) return;
+
+    totalVotes += 1;
+    votesBySuspectId[vote.suspectId] = (votesBySuspectId[vote.suspectId] ?? 0) + 1;
+
+    const cleanAccusation = vote.accusation?.trim();
+    if (cleanAccusation) {
+      const voterName = playerMap.get(vote.voterId)?.name ?? vote.voterName;
+      const suspectName = playerMap.get(vote.suspectId)?.name ?? 'Suspeito';
+      accusations.push({
+        voterName,
+        suspectName,
+        text: cleanAccusation.slice(0, MAX_IMPOSTOR_ACCUSATION_LENGTH),
+      });
+    }
+  });
+
+  let maxVotes = 0;
+  Object.values(votesBySuspectId).forEach((count) => {
+    if (count > maxVotes) maxVotes = count;
+  });
+
+  const topSuspectIds =
+    maxVotes > 0
+      ? Object.entries(votesBySuspectId)
+          .filter(([, count]) => count === maxVotes)
+          .map(([id]) => id)
+      : [];
+
+  const topSuspectNames = topSuspectIds.map(
+    (id) => playerMap.get(id)?.name ?? 'Jogador'
+  );
+
+  const caught =
+    totalVotes > 0 &&
+    topSuspectIds.length === 1 &&
+    topSuspectIds[0] === impostorRound.impostorPlayerId;
+  const escaped = totalVotes > 0 && !caught;
+
+  return {
+    roundNumber: impostorRound.roundNumber,
+    impostorPlayerId: impostorRound.impostorPlayerId,
+    impostorName:
+      playerMap.get(impostorRound.impostorPlayerId)?.name ?? impostorRound.impostorName,
+    impostorQuestionText: impostorRound.impostorQuestionText,
+    majorityQuestionText: impostorRound.majorityQuestionText,
+    caught,
+    escaped,
+    totalVotes,
+    votesBySuspectId,
+    topSuspectIds,
+    topSuspectNames,
+    accusations: accusations.slice(0, 6),
+  };
+}

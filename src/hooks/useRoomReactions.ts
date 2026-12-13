@@ -19,10 +19,13 @@ import {
   CHOIR_WINDOW_MS,
   FLOWER_CLEANSE_REDUCTION,
   getRoomImpostorModeEnabled,
+  MAX_IMPOSTOR_ACCUSATION_LENGTH,
   SEAGULL_DURATION_MS,
   setRoomImpostorModeEnabled,
   shouldTriggerChoir,
   TOMATO_SPLAT_THRESHOLD,
+  type ImpostorVerdictSummary,
+  type ImpostorVoteEntry,
   type MatchPearl,
   type ShameAccessory,
 } from '../utils/chaosEngine';
@@ -44,6 +47,8 @@ import {
   sanitizeBranchReactionPayload,
   sanitizeId,
   sanitizeImpostorRound,
+  sanitizeImpostorVerdict,
+  sanitizeImpostorVote,
   sanitizeLeaderPrank,
   sanitizeMatchPearl,
   sanitizePerchHold,
@@ -355,6 +360,8 @@ export function useRoomReactions({
     roomCode ? getRoomImpostorModeEnabled(roomCode) : false
   );
   const [activeImpostorRound, setActiveImpostorRound] = useState<ImpostorRoundPayload | null>(null);
+  const [impostorVotes, setImpostorVotes] = useState<Record<string, ImpostorVoteEntry>>({});
+  const [impostorVerdict, setImpostorVerdict] = useState<ImpostorVerdictSummary | null>(null);
   const [secretPool, setSecretPool] = useState<SecretPoolState>(() => {
     if (isHost && roomCode) {
       const q = getSecretHatQueue(roomCode);
@@ -415,6 +422,10 @@ export function useRoomReactions({
   disguisedRoundRef.current = disguisedRoundNumber;
   const activeImpostorRoundRef = useRef<ImpostorRoundPayload | null>(activeImpostorRound);
   activeImpostorRoundRef.current = activeImpostorRound;
+  const impostorVotesRef = useRef<Record<string, ImpostorVoteEntry>>(impostorVotes);
+  impostorVotesRef.current = impostorVotes;
+  const impostorVerdictRef = useRef<ImpostorVerdictSummary | null>(impostorVerdict);
+  impostorVerdictRef.current = impostorVerdict;
   const shameAccessoriesRef = useRef<Record<string, ShameAccessory>>(shameAccessories);
   shameAccessoriesRef.current = shameAccessories;
   const matchPearlRef = useRef<MatchPearl | null>(matchPearl);
@@ -893,6 +904,21 @@ export function useRoomReactions({
             payload: activeImpostorRoundRef.current,
           });
         }
+        const currentVotesList = Object.values(impostorVotesRef.current);
+        if (currentVotesList.length > 0) {
+          channel.send({
+            type: 'broadcast',
+            event: 'sync_impostor_votes',
+            payload: { votes: currentVotesList },
+          });
+        }
+        if (impostorVerdictRef.current) {
+          channel.send({
+            type: 'broadcast',
+            event: 'sync_impostor_verdict',
+            payload: impostorVerdictRef.current,
+          });
+        }
         if (Object.keys(shameAccessoriesRef.current).length > 0) {
           channel.send({
             type: 'broadcast',
@@ -1006,11 +1032,45 @@ export function useRoomReactions({
       .on('broadcast', { event: 'sync_impostor_round' }, ({ payload }) => {
         if (!payload || payload.clear) {
           setActiveImpostorRound(null);
+          setImpostorVotes({});
+          setImpostorVerdict(null);
           return;
         }
         const clean = sanitizeImpostorRound(payload);
         if (clean) {
+          const isNewRound = activeImpostorRoundRef.current?.roundNumber !== clean.roundNumber;
           setActiveImpostorRound(clean);
+          if (isNewRound) {
+            setImpostorVotes({});
+            setImpostorVerdict(null);
+          }
+        }
+      })
+      .on('broadcast', { event: 'impostor_vote' }, ({ payload }) => {
+        const clean = sanitizeImpostorVote(payload);
+        if (!clean) return;
+        setImpostorVotes((prev) => ({
+          ...prev,
+          [clean.voterId]: clean,
+        }));
+      })
+      .on('broadcast', { event: 'sync_impostor_votes' }, ({ payload }) => {
+        if (!payload || !Array.isArray(payload.votes)) return;
+        const next: Record<string, ImpostorVoteEntry> = {};
+        payload.votes.slice(0, 30).forEach((rawVote: unknown) => {
+          const clean = sanitizeImpostorVote(rawVote);
+          if (clean) next[clean.voterId] = clean;
+        });
+        setImpostorVotes((prev) => ({ ...prev, ...next }));
+      })
+      .on('broadcast', { event: 'sync_impostor_verdict' }, ({ payload }) => {
+        if (!payload || payload.clear) {
+          setImpostorVerdict(null);
+          return;
+        }
+        const clean = sanitizeImpostorVerdict(payload);
+        if (clean) {
+          setImpostorVerdict(clean);
         }
       })
       .on('broadcast', { event: 'perch_shake' }, ({ payload }) => {
@@ -1472,11 +1532,53 @@ export function useRoomReactions({
 
   const broadcastImpostorRound = useCallback(async (payload: ImpostorRoundPayload | null) => {
     setActiveImpostorRound(payload);
+    setImpostorVotes({});
+    setImpostorVerdict(null);
     if (channelRef.current) {
       await channelRef.current.send({
         type: 'broadcast',
         event: 'sync_impostor_round',
         payload: payload ?? { clear: true },
+      });
+    }
+  }, []);
+
+  const sendImpostorVote = useCallback(
+    async (roundNumber: number, suspectId: string, accusation?: string) => {
+      if (!playerId || !suspectId || suspectId === playerId) return;
+      const cleanAccusation = (accusation ?? '')
+        .replace(/[\u0000-\u001F\u007F]/g, '')
+        .trim()
+        .slice(0, MAX_IMPOSTOR_ACCUSATION_LENGTH);
+      const entry: ImpostorVoteEntry = {
+        roundNumber,
+        voterId: playerId,
+        voterName: playerName,
+        suspectId,
+        ...(cleanAccusation ? { accusation: cleanAccusation } : {}),
+      };
+      setImpostorVotes((prev) => ({
+        ...prev,
+        [entry.voterId]: entry,
+      }));
+      if (channelRef.current) {
+        await channelRef.current.send({
+          type: 'broadcast',
+          event: 'impostor_vote',
+          payload: entry,
+        });
+      }
+    },
+    [playerId, playerName]
+  );
+
+  const broadcastImpostorVerdict = useCallback(async (verdict: ImpostorVerdictSummary | null) => {
+    setImpostorVerdict(verdict);
+    if (channelRef.current) {
+      await channelRef.current.send({
+        type: 'broadcast',
+        event: 'sync_impostor_verdict',
+        payload: verdict ?? { clear: true },
       });
     }
   }, []);
@@ -1641,6 +1743,8 @@ export function useRoomReactions({
     setMatchPearl(null);
     setDisguisedRoundNumber(null);
     setActiveImpostorRound(null);
+    setImpostorVotes({});
+    setImpostorVerdict(null);
     setPodiumStamps([]);
     tomatoHitsRef.current = {};
     tomatoSplatteredRef.current = {};
@@ -1734,6 +1838,10 @@ export function useRoomReactions({
     setImpostorModeSetting,
     activeImpostorRound,
     broadcastImpostorRound,
+    impostorVotes,
+    sendImpostorVote,
+    impostorVerdict,
+    broadcastImpostorVerdict,
     resetMatchChaosState,
   };
 }
