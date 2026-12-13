@@ -223,11 +223,55 @@ describe('chaosEngine — Caos, memes, Gaivota, Coro, Disfarce e Ave Impostora',
     );
     expect(screen.getByText(/Bico Calado!/i)).toBeInTheDocument();
     expect(screen.getByText(/Proibida: Calabresa/i)).toBeInTheDocument();
+    expect(document.querySelector('img[src="/art/phase-forbidden-word.webp"]')).toBeTruthy();
 
     rerender(
       <SpecialPhasePopup phase={{ key: 'r3:disguised', kind: 'disguised' }} onClose={onClose} />
     );
     expect(screen.getByText(/Bando Disfarçado!/i)).toBeInTheDocument();
+    expect(document.querySelector('img[src="/art/spy-bird.webp"]')).toBeTruthy();
+
+    rerender(
+      <SpecialPhasePopup
+        phase={{ key: 'r4:golden_nest', kind: 'golden_nest' }}
+        onClose={onClose}
+      />
+    );
+    expect(document.querySelector('img[src="/art/phase-golden-nest.webp"]')).toBeTruthy();
+
+    rerender(
+      <SpecialPhasePopup
+        phase={{ key: 'r5:fast_wind', kind: 'fast_wind' }}
+        onClose={onClose}
+      />
+    );
+    expect(document.querySelector('img[src="/art/phase-fast-wind.webp"]')).toBeTruthy();
+
+    rerender(
+      <SpecialPhasePopup
+        phase={{ key: 'r6:double_flock', kind: 'double_flock' }}
+        onClose={onClose}
+      />
+    );
+    expect(document.querySelector('img[src="/art/phase-double-flock.webp"]')).toBeTruthy();
+
+    rerender(
+      <SpecialPhasePopup
+        phase={{ key: 'r7:secret_hat', kind: 'secret_hat', secondaryModifier: 'fast_wind' }}
+        onClose={onClose}
+      />
+    );
+    expect(screen.getByText(/Pergunta da Cartola Secreta!/i)).toBeInTheDocument();
+    expect(screen.getByText(/Também ativo: Vento Forte/i)).toBeInTheDocument();
+    expect(document.querySelector('img[src="/art/icon-hat.webp"]')).toBeTruthy();
+
+    rerender(
+      <SpecialPhasePopup
+        phase={{ key: 'r8:sudden_death', kind: 'sudden_death' }}
+        onClose={onClose}
+      />
+    );
+    expect(document.querySelector('img[src="/art/badge-crown.webp"]')).toBeTruthy();
   });
 
   it('resolveImpostorVerdict e calculateRoundScores aplicam captura (+1), escape (-1 sem isolado), empate e sanitização', () => {

@@ -525,6 +525,11 @@ export const RoomPage: React.FC<RoomPageProps> = ({ onActiveModifierChange }) =>
     if (currentRound.round_number !== room.current_round) return;
 
     let kind: SpecialPhaseKind | null = null;
+    const activeModifier =
+      currentRound.modifier && currentRound.modifier !== 'normal'
+        ? currentRound.modifier
+        : null;
+
     if (isSuddenDeathRound(room, currentRound.round_number)) {
       kind = 'sudden_death';
     } else if (
@@ -534,11 +539,15 @@ export const RoomPage: React.FC<RoomPageProps> = ({ onActiveModifierChange }) =>
       kind = 'impostor';
     } else if (isDisguisedRound) {
       kind = 'disguised';
-    } else if (currentRound.modifier && currentRound.modifier !== 'normal') {
-      kind = currentRound.modifier;
+    } else if (activeModifier) {
+      kind = activeModifier;
+    } else if (currentRound.author_name) {
+      kind = 'secret_hat';
     }
 
     if (!kind) return;
+    const secondaryModifier =
+      activeModifier && activeModifier !== kind ? activeModifier : null;
     const key = `${currentRound.id}:${kind}`;
     if (shownPhaseKeysRef.current.has(key)) return;
     shownPhaseKeysRef.current.add(key);
@@ -546,7 +555,11 @@ export const RoomPage: React.FC<RoomPageProps> = ({ onActiveModifierChange }) =>
     setPhasePopup({
       key,
       kind,
-      forbiddenWord: kind === 'forbidden_word' ? currentRound.forbidden_word : null,
+      forbiddenWord:
+        kind === 'forbidden_word' || secondaryModifier === 'forbidden_word'
+          ? currentRound.forbidden_word
+          : null,
+      secondaryModifier,
     });
   }, [room, currentPlayer, currentRound, activeImpostorRound, isDisguisedRound]);
 

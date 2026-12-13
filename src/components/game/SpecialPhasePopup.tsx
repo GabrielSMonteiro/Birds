@@ -1,8 +1,9 @@
 import React, { useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { X, Sparkles, Wind, Flame, Ban, EyeOff, VenetianMask, Trophy } from 'lucide-react';
+import { X, Sparkles, Wind, Flame, Ban, EyeOff, VenetianMask, Trophy, HelpCircle } from 'lucide-react';
 import { TactileButton } from '../ui/TactileButton';
 import { playPop } from '../../utils/sound';
+import type { RoundModifier } from '../../types/game';
 
 export type SpecialPhaseKind =
   | 'impostor'
@@ -11,12 +12,14 @@ export type SpecialPhaseKind =
   | 'fast_wind'
   | 'double_flock'
   | 'forbidden_word'
+  | 'secret_hat'
   | 'sudden_death';
 
 export interface SpecialPhasePopupData {
   key: string;
   kind: SpecialPhaseKind;
   forbiddenWord?: string | null;
+  secondaryModifier?: Exclude<RoundModifier, 'normal'> | null;
 }
 
 interface SpecialPhasePopupProps {
@@ -82,7 +85,7 @@ function getPhaseMeta(kind: SpecialPhaseKind, forbiddenWord?: string | null): Ph
           'Ficou na maioria: -1 pássaro do seu placar!',
           'Combine com "Aposto Tudo!" para devolver até 3 pássaros de uma vez.',
         ],
-        artSrc: '/art/nest.webp',
+        artSrc: '/art/phase-golden-nest.webp',
         accentBg: 'bg-nest-soft',
         accentBorder: 'border-nest',
         icon: <Sparkles size={14} strokeWidth={2.6} />,
@@ -95,7 +98,7 @@ function getPhaseMeta(kind: SpecialPhaseKind, forbiddenWord?: string | null): Ph
         summary:
           'Pense rápido! O cronômetro desta rodada é super curto e quem deixar estourar leva +2 pássaros.',
         bullets: ['Escreva a primeira resposta óbvia que vier à cabeça e trave já!'],
-        artSrc: '/art/icon-special.webp',
+        artSrc: '/art/phase-fast-wind.webp',
         accentBg: 'bg-sand',
         accentBorder: 'border-sky',
         icon: <Wind size={14} strokeWidth={2.6} />,
@@ -111,7 +114,7 @@ function getPhaseMeta(kind: SpecialPhaseKind, forbiddenWord?: string | null): Ph
           'Maioria continua segura (0 pássaros).',
           'Minoria ou Caos: +2 pássaros. Resposta única ou tempo esgotado: +4 pássaros!',
         ],
-        artSrc: '/art/icon-special.webp',
+        artSrc: '/art/phase-double-flock.webp',
         accentBg: 'bg-rebel-coral-soft',
         accentBorder: 'border-rebel-coral',
         icon: <Flame size={14} strokeWidth={2.6} />,
@@ -128,11 +131,27 @@ function getPhaseMeta(kind: SpecialPhaseKind, forbiddenWord?: string | null): Ph
           'O campo não deixa enviar a palavra proibida.',
           'Pensem na 2ª opção mais óbvia que a maioria da mesa vai escolher!',
         ],
-        artSrc: '/art/icon-special.webp',
+        artSrc: '/art/phase-forbidden-word.webp',
         accentBg: 'bg-rebel-coral-soft',
         accentBorder: 'border-rebel-coral',
         icon: <Ban size={14} strokeWidth={2.6} />,
         autoCloseMs: 6000,
+      };
+    case 'secret_hat':
+      return {
+        badge: 'Cartola Secreta',
+        title: 'Pergunta da Cartola Secreta!',
+        summary:
+          'Alguém da sala escreveu esta pergunta escondido no Lobby — o autor só será revelado na Mesa de Julgamento!',
+        bullets: [
+          'Tente adivinhar o que a maioria vai responder para a pergunta secreta.',
+          'Nos Galhos revelamos quem colocou a pergunta na Cartola!',
+        ],
+        artSrc: '/art/icon-hat.webp',
+        accentBg: 'bg-nest-soft',
+        accentBorder: 'border-nest',
+        icon: <HelpCircle size={14} strokeWidth={2.6} />,
+        autoCloseMs: 5200,
       };
     case 'sudden_death':
       return {
@@ -150,8 +169,38 @@ function getPhaseMeta(kind: SpecialPhaseKind, forbiddenWord?: string | null): Ph
   }
 }
 
+const SECONDARY_MODIFIER_BADGES: Record<
+  Exclude<RoundModifier, 'normal'>,
+  { label: string; artSrc: string }
+> = {
+  golden_nest: {
+    label: 'Também ativo: Ninho Dourado (maioria devolve 1 pássaro)',
+    artSrc: '/art/phase-golden-nest.webp',
+  },
+  fast_wind: {
+    label: 'Também ativo: Vento Forte (apenas 12 segundos!)',
+    artSrc: '/art/phase-fast-wind.webp',
+  },
+  double_flock: {
+    label: 'Também ativo: Bando Dobrado (penalidades em 2x!)',
+    artSrc: '/art/phase-double-flock.webp',
+  },
+  forbidden_word: {
+    label: 'Também ativo: Bico Calado (palavra óbvia bloqueada!)',
+    artSrc: '/art/phase-forbidden-word.webp',
+  },
+};
+
 export const SpecialPhasePopup: React.FC<SpecialPhasePopupProps> = ({ phase, onClose }) => {
   const meta = phase ? getPhaseMeta(phase.kind, phase.forbiddenWord) : null;
+  const secondaryMeta =
+    phase?.secondaryModifier && phase.secondaryModifier !== phase.kind
+      ? SECONDARY_MODIFIER_BADGES[phase.secondaryModifier]
+      : null;
+  const effectiveAutoCloseMs =
+    meta && phase?.secondaryModifier === 'fast_wind'
+      ? Math.min(meta.autoCloseMs, 2800)
+      : (meta?.autoCloseMs ?? 5500);
 
   useEffect(() => {
     if (!phase || !meta) return;
@@ -164,13 +213,13 @@ export const SpecialPhasePopup: React.FC<SpecialPhasePopupProps> = ({ phase, onC
     window.addEventListener('keydown', handleKeyDown);
     const timerId = window.setTimeout(() => {
       onClose();
-    }, meta.autoCloseMs);
+    }, effectiveAutoCloseMs);
 
     return () => {
       window.removeEventListener('keydown', handleKeyDown);
       window.clearTimeout(timerId);
     };
-  }, [phase, meta, onClose]);
+  }, [phase, meta, effectiveAutoCloseMs, onClose]);
 
   return (
     <AnimatePresence>
@@ -253,6 +302,24 @@ export const SpecialPhasePopup: React.FC<SpecialPhasePopupProps> = ({ phase, onC
               ))}
             </ul>
 
+            {secondaryMeta && (
+              <div className="flex items-center gap-2 px-3 py-2 rounded-btn bg-nest-soft border border-amber-500/70 text-left">
+                <img
+                  src={secondaryMeta.artSrc}
+                  alt=""
+                  aria-hidden="true"
+                  draggable={false}
+                  className="w-7 h-7 object-contain shrink-0"
+                />
+                <span className="text-[11px] font-display font-bold text-ink leading-snug">
+                  {secondaryMeta.label}
+                  {phase.secondaryModifier === 'forbidden_word' && phase.forbiddenWord
+                    ? ` (“${phase.forbiddenWord}”)`
+                    : ''}
+                </span>
+              </div>
+            )}
+
             <TactileButton
               variant="primary"
               size="md"
@@ -270,7 +337,7 @@ export const SpecialPhasePopup: React.FC<SpecialPhasePopupProps> = ({ phase, onC
               <motion.div
                 initial={{ scaleX: 1 }}
                 animate={{ scaleX: 0 }}
-                transition={{ duration: meta.autoCloseMs / 1000, ease: 'linear' }}
+                transition={{ duration: effectiveAutoCloseMs / 1000, ease: 'linear' }}
                 style={{ transformOrigin: 'left center' }}
                 className="h-full w-full bg-nest"
               />

@@ -1,6 +1,6 @@
 import React from 'react';
 import { motion } from 'framer-motion';
-import { Ban, CloudLightning, Layers, EyeOff, Trophy } from 'lucide-react';
+import { EyeOff } from 'lucide-react';
 import type { RoundModifier } from '../../types/game';
 
 interface RoundModifierBannerProps {
@@ -57,29 +57,52 @@ export const RoundModifierBanner: React.FC<RoundModifierBannerProps> = ({
   if (!meta) return null;
 
   const renderIcon = () => {
-    const size = compact ? 14 : 16;
+    const imgClass = compact
+      ? 'w-5 h-5 object-contain shrink-0'
+      : 'w-6 h-6 object-contain shrink-0';
+
     if (modifier === 'golden_nest') {
       return (
         <img
-          src="/art/icon-special.webp"
+          src="/art/phase-golden-nest.webp"
           alt=""
           aria-hidden="true"
           draggable={false}
-          className={compact ? 'w-4 h-4 object-contain shrink-0' : 'w-5 h-5 object-contain shrink-0'}
+          className={imgClass}
         />
       );
     }
     if (modifier === 'fast_wind') {
       return (
-        <CloudLightning size={size} className={`${meta.iconColor} shrink-0`} strokeWidth={2.5} />
+        <img
+          src="/art/phase-fast-wind.webp"
+          alt=""
+          aria-hidden="true"
+          draggable={false}
+          className={imgClass}
+        />
       );
     }
     if (modifier === 'forbidden_word') {
-      return <Ban size={size} className={`${meta.iconColor} shrink-0`} strokeWidth={2.6} />;
+      return (
+        <img
+          src="/art/phase-forbidden-word.webp"
+          alt=""
+          aria-hidden="true"
+          draggable={false}
+          className={imgClass}
+        />
+      );
     }
     return (
       <span className="inline-flex items-center gap-1 shrink-0">
-        <Layers size={size} className={`${meta.iconColor} shrink-0`} strokeWidth={2.5} />
+        <img
+          src="/art/phase-double-flock.webp"
+          alt=""
+          aria-hidden="true"
+          draggable={false}
+          className={imgClass}
+        />
         <span className="px-1.5 py-0.5 rounded-md bg-rebel-coral text-white border border-ink/40 font-display font-extrabold text-[10px] leading-none tracking-tight">
           2×
         </span>
@@ -135,7 +158,13 @@ export const SuddenDeathBanner: React.FC<SuddenDeathBannerProps> = ({
       className,
     ].join(' ')}
   >
-    <Trophy size={compact ? 14 : 16} strokeWidth={2.6} className="shrink-0" />
+    <img
+      src="/art/badge-crown.webp"
+      alt=""
+      aria-hidden="true"
+      draggable={false}
+      className={compact ? 'w-4 h-4 object-contain shrink-0' : 'w-5 h-5 object-contain shrink-0'}
+    />
     <span className="font-display font-extrabold uppercase tracking-wide shrink-0">
       Voo de Desempate!
     </span>
