@@ -474,7 +474,7 @@ export const PerchRankingPanel: React.FC<PerchRankingPanelProps> = ({
                   </motion.div>
                   <div className="w-full max-w-[126px]">
                     <PerchBaseGraphic
-                      kind={perch.kind}
+                      kind={disguised ? 'branch' : perch.kind}
                       cracked={isDanger || isJustFallen}
                       isFalling={isJustFallen}
                     />

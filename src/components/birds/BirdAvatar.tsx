@@ -98,7 +98,7 @@ export const BirdAvatar: React.FC<BirdAvatarProps> = ({
       style={{ width: px, height: px }}
     >
       {/* Emblema em aquarela: Líder do placar (coroa inclinada flutuante) */}
-      {isLeader && (
+      {isLeader && !disguised && (
         <div
           title="Líder do bando"
           className="absolute left-1/2 -translate-x-1/2 z-20 pointer-events-none mood-float"
@@ -118,7 +118,7 @@ export const BirdAvatar: React.FC<BirdAvatarProps> = ({
       )}
 
       {/* Emblema em aquarela: Lanterna do placar (nuvem de chuva flutuante) */}
-      {!isLeader && isLastPlace && (
+      {!isLeader && isLastPlace && !disguised && (
         <div
           title="Na lanterna da rodada"
           className="absolute z-20 pointer-events-none mood-float-slow"
@@ -139,7 +139,7 @@ export const BirdAvatar: React.FC<BirdAvatarProps> = ({
       )}
 
       {/* Coroa discreta em aquarela do Host quando não está usando a coroa de líder nem nuvem */}
-      {isHost && !isLeader && !isLastPlace && (
+      {isHost && !isLeader && !isLastPlace && !disguised && (
         <div
           title="Anfitrião da sala"
           className="absolute left-1/2 -translate-x-1/2 z-10 pointer-events-none"
@@ -158,8 +158,8 @@ export const BirdAvatar: React.FC<BirdAvatarProps> = ({
         </div>
       )}
 
-      {/* Acessórios da Vergonha em aquarela (1 rodada: touca de dormir / estrelinhas tontas) */}
-      {shameAccessory === 'sleep_cap' && (
+      {/* Acessórios da Vergonha em aquarela (ocultos quando disfarçado para preservar anonimato real) */}
+      {shameAccessory === 'sleep_cap' && !disguised && (
         <div
           title="Dormiu no ninho na última rodada!"
           className="absolute -top-3.5 -right-1.5 z-30 pointer-events-none mood-float-slow"
@@ -174,7 +174,7 @@ export const BirdAvatar: React.FC<BirdAvatarProps> = ({
         </div>
       )}
 
-      {shameAccessory === 'dizzy_stars' && (
+      {shameAccessory === 'dizzy_stars' && !disguised && (
         <div
           title="Caiu do poleiro!"
           className="absolute -top-3.5 left-1/2 -translate-x-1/2 z-30 pointer-events-none mood-float"
@@ -193,29 +193,27 @@ export const BirdAvatar: React.FC<BirdAvatarProps> = ({
       <div
         className={[
           'relative w-full h-full rounded-full bg-surface border border-sepia/80 shadow-hard-xs overflow-hidden flex items-center justify-center transition-all',
-          hasHotStreak ? 'ring-2 ring-amber-400/80 hot-streak-aura' : '',
-          flowerCleansed ? 'ring-2 ring-flow-green shadow-[0_0_12px_rgba(46,139,87,0.45)]' : '',
-          tomatoSplattered ? 'ring-2 ring-rebel-coral/85' : '',
-          isLastPlace ? 'saturate-[0.65] brightness-[0.96]' : '',
+          hasHotStreak && !disguised ? 'ring-2 ring-amber-400/80 hot-streak-aura' : '',
+          flowerCleansed && !disguised ? 'ring-2 ring-flow-green shadow-[0_0_12px_rgba(46,139,87,0.45)]' : '',
+          tomatoSplattered && !disguised ? 'ring-2 ring-rebel-coral/85' : '',
+          isLastPlace && !disguised ? 'saturate-[0.65] brightness-[0.96]' : '',
         ].join(' ')}
         style={{
           padding: paddingPx,
-          backgroundImage: `radial-gradient(circle at 50% 58%, ${def.bgColor}55 0%, var(--bg-surface) 78%)`,
+          backgroundImage: `radial-gradient(circle at 50% 58%, ${disguised ? '#DDE2EE' : def.bgColor}55 0%, var(--bg-surface) 78%)`,
         }}
       >
         <img
-          src={`/art/${def.id}.webp`}
-          alt={disguised ? 'Ave suspeita' : def.name}
+          src={disguised ? '/art/spy-bird.webp' : `/art/${def.id}.webp`}
+          alt={disguised ? 'Ave espiã' : def.name}
+          aria-label={disguised ? 'Ave disfarçada' : undefined}
           draggable={false}
           loading="eager"
-          className={[
-            'w-full h-full object-contain scale-[1.08] drop-shadow-[0_2px_3px_rgba(90,74,66,0.16)] transition-all',
-            disguised ? 'brightness-[0.86] contrast-[1.05]' : '',
-          ].join(' ')}
+          className="w-full h-full object-contain scale-[1.08] drop-shadow-[0_2px_3px_rgba(90,74,66,0.16)] transition-all"
         />
 
         {/* Mancha de molho de tomate em aquarela (4+ tomates recebidos) */}
-        {tomatoSplattered && (
+        {tomatoSplattered && !disguised && (
           <img
             src="/art/tomato-splat.webp"
             alt="Manchado de molho de tomate"
@@ -236,19 +234,8 @@ export const BirdAvatar: React.FC<BirdAvatarProps> = ({
           />
         )}
 
-        {/* Disfarce em aquarela: Óculos escuros + Bigode (Bando Disfarçado) */}
-        {disguised && (
-          <img
-            src="/art/disguise-mask.webp"
-            alt="Ave disfarçada"
-            aria-label="Ave disfarçada"
-            draggable={false}
-            className="absolute left-1/2 top-[52%] -translate-x-1/2 -translate-y-1/2 w-[86%] h-[86%] object-contain pointer-events-none z-20 drop-shadow-[0_1px_2px_rgba(38,35,34,0.3)]"
-          />
-        )}
-
         {/* Brilho de Banho de Flor em aquarela */}
-        {flowerCleansed && (
+        {flowerCleansed && !disguised && (
           <img
             src="/art/flower.webp"
             alt=""
@@ -260,7 +247,7 @@ export const BirdAvatar: React.FC<BirdAvatarProps> = ({
       </div>
 
       {/* Mini selo discreto de sequência quente (3x, 4x...) */}
-      {showStreakBadge && (
+      {showStreakBadge && !disguised && (
         <div
           title={`${streakCount ?? 3} rodadas seguidas na maioria`}
           className="absolute -bottom-1 -left-1 flex items-center justify-center

@@ -33,7 +33,7 @@ export default {
       fontFamily: {
         display: ['"Bricolage Grotesque"', 'sans-serif'],
         sans:    ['"Plus Jakarta Sans"', 'sans-serif'],
-        hand:    ['"Patrick Hand"', 'cursive'],
+        hand:    ['"Plus Jakarta Sans"', 'sans-serif'],
       },
       boxShadow: {
         // Sombras suaves no tom do tema pastel

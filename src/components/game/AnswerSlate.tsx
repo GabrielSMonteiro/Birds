@@ -147,7 +147,7 @@ export const AnswerSlate: React.FC<AnswerSlateProps> = ({
                 transition={{ type: 'spring', stiffness: 300, damping: 25 }}
                 className="flex items-center gap-2.5 w-full"
               >
-                <span className="font-hand text-2xl sm:text-[26px] text-ink flex-1 leading-snug break-words">
+                <span className="font-display font-bold text-lg sm:text-xl text-ink flex-1 leading-snug break-words">
                   {lockedAnswer}
                 </span>
                 <motion.div
@@ -171,7 +171,7 @@ export const AnswerSlate: React.FC<AnswerSlateProps> = ({
                 disabled={disabled || timeUp || isSubmitting}
                 placeholder={timeUp ? 'Tempo esgotado!' : 'Escreva sua resposta aqui...'}
                 className={[
-                  'w-full font-hand text-2xl sm:text-[26px] text-ink bg-transparent outline-none',
+                  'w-full font-sans font-bold text-lg sm:text-xl text-ink bg-transparent outline-none',
                   'placeholder:text-ink-muted placeholder:text-base placeholder:font-sans',
                   'disabled:opacity-50',
                 ].join(' ')}

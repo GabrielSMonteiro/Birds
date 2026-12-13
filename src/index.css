@@ -316,7 +316,7 @@
 @layer utilities {
 
   .font-display { font-family: 'Bricolage Grotesque', sans-serif; }
-  .font-hand    { font-family: 'Patrick Hand', cursive; }
+  .font-hand    { font-family: 'Plus Jakarta Sans', sans-serif; }
 
   .scrollbar-hide {
     -ms-overflow-style: none;

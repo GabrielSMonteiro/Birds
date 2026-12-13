@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { HelpCircle, X, Users, Feather, Trophy } from 'lucide-react';
+import { HelpCircle, X, Users, Feather, Trophy, Sparkles } from 'lucide-react';
 import { TactileButton } from './TactileButton';
 import { playPop } from '../../utils/sound';
 
@@ -137,6 +137,29 @@ export const HowToPlayModal: React.FC<HowToPlayModalProps> = ({ isOpen, onClose 
                     A partida acaba quando o <strong className="text-ink">Ninho Central zera</strong> (ou ao fim das rodadas) e vence quem acumulou <strong className="text-ink">menos pássaros</strong>.
                   </p>
                 </div>
+              </div>
+
+              {/* Passo 4: Fases especiais & Caos */}
+              <div className="p-3 bg-sand/55 border border-sepia/35 rounded-btn space-y-1.5">
+                <div className="flex items-center gap-2.5">
+                  <div className="w-7 h-7 rounded-full bg-flow-green text-white border-2 border-ink flex items-center justify-center shrink-0">
+                    <Sparkles size={13} strokeWidth={2.5} />
+                  </div>
+                  <h3 className="font-display font-extrabold text-sm text-ink">
+                    4. Fases Especiais &amp; Caos
+                  </h3>
+                </div>
+                <ul className="text-xs font-sans text-ink-muted leading-relaxed space-y-1 pl-1">
+                  <li>
+                    <strong className="text-ink">Ave Impostora:</strong> 1 jogador secreto recebe uma pergunta diferente da maioria (e só descobre na Revoada).
+                  </li>
+                  <li>
+                    <strong className="text-ink">Bando Disfarçado:</strong> no Julgamento todos viram a mesma Ave Espiã — ninguém sabe quem escreveu o quê!
+                  </li>
+                  <li>
+                    <strong className="text-ink">Poleiros &amp; Gaivota Ladrã:</strong> sacudam os poleiros no ranking lateral (80% da sala = chance de derrubar 1x por partida) e cliquem juntos na Gaivota antes que ela largue +1 em alguém aleatório!
+                  </li>
+                </ul>
               </div>
             </div>
 

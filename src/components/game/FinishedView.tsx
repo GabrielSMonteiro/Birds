@@ -651,7 +651,7 @@ export const FinishedView: React.FC<FinishedViewProps> = ({
                       className="absolute -translate-x-1/2 -translate-y-1/2 flex flex-col items-center"
                     >
                       {isText ? (
-                        <span className="px-2.5 py-0.5 rounded-lg bg-nest-soft border-[1.5px] border-sepia shadow-hard-xs font-hand text-base sm:text-lg font-bold text-ink leading-tight whitespace-nowrap">
+                        <span className="px-2.5 py-0.5 rounded-lg bg-nest-soft border-[1.5px] border-sepia shadow-hard-xs font-display text-sm sm:text-base font-extrabold text-ink leading-tight whitespace-nowrap">
                           {stamp.text}
                         </span>
                       ) : (
@@ -665,7 +665,7 @@ export const FinishedView: React.FC<FinishedViewProps> = ({
                       {stamp.authorName && (
                         <span
                           className={[
-                            'px-1.5 py-0 rounded-full bg-surface/95 border border-sepia/60 font-hand text-[10px] leading-tight text-ink whitespace-nowrap shadow-hard-xs',
+                            'px-1.5 py-0 rounded-full bg-surface/95 border border-sepia/60 font-sans font-bold text-[10px] leading-tight text-ink whitespace-nowrap shadow-hard-xs',
                             isText ? '-mt-1' : '-mt-1.5',
                           ].join(' ')}
                         >
@@ -814,7 +814,7 @@ export const FinishedView: React.FC<FinishedViewProps> = ({
                       }}
                       placeholder="Ex.: LENDÁRIO, GG, ROUBADO..."
                       aria-label="Palavra para carimbar no pódio"
-                      className="w-48 sm:w-56 bg-transparent font-hand text-base text-ink outline-none placeholder:font-sans placeholder:text-xs placeholder:text-ink-muted/75"
+                      className="w-48 sm:w-56 bg-transparent font-sans font-bold text-sm text-ink outline-none placeholder:font-sans placeholder:text-xs placeholder:text-ink-muted/75"
                     />
                     <span className="text-[10px] font-sans text-ink-muted tabular-nums shrink-0">
                       {customStampText.trim().length}/{MAX_PODIUM_STAMP_TEXT_LENGTH}
@@ -864,7 +864,7 @@ export const FinishedView: React.FC<FinishedViewProps> = ({
               <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-surface border border-rebel-coral/60 text-[10px] font-display font-extrabold text-rebel-coral uppercase tracking-wide">
                 <span>Pérola da Partida · {matchPearl.whatCount}× “Quê?!”</span>
               </div>
-              <p className="font-hand text-2xl sm:text-3xl text-ink leading-tight break-words">
+              <p className="font-display font-extrabold text-xl sm:text-2xl text-ink leading-tight break-words">
                 “{matchPearl.answerText}”
               </p>
               <div className="flex items-center justify-center gap-1.5 text-xs font-sans font-semibold text-ink-muted">
@@ -874,7 +874,7 @@ export const FinishedView: React.FC<FinishedViewProps> = ({
                 </span>
               </div>
               {matchPearl.questionText && (
-                <p className="text-[11px] font-sans text-ink-muted/90 italic leading-snug">
+                <p className="text-[11px] font-sans text-ink-muted/90 leading-snug">
                   Na pergunta: “{matchPearl.questionText}”
                 </p>
               )}
@@ -939,7 +939,7 @@ export const FinishedView: React.FC<FinishedViewProps> = ({
                         </span>
                       </div>
                     ) : (
-                      <span className="text-xs font-sans text-ink-muted italic">
+                      <span className="text-xs font-sans text-ink-muted">
                         Sem vencedor
                       </span>
                     )}

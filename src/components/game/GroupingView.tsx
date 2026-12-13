@@ -850,7 +850,7 @@ export const GroupingView: React.FC<GroupingViewProps> = ({
                             </div>
 
                             <div className="flex-1 min-w-0">
-                              <p className="font-hand text-xl sm:text-2xl text-ink leading-tight break-words">
+                              <p className="font-display font-bold text-lg sm:text-xl text-ink leading-tight break-words">
                                 {answer.raw_text}
                               </p>
                               <div className="flex flex-wrap items-center gap-1.5">
@@ -1017,6 +1017,9 @@ export const GroupingView: React.FC<GroupingViewProps> = ({
               {timeoutPlayers.map((p) => {
                 const isOther = p.id !== currentPlayer.id;
                 const throwChoice: ThrowableItem = armedThrowItem ?? 'tomato';
+                const displayTimeoutName = isDisguisedRound
+                  ? disguisedAliases?.[p.id] ?? 'Ave Suspeita'
+                  : p.name;
                 return (
                   <button
                     key={p.id}
@@ -1024,7 +1027,7 @@ export const GroupingView: React.FC<GroupingViewProps> = ({
                     data-player-seat-id={p.id}
                     disabled={!isOther || isThrowThrottled}
                     onClick={() => isOther && onThrowItem(p.id, throwChoice)}
-                    title={isOther ? `Tacar em ${p.name}` : undefined}
+                    title={isOther ? `Tacar em ${displayTimeoutName}` : undefined}
                     className={[
                       'inline-flex items-center gap-1.5 px-2.5 py-1 bg-surface border-2 border-ink rounded-full shadow-hard-xs transition-transform',
                       isOther
@@ -1032,9 +1035,9 @@ export const GroupingView: React.FC<GroupingViewProps> = ({
                         : 'cursor-default',
                     ].join(' ')}
                   >
-                    <BirdAvatar birdId={p.avatar_bird} size="xs" />
+                    <BirdAvatar birdId={p.avatar_bird} size="xs" disguised={isDisguisedRound} />
                     <span className="font-display font-bold text-xs text-ink">
-                      {p.name}
+                      {displayTimeoutName}
                     </span>
                     {isOther && (
                       <img

@@ -436,7 +436,7 @@ export const HomePage: React.FC = () => {
                       if (errorMsg) setErrorMsg(null);
                     }}
                     placeholder="Como a galera te chama?"
-                    className="w-full h-10 px-3 font-hand text-xl text-ink bg-surface border-2 border-ink rounded-btn outline-none placeholder:font-sans placeholder:text-sm placeholder:text-ink-muted focus:ring-2 focus:ring-nest focus:ring-offset-1 transition-all"
+                    className="w-full h-10 px-3 font-sans font-bold text-base text-ink bg-surface border-2 border-ink rounded-btn outline-none placeholder:font-sans placeholder:font-medium placeholder:text-sm placeholder:text-ink-muted focus:ring-2 focus:ring-nest focus:ring-offset-1 transition-all"
                   />
                 </div>
               </div>

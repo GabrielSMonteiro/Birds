@@ -594,7 +594,7 @@ export async function generatePodiumImageBlob({
         ctx.shadowBlur = 6;
         ctx.shadowOffsetY = 3;
 
-        ctx.font = '700 32px "Patrick Hand", cursive';
+        ctx.font = '800 28px "Bricolage Grotesque", "Plus Jakarta Sans", system-ui, sans-serif';
         const fittedWord = fitText(ctx, cleanWord, 280);
         const boxW = Math.max(76, ctx.measureText(fittedWord).width + 32);
         const boxH = 48;
@@ -613,7 +613,7 @@ export async function generatePodiumImageBlob({
         ctx.fillText(fittedWord, 0, 1);
 
         if (st.authorName) {
-          ctx.font = '700 18px "Patrick Hand", cursive';
+          ctx.font = '700 15px "Plus Jakarta Sans", system-ui, sans-serif';
           const shortAuthor = fitText(ctx, st.authorName, 110);
           const tw = ctx.measureText(shortAuthor).width + 14;
           drawRoundedRect(ctx, -tw / 2, boxH / 2 - 6, tw, 22, 11);
@@ -648,7 +648,7 @@ export async function generatePodiumImageBlob({
       // Assinatura manuscrita pequenininha abaixo do carimbo
       if (st.authorName) {
         ctx.shadowColor = 'transparent';
-        ctx.font = '700 18px "Patrick Hand", cursive';
+        ctx.font = '700 15px "Plus Jakarta Sans", system-ui, sans-serif';
         const shortAuthor = fitText(ctx, st.authorName, 110);
         const tw = ctx.measureText(shortAuthor).width + 14;
         drawRoundedRect(ctx, -tw / 2, drawSize / 2 - 8, tw, 22, 11);

@@ -16,6 +16,7 @@ import {
 } from '../../src/utils/chaosEngine';
 import { BirdAvatar } from '../../src/components/birds/BirdAvatar';
 import { ChaosOverlay } from '../../src/components/game/ChaosOverlay';
+import { SpecialPhasePopup } from '../../src/components/game/SpecialPhasePopup';
 import {
   BIRD_CALL_LABELS,
   playChoirFanfare,
@@ -187,11 +188,39 @@ describe('chaosEngine — Caos, memes, Gaivota, Coro, Disfarce e Ave Impostora',
 
     expect(screen.getByLabelText('Manchado de molho de tomate')).toBeInTheDocument();
     expect(screen.getByLabelText('Nariz de palhaço')).toBeInTheDocument();
-    expect(screen.getByLabelText('Ave disfarçada')).toBeInTheDocument();
+    const disguisedImg = screen.getByLabelText('Ave disfarçada');
+    expect(disguisedImg).toBeInTheDocument();
+    expect(disguisedImg).toHaveAttribute('src', '/art/spy-bird.webp');
     expect(screen.getByText(/Coro do Bando!/i)).toBeInTheDocument();
     expect(screen.getByText(/Gaivota Ladrã espantada/i)).toBeInTheDocument();
 
     fireEvent.click(screen.getByLabelText('Espantar Gaivota Ladrã'));
     expect(onClickSeagull).toHaveBeenCalledTimes(1);
+  });
+
+  it('SpecialPhasePopup explica fases especiais (Ave Impostora, Bando Disfarçado e Bico Calado) e fecha ao clicar', () => {
+    const onClose = vi.fn();
+    const { rerender } = render(
+      <SpecialPhasePopup phase={{ key: 'r1:impostor', kind: 'impostor' }} onClose={onClose} />
+    );
+
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+    expect(screen.getByText(/Há uma Ave Impostora na mesa!/i)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /Entendi, bora!/i }));
+    expect(onClose).toHaveBeenCalledTimes(1);
+
+    rerender(
+      <SpecialPhasePopup
+        phase={{ key: 'r2:forbidden_word', kind: 'forbidden_word', forbiddenWord: 'Calabresa' }}
+        onClose={onClose}
+      />
+    );
+    expect(screen.getByText(/Bico Calado!/i)).toBeInTheDocument();
+    expect(screen.getByText(/Proibida: Calabresa/i)).toBeInTheDocument();
+
+    rerender(
+      <SpecialPhasePopup phase={{ key: 'r3:disguised', kind: 'disguised' }} onClose={onClose} />
+    );
+    expect(screen.getByText(/Bando Disfarçado!/i)).toBeInTheDocument();
   });
 });

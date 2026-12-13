@@ -845,7 +845,7 @@ export const BirdsFlyingView: React.FC<BirdsFlyingViewProps> = ({
                     {majorityGroups.map((g) => (
                       <span
                         key={g.groupId}
-                        className="font-hand text-lg text-ink font-bold bg-surface px-2.5 py-0.5 rounded border border-ink break-words max-w-full"
+                        className="font-display text-base text-ink font-bold bg-surface px-2.5 py-0.5 rounded border border-ink break-words max-w-full"
                       >
                         {g.label} ({g.count})
                       </span>

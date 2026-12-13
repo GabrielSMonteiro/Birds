@@ -24,6 +24,11 @@ import { BirdsFlyingView } from '../components/game/BirdsFlyingView';
 import { FloatingReactions } from '../components/game/ReactionBar';
 import { ThrowablesOverlay } from '../components/game/ThrowablesOverlay';
 import { ChaosOverlay } from '../components/game/ChaosOverlay';
+import {
+  SpecialPhasePopup,
+  type SpecialPhaseKind,
+  type SpecialPhasePopupData,
+} from '../components/game/SpecialPhasePopup';
 
 const FinishedView = lazy(() =>
   import('../components/game/FinishedView').then((m) => ({ default: m.FinishedView }))
@@ -52,6 +57,7 @@ import {
   type PlayerMemeVisual,
 } from '../utils/chaosEngine';
 import { isBotPlayer, pickBotAnswer } from '../utils/bots';
+import { isSuddenDeathRound } from '../utils/forbiddenWords';
 import {
   canTriggerPerchTumble,
   computeFallChance,
@@ -431,6 +437,8 @@ export const RoomPage: React.FC<RoomPageProps> = ({ onActiveModifierChange }) =>
   });
 
   const [flyingFlightComplete, setFlyingFlightComplete] = useState(false);
+  const [phasePopup, setPhasePopup] = useState<SpecialPhasePopupData | null>(null);
+  const shownPhaseKeysRef = useRef<Set<string>>(new Set());
   const tumbledThisRoundRef = useRef<string[]>([]);
   const lastRoundInitIdRef = useRef<string | null>(null);
   const lastShameRoundRef = useRef<number | null>(null);
@@ -487,6 +495,8 @@ export const RoomPage: React.FC<RoomPageProps> = ({ onActiveModifierChange }) =>
       tumbledThisRoundRef.current = [];
       lastRoundInitIdRef.current = null;
       lastShameRoundRef.current = null;
+      shownPhaseKeysRef.current.clear();
+      setPhasePopup(null);
       seagullTriggeredForMatchRef.current = false;
       seagullResolvingRef.current = false;
       prevImpostorIdRef.current = null;
@@ -501,6 +511,40 @@ export const RoomPage: React.FC<RoomPageProps> = ({ onActiveModifierChange }) =>
 
     prevRoomStatusRef.current = status;
   }, [room?.status, currentRound?.id, currentRound?.round_number, resetPerchCooldown, resetMatchChaosState]);
+
+  // Exibe pop-up explicativo automático quando iniciar uma rodada especial, Ave Impostora, Bando Disfarçado ou Morte Súbita
+  useEffect(() => {
+    if (!room || !currentPlayer || !currentRound || room.status !== 'ANSWERING') {
+      setPhasePopup(null);
+      return;
+    }
+    if (currentRound.round_number !== room.current_round) return;
+
+    let kind: SpecialPhaseKind | null = null;
+    if (isSuddenDeathRound(room, currentRound.round_number)) {
+      kind = 'sudden_death';
+    } else if (
+      activeImpostorRound &&
+      activeImpostorRound.roundNumber === currentRound.round_number
+    ) {
+      kind = 'impostor';
+    } else if (isDisguisedRound) {
+      kind = 'disguised';
+    } else if (currentRound.modifier && currentRound.modifier !== 'normal') {
+      kind = currentRound.modifier;
+    }
+
+    if (!kind) return;
+    const key = `${currentRound.id}:${kind}`;
+    if (shownPhaseKeysRef.current.has(key)) return;
+    shownPhaseKeysRef.current.add(key);
+
+    setPhasePopup({
+      key,
+      kind,
+      forbiddenWord: kind === 'forbidden_word' ? currentRound.forbidden_word : null,
+    });
+  }, [room, currentPlayer, currentRound, activeImpostorRound, isDisguisedRound]);
 
   // Adia o Susto do Último Lugar caso a rodada sorteada seja Vento Forte (12s) — justo com o relógio curto!
   useEffect(() => {
@@ -1502,6 +1546,7 @@ export const RoomPage: React.FC<RoomPageProps> = ({ onActiveModifierChange }) =>
             onRoundOptimisticUpdate={setCurrentRoundOptimistic}
             onRoomOptimisticUpdate={handleRoomOptimisticUpdate}
           />
+          <SpecialPhasePopup phase={phasePopup} onClose={() => setPhasePopup(null)} />
         </>
       );
     }
@@ -1793,7 +1838,7 @@ export const RoomPage: React.FC<RoomPageProps> = ({ onActiveModifierChange }) =>
                   if (joinError) setJoinError(null);
                 }}
                 placeholder="Seu nome na mesa"
-                className="w-full px-4 py-3 font-hand text-xl text-ink bg-sand border-2 border-ink rounded-btn outline-none placeholder:font-sans placeholder:text-base placeholder:text-ink-muted focus:ring-2 focus:ring-nest focus:ring-offset-1"
+                className="w-full px-4 py-3 font-sans font-bold text-base text-ink bg-sand border-2 border-ink rounded-btn outline-none placeholder:font-sans placeholder:font-medium placeholder:text-base placeholder:text-ink-muted focus:ring-2 focus:ring-nest focus:ring-offset-1"
               />
             </div>
 
